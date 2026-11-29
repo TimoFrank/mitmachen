@@ -135,7 +135,7 @@ Der Quellcode und die technische Dokumentation stehen unter der [Apache License 
 
 ## Aktueller Release
 
-- Version: [v0.30.0](https://github.com/TimoFrank/mitmachen/releases/tag/v0.30.0)
+- Version: [v0.30.1](https://github.com/TimoFrank/mitmachen/releases/tag/v0.30.1)
 - Stand: 29. November 2026
-- Kurznotiz: Neue Startseite für alle vier Module
+- Kurznotiz: Die GitHub-Pages-Demo zeigt den Rundkompass im Browser-Tab und die Deutschlandkarte als Linkbild. Beide Demo-Adressen beschreiben in der Vorschau, wie man Ansprechpersonen findet und Hospitationen oder Workshops plant.
 - Demo-Kanal: [GitHub Pages](https://timofrank.github.io/mitmachen/)

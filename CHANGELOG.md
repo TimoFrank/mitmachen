@@ -20,6 +20,8 @@ Start, Karte, Listen und Kontobereiche sind übersichtlicher aufgebaut. Der Eint
 
 Die Startseite stellt Versorgung, Stakeholder, Hospitation und Formate beim Scrollen vor. Von jeder Vorschau führt ein Klick direkt in die Übersicht des Moduls.
 
+- **Hotfix v0.30.1:** Die GitHub-Pages-Demo zeigt den Rundkompass im Browser-Tab und die Deutschlandkarte als Linkbild. Beide Demo-Adressen beschreiben in der Vorschau, wie man Ansprechpersonen findet und Hospitationen oder Workshops plant.
+
 ### Hotfix v0.29.1
 
 Alle vier Arbeitsbereiche stehen am unteren linken Rand des Atlas. Die Startseite nutzt die verfügbare Bildschirmfläche. Die Flugsteuerung, der ausklappbare Quellennachweis und die Projektfußzeile entfallen.
