@@ -1,0 +1,97 @@
+dialog.cs-request-dialog {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  width: min(600px, calc(100vw - 24px));
+  max-width: none;
+  height: fit-content;
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--border, #dce3f5);
+  border-radius: var(--radius-lg, 12px);
+  overflow: hidden;
+  background: var(--surface, white);
+  color: var(--text-primary, #17275f);
+  box-shadow: 0 18px 60px #172d4933;
+  font: inherit;
+}
+dialog.cs-request-dialog[open] { display: flex; flex-direction: column; }
+dialog.cs-request-dialog:not([open]) { display: none; }
+dialog.cs-request-dialog::backdrop { background: #15283c4d; }
+.cs-request-dialog .cs-request-head,
+.cs-request-dialog .cs-request-content,
+.cs-request-dialog .cs-request-footer { padding-inline: clamp(16px, 3.5vw, 24px); }
+.cs-request-dialog .cs-request-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 16px 13px;
+  border-bottom: 1px solid var(--border, #dce3f5);
+}
+.cs-request-dialog h2 {
+  margin: 0;
+  color: var(--text-primary, #17275f);
+  font-size: 1.12rem;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.cs-request-dialog .cs-request-head span {
+  flex: none;
+  font-size: .8rem;
+  color: var(--text-muted, #64748b);
+}
+.cs-request-dialog .cs-request-content {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-block: 12px 16px;
+  color: var(--text-secondary, #334155);
+  font-size: .92rem;
+  line-height: 1.48;
+}
+.cs-request-dialog .cs-request-context { margin: 0 0 12px; font-size: .82rem; }
+.cs-request-dialog .cs-request-subject {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  margin: 0 0 12px;
+  padding-block: 10px;
+  border-block: 1px solid var(--border, #dce3f5);
+}
+.cs-request-dialog .cs-request-subject dt { font-size: .82rem; color: var(--text-muted, #64748b); }
+.cs-request-dialog .cs-request-subject dd { margin: 0; color: var(--text-primary, #17275f); font-weight: 600; }
+.cs-request-dialog .cs-request-body p { margin: 0 0 10px; white-space: pre-line; }
+.cs-request-dialog .cs-request-body p:last-child { margin-bottom: 0; }
+.cs-request-dialog .cs-request-footer { padding-block: 12px; border-top: 1px solid var(--border, #dce3f5); }
+.cs-request-dialog .cs-request-footer > div { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.cs-request-dialog .cs-request-footer p { margin: 0 0 8px; font-size: .85rem; color: var(--text-secondary, #334155); }
+.cs-request-dialog .cs-request-footer p:empty { display: none; }
+.cs-request-dialog button {
+  min-height: 38px;
+  padding: 7px 12px;
+  border: 1px solid var(--border-strong, #b8c7e8);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--surface, white);
+  color: var(--text-primary, #17275f);
+  font: inherit;
+  font-size: .87rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cs-request-dialog .cs-request-primary { border-color: var(--primary, #155fe4); background: var(--primary, #155fe4); color: white; }
+.cs-request-dialog .cs-request-primary:hover { background: var(--primary-hover, #0d4fc4); }
+.cs-request-dialog .cs-request-secondary:hover { background: var(--surface-muted, #f8faff); }
+.cs-request-dialog .cs-request-manual { display: grid; gap: 4px; margin-top: 12px; font-size: .85rem; }
+.cs-request-dialog .cs-request-manual[hidden] { display: none; }
+.cs-request-dialog textarea { box-sizing: border-box; width: 100%; padding: 8px; border: 1px solid var(--border-strong, #b8c7e8); border-radius: 6px; font: inherit; }
+.cs-request-dialog :focus-visible { outline: 2px solid var(--primary, #155fe4); outline-offset: 2px; }
+.cs-request-dialog h2:focus { outline: none; }
+.cs-request-dialog .cs-request-content:focus-visible { outline-offset: -2px; }
+@media (max-width: 600px) {
+  dialog.cs-request-dialog { max-height: calc(100dvh - 20px); }
+  .cs-request-dialog .cs-request-head { padding-block: 12px; }
+  .cs-request-dialog .cs-request-subject { grid-template-columns: 1fr; gap: 2px; }
+  .cs-request-dialog button { min-height: 42px; }
+}

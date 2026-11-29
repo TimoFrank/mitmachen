@@ -57,6 +57,14 @@ const consentDocumentationChange = {
 
 const curatedChanges = new Map([
   [
+    "Einwilligungen im Demo-Kontaktprofil einzeln anzeigen und bearbeiten (#323)",
+    {
+      group: "demo-contact-consents",
+      title: "Einwilligungen im Kontaktprofil einzeln prüfen",
+      description: "Im Demo-Profil von Dr. Leonie Albrecht siehst du getrennt, ob sie einer Workshop-Einladung und der Teilnahme am Befragungspanel zugestimmt hat. Öffne eine Einwilligung, um den Nachweis zu lesen oder die Entscheidung zu bearbeiten."
+    }
+  ],
+  [
     "Sidebar, Profile und Modulansichten vereinheitlichen (#318)",
     {
       group: "atlas-module-navigation",

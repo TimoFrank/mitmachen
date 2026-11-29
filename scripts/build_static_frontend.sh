@@ -228,6 +228,7 @@ build_pages() {
   mkdir -p \
     "$STAGE_DIR/data" \
     "$STAGE_DIR/demo" \
+    "$STAGE_DIR/demo-consent" \
     "$STAGE_DIR/public/hospitation" \
     "$STAGE_DIR/public/brand/mitmachen/icons" \
     "$STAGE_DIR/public/brand/modules/stakeholder" \
@@ -281,6 +282,9 @@ build_pages() {
   cp "$FRONTEND_DIR/data/public-politics-directory.js" "$STAGE_DIR/data/public-politics-directory.js"
   cp "$FRONTEND_DIR/data/demo-data.js" "$STAGE_DIR/data/demo-data.js"
   cp "$FRONTEND_DIR/data/demo-api.js" "$STAGE_DIR/data/demo-api.js"
+  for asset in styles.css anfrage-dialog.css workshop-anfrage.js script.js; do
+    cp "$FRONTEND_DIR/demo/consent/$asset" "$STAGE_DIR/demo-consent/$asset"
+  done
   cp "$FRONTEND_DIR/data/data-service.js" "$STAGE_DIR/data/data-service.js"
   cp "$FRONTEND_DIR/data/sector-registry.js" "$STAGE_DIR/data/sector-registry.js"
   cp "$FRONTEND_DIR/data/hospitation-model.js" "$STAGE_DIR/data/hospitation-model.js"
@@ -475,6 +479,8 @@ appHtml = appHtml
   .replace(homePanel, () => atlasHome)
   .replace("</head>",
   '  <link rel="stylesheet" href="./atlas/atlas.css" />\n'
+  + '    <link rel="stylesheet" href="./demo-consent/styles.css" />\n'
+  + '    <link rel="stylesheet" href="./demo-consent/anfrage-dialog.css" />\n'
   + '    <link rel="describedby" type="text/plain" href="./atlas/kartennachweis.txt" title="Quellen des Deutschlandatlas" />\n'
   + '    <script type="module" src="./atlas/atlas.js"></script>\n  </head>');
 const brandArchitecture = require(path.join(repositoryRoot, "config", "brand-architecture.json"));
@@ -509,7 +515,9 @@ appHtml = appHtml.replace(
   dataServiceScript,
   '<script src="./data/public-politics-directory.js"></script>\n'
     + '    <script src="./data/demo-data.js"></script>\n'
-    + '    <script src="./data/demo-api.js"></script>\n    '
+    + '    <script src="./data/demo-api.js"></script>\n'
+    + '    <script src="./demo-consent/workshop-anfrage.js"></script>\n'
+    + '    <script src="./demo-consent/script.js"></script>\n    '
     + dataServiceScript
 );
 const pagesBaseUrl = "https://timofrank.github.io/mitmachen";

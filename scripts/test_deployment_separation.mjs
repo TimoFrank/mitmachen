@@ -892,6 +892,7 @@ try {
   assertMissing(
     targetDir,
     "demo",
+    "demo-consent",
     "politik-offline.html",
     "data/public-politics-directory.js",
     "data/demo-data.js",
