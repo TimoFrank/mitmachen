@@ -13,24 +13,24 @@ test("Desktop-Arbeitsbereich bleibt innerhalb des Viewports und Tabellen scrolle
   await gotoAuthenticated(page, "/frontend/app/versorgungs-kompass.html#contacts", { role: "admin" });
   await waitForApp(page);
 
-  const desktopDimensions = await page.evaluate(() => {
-    const tableWrap = document.querySelector("#view-contacts .table-wrap");
-    return {
-      viewportWidth: window.innerWidth,
-      documentWidth: document.documentElement.scrollWidth,
-      bodyWidth: document.body.scrollWidth,
-      tableClientWidth: tableWrap?.clientWidth || 0,
-      tableScrollWidth: tableWrap?.scrollWidth || 0
-    };
-  });
-  expect(desktopDimensions.documentWidth).toBeLessThanOrEqual(desktopDimensions.viewportWidth);
-  expect(desktopDimensions.bodyWidth).toBeLessThanOrEqual(desktopDimensions.viewportWidth);
-  expect(desktopDimensions.tableScrollWidth).toBeGreaterThan(desktopDimensions.tableClientWidth);
+  const tableWrap = page.locator("#view-contacts .table-wrap");
+  await expect(tableWrap).toBeVisible();
+  await expect.poll(() => tableWrap.evaluate((table) => table.scrollWidth - table.clientWidth)).toBe(0);
 
   await page.screenshot({
     path: path.join(previewDirectory, "desktop-contacts-overview-1440x1000.png"),
     fullPage: false
   });
+
+  await page.locator("#columns-button").click();
+  for (const column of ["specialty", "location", "state", "consent"]) {
+    await page.locator(`[data-column-toggle="${column}"]`).check();
+  }
+  await page.locator("#columns-button").click();
+  await expect.poll(() => tableWrap.evaluate((table) => table.scrollWidth - table.clientWidth)).toBeGreaterThan(0);
+  await tableWrap.evaluate((table) => table.scrollTo({ left: table.scrollWidth }));
+  await expect.poll(() => tableWrap.evaluate((table) => table.scrollLeft)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth))).toBeLessThanOrEqual(1440);
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280);

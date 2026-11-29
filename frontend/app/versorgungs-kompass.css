@@ -2277,7 +2277,7 @@
         position: absolute;
         left: 6px;
         right: 6px;
-        bottom: 50px;
+        bottom: 100%;
         z-index: 125;
         display: none;
         max-height: calc(100dvh - 104px);
@@ -44520,7 +44520,7 @@
         }
 
         .app-shell.is-care-toolbar-layout .crm-shell > .controls:has(.workspace-primary-actions > :not([hidden]):not(.is-role-hidden):not([aria-hidden="true"])) > .workspace-brand {
-          margin-top: 56px;
+          align-self: end;
         }
 
         .app-shell.is-care-toolbar-layout .workspace-brand img {

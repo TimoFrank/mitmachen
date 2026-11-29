@@ -7152,15 +7152,19 @@ test("Karte: Kontaktvorschau bleibt beim Ausschnitt und öffnet Details erst auf
   if (!isMobile) {
     const focusStyles = await drawer.locator(".detail-panel").evaluate((panel) => {
       const panelStyle = getComputedStyle(panel);
-      const dimmerStyle = getComputedStyle(document.querySelector(".wrap"), "::after");
+      const dimmerStyle = getComputedStyle(panel.closest("#detail-drawer").querySelector(".detail-overlay"));
       return {
         borderImageSource: panelStyle.borderImageSource,
-        borderLeftWidth: Number.parseFloat(panelStyle.borderLeftWidth),
+        borderLeftWidth: panelStyle.borderLeftWidth,
+        borderLeftColor: panelStyle.borderLeftColor,
+        dimmerFilter: dimmerStyle.backdropFilter,
         dimmerBackground: dimmerStyle.backgroundColor
       };
     });
-    expect(focusStyles.borderLeftWidth).toBeGreaterThanOrEqual(6);
-    expect(focusStyles.borderImageSource).toContain("linear-gradient");
+    expect(focusStyles.borderLeftWidth).toBe("3px");
+    expect(focusStyles.borderImageSource).toBe("none");
+    expect(focusStyles.borderLeftColor).toBe("rgb(44, 71, 134)");
+    expect(focusStyles.dimmerFilter).toContain("blur(1.5px)");
     expect(focusStyles.dimmerBackground).not.toBe("rgba(0, 0, 0, 0)");
   }
 

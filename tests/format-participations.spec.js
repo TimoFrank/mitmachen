@@ -440,8 +440,8 @@ test("Formatverzeichnis teilt Ownerfilter mit dem Tabellenkopf und merkt sich si
   if (!testInfo.project.name.includes("mobile")) {
     await page.setViewportSize({ width: 1024, height: 800 });
     const menu = table.locator(".format-more-menu").first();
-    const bounds = await menu.boundingBox();
-    expect(bounds.x + bounds.width).toBeLessThanOrEqual(1024);
+    await expect(menu).toBeVisible();
+    await expect.poll(() => menu.evaluate(element => element.getBoundingClientRect().right)).toBeLessThanOrEqual(1024);
     await menu.locator("summary").click();
     await expect(menu.getByRole("button", { name: "Bearbeiten" })).toBeInViewport();
   }

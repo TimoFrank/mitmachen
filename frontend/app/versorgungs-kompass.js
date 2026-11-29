@@ -9760,9 +9760,7 @@
           switcher.id = "demo-profile-switcher";
           switcher.setAttribute("role", "group");
           switcher.setAttribute("aria-labelledby", "demo-profile-switcher-title");
-          const sectionLabel = accountSection.querySelector(".sidebar-section-label");
-          if (sectionLabel) sectionLabel.insertAdjacentElement("afterend", switcher);
-          else accountRow.insertAdjacentElement("beforebegin", switcher);
+          accountRow.append(switcher);
           switcher.addEventListener("click", (event) => event.stopPropagation());
         }
         if (!trigger) {
@@ -14180,6 +14178,8 @@
 
       function syncNotificationFilterSelect(summary = notificationSummary) {
         if (!notificationsFilterSelect) return;
+        const panel = customSelectInstances.get(notificationsFilterSelect)?.panel;
+        const focusedOption = panel?.contains(document.activeElement) ? document.activeElement.dataset.optionValue : null;
         const unread = Math.max(0, Number(summary?.unreadTotal) || 0);
         const suppliedTotal = summary?.totalCount;
         const total = suppliedTotal !== null && suppliedTotal !== undefined && Number.isFinite(Number(suppliedTotal))
@@ -14193,6 +14193,7 @@
         });
         notificationsFilterSelect.value = activeNotificationFilter;
         syncCustomSelect(notificationsFilterSelect);
+        if (focusedOption) panel.querySelector(`[data-option-value="${CSS.escape(focusedOption)}"]`)?.focus({ preventScroll: true });
       }
 
       function renderNotificationCounts(summary = notificationSummary) {
