@@ -211,6 +211,7 @@ assert(
 
 for (const forbiddenPrefix of [
   "demo/",
+  "demo-consent/",
   "vendor/supabase/",
   "public/hospitation-avatars/",
   "public/stakeholder-logos/"

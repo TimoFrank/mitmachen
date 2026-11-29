@@ -37673,7 +37673,35 @@
         };
       }
 
-      function renderConsentPurposePanel(contact, editable = canEditContacts()) {
+      function demoConsentContext(contact) {
+        if (!IS_PUBLIC_DEMO_PROFILE || !contact || contactChannelsRestricted(contact) || isEhcOnlyContact(contact)
+          || !window.KompassEinwilligungen?.appliesTo(contact)) return "";
+        return JSON.stringify([contact.id, currentProfile?.id, currentRole(), canEditCareObject(contact)]);
+      }
+
+      const demoProfileConsentRevisions = new WeakMap();
+      function syncDemoProfileConsents(host, contact, editable) {
+        const revision = JSON.stringify(Object.entries(contact).filter(([key]) =>
+          key.startsWith("relationshipBasis") || key.startsWith("ehcConsent") || key.startsWith("mitmachenConsent")
+        ));
+        if (demoProfileConsentRevisions.get(host) === revision) return;
+        if (!host.firstElementChild) {
+          host.innerHTML = `
+            <details class="cs-secondary">
+              <summary>Profilgrundlage und allgemeine Kontaktfreigaben</summary>
+              <p>Für die Kontaktauswahl in Formaten gilt die allgemeine #Mitmachen-Freigabe. Die Workshop-Einladung und die Panelteilnahme oben werden im Beispiel separat dokumentiert.</p>
+              <div data-consent-profile-panel></div>
+            </details>`;
+        }
+        const panel = host.querySelector("[data-consent-profile-panel]");
+        const evidenceWasOpen = panel.querySelector("[data-consent-disclosure]")?.open;
+        panel.innerHTML = renderConsentPurposePanel(contact, editable, "Nachweise zu den Profilangaben");
+        if (evidenceWasOpen) panel.querySelector("[data-consent-disclosure]").open = true;
+        bindConsentOverviewEditor(contact, panel);
+        demoProfileConsentRevisions.set(host, revision);
+      }
+
+      function renderConsentPurposePanel(contact, editable = canEditContacts(), evidenceLabel = "Nachweise und Vermerke") {
         const relationship = relationshipBasisState(contact);
         const ehc = consentPurposeState(contact, "ehc");
         const mitmachen = consentPurposeState(contact, "mitmachen");
@@ -37701,7 +37729,7 @@
 
             <details class="consent-disclosure" data-consent-disclosure="evidence">
               <summary>
-                <span><strong>Nachweise und Vermerke</strong></span>
+                <span><strong>${escapeHtml(evidenceLabel)}</strong></span>
                 <span class="consent-disclosure__chevron" aria-hidden="true">⌄</span>
               </summary>
               <div class="consent-disclosure__body">
@@ -40752,7 +40780,11 @@
           renderPersonProfileState("Personenprofil", "Kein Personenprofil ausgewählt.");
           return;
         }
-        renderPersonProfileState(personKindLabel(kind), "Profil wird geladen.");
+        // Keep the current example available while the same profile refreshes.
+        const displayedConsent = personProfileBody?.querySelector("[data-demo-consent-context]");
+        const keepConsentVisible = displayedConsent && kind === "contact" && activePersonProfile.tab === "consent"
+          && displayedConsent.dataset.demoConsentContext === demoConsentContext(contacts.find(contact => contact.id === id));
+        if (!keepConsentVisible) renderPersonProfileState(personKindLabel(kind), "Profil wird geladen.");
         try {
           const record = await getPersonRecord(kind, id);
           if (token !== personProfileRenderToken || activeView !== "personProfile") return;
@@ -43431,7 +43463,8 @@
           ? parseContactNotesThread(contact.note, contact).length
           : normalizedContactNotes(contact).filter((message) => message.authorId).length;
         const historyCount = contactHistoryCache.get(contact.id)?.length || 0;
-        const consentTab = consentTabState(contact);
+        const consentContext = expertScope ? "" : demoConsentContext(contact);
+        const consentTab = consentContext ? {} : consentTabState(contact);
         const linkedCareContacts = expertScope ? linkedContactsForExpertContact(contact) : [];
         const editableDetail = expertScope
           ? canEditContacts()
@@ -43490,6 +43523,10 @@
 
         const currentIndex = currentItems.findIndex((item) => item.id === contact.id);
         const panelAttrs = (tab) => detailPanelAttrs(tab, activeTab, { ariaTab: true });
+        const showConsentExample = consentContext && activeTab === "consent";
+        const previousConsent = showConsentExample ? targetPanel.querySelector("[data-demo-consent-context]") : null;
+        const retainedConsent = previousConsent?.dataset.demoConsentContext === consentContext ? previousConsent : null;
+        const consentFocus = retainedConsent?.contains(document.activeElement) ? document.activeElement : null;
 
         const basicRows = (editing) => {
           const select = (options) => ({ type: "select", options });
@@ -43626,7 +43663,7 @@
                   ? ""
                   : `
                     <section ${panelAttrs("consent")} id="detail-consent">
-                      ${renderConsentPurposePanel(contact, editableDetail)}
+                      ${consentContext ? "" : renderConsentPurposePanel(contact, editableDetail)}
                     </section>
                   `
               }
@@ -43859,7 +43896,24 @@
         });
         const noteInput = targetPanel.querySelector("#detail-note-input");
         const noteStatus = targetPanel.querySelector("#detail-note-status");
-        bindConsentOverviewEditor(contact, targetPanel);
+        if (showConsentExample) {
+          const host = targetPanel.querySelector('[data-detail-panel="consent"]');
+          if (retainedConsent) {
+            host.append(retainedConsent);
+          } else {
+            // A hidden drawer and the full profile can coexist. Only mount one example form.
+            document.querySelector("[data-demo-consent-context]")?.remove();
+            host.innerHTML = window.KompassEinwilligungen.render(editableDetail);
+            const root = host.firstElementChild;
+            root.dataset.demoConsentContext = consentContext;
+            const actor = currentProfile?.id ? ownerOptionLabel(currentProfile.id) : "";
+            window.KompassEinwilligungen.bind(root, editableDetail, actor);
+          }
+          syncDemoProfileConsents(host.querySelector("[data-cs-profile-records]"), contact, editableDetail);
+          if (consentFocus?.isConnected) consentFocus.focus({ preventScroll: true });
+        } else if (!consentContext) {
+          bindConsentOverviewEditor(contact, targetPanel);
+        }
         targetPanel.querySelector("#detail-note-save")?.addEventListener("click", () => saveDetailNote(contact, noteInput, noteStatus));
         targetPanel.querySelectorAll("[data-viewer-theme-blocked]").forEach((element) => {
           element.addEventListener("click", () => showPermissionDenied(viewerCreateDisabledMessage("das Bearbeiten von Themen")));
