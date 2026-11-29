@@ -365,6 +365,23 @@ test.describe("Hospitations-Usability-Fixes", () => {
     const observationCount = page.locator("[data-open-observations] strong");
     await expect(observationCount).toHaveText("69");
     const dashboardCount = await observationCount.textContent();
+    await observationCount.click();
+    const filters = page.locator("#hdb-filter-details");
+    await filters.locator("summary").click();
+    const theme = filters.getByRole("button", { name: /^Thema:/ });
+    await theme.click();
+    const firstTheme = filters.getByRole("listbox", { name: "Thema" }).getByRole("option").nth(1);
+    await firstTheme.click();
+    await expect(page.locator("#hdb-active-filters")).toContainText("Thema");
+    const region = filters.getByRole("button", { name: /^Bundesland:/ });
+    await region.press("End");
+    await expect(filters.getByRole("option", { name: "Ohne Bundeslandangabe" })).toBeFocused();
+    await filters.getByRole("option", { name: "Ohne Bundeslandangabe" }).press("Enter");
+    await expect(page.locator("#hdb-active-filters")).toContainText("Bundesland: Ohne Angabe");
+    await page.locator("#hdb-reset-filters").click();
+    await expect(region).toContainText("Alle Bundesländer");
+    await expect(theme).toContainText("Alle Themen");
+    await page.locator("[data-close-browser]").click();
     const frameworkNavigation = page.locator('[data-sidebar-section="planning"] [data-view-tab="hospitations:synthesis"]');
     if (testInfo.project.name.includes("mobile")) {
       const shell = page.locator(".app-shell");

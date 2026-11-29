@@ -71,6 +71,26 @@ for (const [from, to] of [
 const swappedLabels = currentHome.replace(/>(Versorgung|Hospitation)<\/strong>/gu,
   (_, name) => name === "Versorgung" ? ">Hospitation</strong>" : ">Versorgung</strong>");
 assert.throws(() => verifyHomeModules(swappedLabels, "v0.28.0"), /Modulkreis/u);
+const atlasHome = read("frontend/pages/atlas/home.html");
+verifyHomeModules(atlasHome, "v0.29.0");
+for (const [from, to] of [
+  ["./atlas/versorgung-vorschau.webp", "./atlas/stakeholder-vorschau.webp"],
+  ["./public/brand/modules/formate/mark.svg", "./public/brand/modules/stakeholder/mark.svg"],
+  ['data-workspace="care"', 'data-workspace="formats"'],
+  ['data-preview-for="care"', 'data-preview-for="planning"'],
+  ['aria-label="Versorgung öffnen"', 'aria-label="Karte öffnen"'],
+  ['data-route-link="stakeholders"', 'data-route-link="map"'],
+  ['href="#stakeholders"', 'href="#map"'],
+  [">Versorgung</strong>", ">Karte</strong>"],
+  ["Modul öffnen <i", "Weiter <i"],
+  ['class="head-preview"', 'class="unbekannt"'],
+  ['class="head-action"', 'class="unbekannt"'],
+  ["</nav>", '<a href="#map">Weiter</a></nav>']
+]) {
+  const invalid = atlasHome.replace(from, to);
+  assert.notEqual(invalid, atlasHome);
+  assert.throws(() => verifyHomeModules(invalid, "v0.29.0"), /Modulkreis/u);
+}
 
 for (const [workflow, label] of [[publish, "Publish"], [hotfix, "Hotfix"]]) {
   forbidPattern(workflow, /^    env:\n(?:^      .*\n)*^      GNUPGHOME:.*\$\{\{\s*runner\.temp\s*\}\}/gmu,

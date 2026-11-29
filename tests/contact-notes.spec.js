@@ -71,7 +71,7 @@ async function openNotesTab(page) {
   return profile;
 }
 
-test("Issue 29: Chat-Nachricht, subtiler Anhang, Profilsuche und Deep Link funktionieren gemeinsam", async ({ page }) => {
+test("Kontaktnotizen bieten Texteingabe, Profilsuche und einen direkten Einstieg aus der Suche", async ({ page }) => {
   await gotoAuthenticated(page, `/frontend/app/versorgungs-kompass.html#person/contact/${CONTACT_ID}`, {
     role: "admin",
     backendFixtureScript: contactNotesBackendFixtureScript("admin")
@@ -80,22 +80,16 @@ test("Issue 29: Chat-Nachricht, subtiler Anhang, Profilsuche und Deep Link funkt
   const profile = await openNotesTab(page);
   const composer = profile.locator("#contact-notes-composer");
   await expect(composer).toBeVisible();
+  await expect(composer.locator(".contact-note-writing-area .format-chat-composer-author")).toContainText("Demo Notizkonto");
+  expect((await composer.locator("textarea").boundingBox()).height).toBeGreaterThanOrEqual(96);
   await expect(composer.locator("input[name='contentType']")).toHaveCount(0);
   await expect(composer.locator("input[name='emailSubject']")).toHaveCount(0);
-  await expect(composer.getByRole("button", { name: "Dokument anhängen" })).toBeVisible();
-
-  const extractedSamples = await page.evaluate(async () => {
-    const samples = [
-      ["/public/hospitation/mitmachen-hospitations-framework.pdf", "application/pdf", "framework.pdf"],
-      ["/public/hospitation/mitmachen-hospitations-framework.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "framework.docx"]
-    ];
-    return Promise.all(samples.map(async ([path, type, name]) => {
-      const blob = await fetch(path).then((response) => response.blob());
-      return window.DocumentTextExtractor.extract(new File([blob], name, { type }));
-    }));
-  });
-  expect(extractedSamples.map((sample) => sample.status)).toEqual(["complete", "complete"]);
-  expect(extractedSamples.every((sample) => sample.text.includes("Hospitations-Framework"))).toBe(true);
+  await expect(composer.locator("input[type=file]")).toHaveCount(0);
+  await expect(composer.getByRole("button", { name: "Dokument anhängen" })).toHaveCount(0);
+  const imported = profile.locator(".contact-note-archive");
+  await imported.locator("summary").click();
+  await expect(imported.locator("p")).toHaveText("Bisherige datenschutzkonforme Notiz");
+  await expect(imported.locator(".format-chat-avatar")).toHaveCount(0);
 
   await composer.locator("textarea[name='message']").fill("Entwurf bleibt beim Tabwechsel erhalten");
   await profile.getByRole("tab", { name: "Überblick" }).click();
@@ -103,24 +97,21 @@ test("Issue 29: Chat-Nachricht, subtiler Anhang, Profilsuche und Deep Link funkt
   await expect(profile.locator("#contact-notes-message")).toHaveValue("Entwurf bleibt beim Tabwechsel erhalten");
 
   await composer.locator("textarea[name='message']").fill("Suchanker-Epsilon\n<img src=x onerror=window.issue29Xss=true>");
-  const fileChooserPromise = page.waitForEvent("filechooser");
-  await composer.getByRole("button", { name: "Dokument anhängen" }).click();
-  const fileChooser = await fileChooserPromise;
-  await fileChooser.setFiles({
-    name: "befund-uebergabe.txt",
-    mimeType: "text/plain",
-    buffer: Buffer.from("Extraktionsanker-Zeta steht nur im Anhang.", "utf8")
-  });
-  await expect(profile.locator(".contact-note-pending-file")).toContainText("befund-uebergabe.txt");
   await profile.locator("#contact-notes-composer").getByRole("button", { name: "Notiz senden" }).click();
 
   const savedNote = profile.locator("[data-contact-note]").filter({ hasText: "Suchanker-Epsilon" }).first();
   await expect(savedNote).toBeVisible();
-  await expect(savedNote).toContainText("befund-uebergabe.txt");
-  await expect(savedNote).toContainText("Text durchsuchbar");
+  await expect(savedNote).toContainText("Demo Notizkonto");
+  const threadWidth = (await profile.locator(".contact-notes-thread .format-chat-list").boundingBox()).width;
+  expect((await savedNote.boundingBox()).width).toBeCloseTo(threadWidth, 0);
+  await expect(savedNote.locator(".format-chat-meta")).not.toContainText("Admin");
   await expect(savedNote.locator("img[src='x']")).toHaveCount(0);
   await expect(page.evaluate(() => window.issue29Xss)).resolves.toBeUndefined();
-  await expect(savedNote.locator("[data-delete-contact-note]")).toBeDisabled();
+  await expect(savedNote.locator("[data-delete-contact-note]")).toBeEnabled();
+  const actionPositions = await savedNote.locator(".format-chat-message-actions button").evaluateAll(buttons =>
+    buttons.map(button => ({ top: button.getBoundingClientRect().top, bottom: button.getBoundingClientRect().bottom }))
+  );
+  expect(actionPositions[1].top).toBeGreaterThanOrEqual(actionPositions[0].bottom);
 
   const longMessage = `${"Lange Chat-Nachricht mit ausreichend Inhalt. ".repeat(18)}Ende-Lambda`;
   await profile.locator("#contact-notes-message").fill(longMessage);
@@ -134,19 +125,15 @@ test("Issue 29: Chat-Nachricht, subtiler Anhang, Profilsuche und Deep Link funkt
   await expect(longText.getByText("Weniger anzeigen")).toBeVisible();
   await expect(longText.locator(".format-chat-text")).toContainText("Ende-Lambda");
 
-  await profile.locator(".contact-notes-search").fill("Extraktionsanker-Zeta");
+  await profile.locator(".contact-notes-search").fill("Suchanker-Epsilon");
+  await expect(profile.locator(".contact-notes-tools .contact-notes-count")).toHaveText("1 Treffer");
   await expect(profile.locator("[data-contact-note]")).toHaveCount(1);
   await profile.locator(".contact-notes-search").fill("");
 
-  const downloadPromise = page.waitForEvent("download");
-  await savedNote.locator("[data-download-contact-note-attachment]").click();
-  const download = await downloadPromise;
-  expect(download.suggestedFilename()).toBe("befund-uebergabe.txt");
-
   await profile.locator("[data-person-profile-back]").click();
   await expect(page.locator(".app-shell")).toHaveAttribute("data-active-view", "contacts");
-  await page.locator("#search").fill("Extraktionsanker-Zeta");
-  const searchResult = page.locator("#contact-content-search-results [data-contact-content-result]").filter({ hasText: "befund-uebergabe.txt" });
+  await page.locator("#search").fill("Suchanker-Epsilon");
+  const searchResult = page.locator("#contact-content-search-results [data-contact-content-result]").filter({ hasText: "Suchanker-Epsilon" });
   await expect(searchResult).toBeVisible();
   await searchResult.click();
   await expect(page).toHaveURL(/#person\/contact\/demo-contact-notes-01\?tab=notes&note=/);
@@ -166,9 +153,42 @@ test("Issue 29: Viewer sehen Notizen und Suche, aber keine Schreib- oder Löscha
 
   const profile = page.locator("#person-profile-body");
   await expect(profile.locator("#detail-notes")).toBeVisible();
-  await expect(profile).toContainText("Bisherige datenschutzkonforme Notiz");
+  await profile.locator(".contact-note-archive > summary").click();
+  await expect(profile.locator(".contact-note-archive p")).toBeVisible();
   await expect(profile.locator("#contact-notes-composer")).toHaveCount(0);
   await expect(profile.locator("[data-delete-contact-note]")).toHaveCount(0);
   await expect(profile.locator(".contact-notes-search")).toBeVisible();
   await expect(profile).toContainText(/Leserechte/);
+});
+
+test("Eine Notiz klappt im Aktivitätenverlauf als Dokument auf und erhält den Kontext", async ({ page }) => {
+  await page.goto("/dist/pages/versorgungs-kompass.html?demoProfile=demo-profile-admin#activities");
+  const entry = page.locator('#activities-list [data-activity-event-key="note.created"]').first();
+  const toggle = entry.getByRole("button", { name: /Details zu/ });
+  const document = entry.getByRole("region", { name: "Notizdokument", includeHidden: true });
+  await expect(toggle).toBeVisible();
+  await expect(document).toBeHidden();
+  const initialUrl = page.url();
+  const rowWidth = (await entry.boundingBox()).width;
+  await toggle.focus();
+  await toggle.press("Enter");
+  const contactId = await document.getAttribute("data-note-contact");
+  const noteId = await document.getAttribute("data-activity-note-id");
+  const note = await page.evaluate(async ([contactId, noteId]) =>
+    (await window.dataService.loadContactNotes(contactId)).find(item => item.id === noteId), [contactId, noteId]);
+  expect(note.text.length).toBeGreaterThan(0);
+  await expect(document.getByRole("cell", { name: note.text, exact: true })).toBeVisible();
+  await expect(document.getByRole("columnheader", { name: "Vorher" })).toBeVisible();
+  await expect(toggle).toBeFocused();
+  await expect(page).toHaveURL(initialUrl);
+  expect((await entry.boundingBox()).width).toBeCloseTo(rowWidth, 0);
+  await toggle.press("Enter");
+  await expect(document).toBeHidden();
+  await expect(document.locator("[data-activity-note-content]")).toBeEmpty();
+
+  // A stale event may remain after a deletion or after visibility changes.
+  await page.evaluate(() => { window.dataService.loadContactNotes = async () => []; });
+  await toggle.press("Enter");
+  await expect(document).toContainText("Diese Notiz ist nicht mehr verfügbar.");
+  await expect(document).not.toContainText(note.text);
 });

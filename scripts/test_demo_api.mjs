@@ -735,6 +735,61 @@ assert.equal(updatedContact.priority, "Hoch");
 assert.equal(updatedContact.contactChannelAccess, "owner");
 assert.ok(api.snapshot().activityEvents.length > initialSnapshot.activityEvents.length, "Lokale Mutationen müssen den Demo-Aktivitätsverlauf aktualisieren.");
 
+const topicPatch = {
+  method: "PATCH",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({ themes: ["Austausch zur Versorgung"] })
+};
+const topicContactPath = `/api/contacts/${encodeURIComponent(createdContact.id)}`;
+assert.equal((await window.fetch(topicContactPath, topicPatch)).status, 200);
+const topicActivity = api.snapshot().activityEvents[0];
+assert.equal(topicActivity.contactId, createdContact.id);
+assert.deepEqual(Array.from(topicActivity.changes, (change) => change.fieldName), ["themes"], "Eine Themenänderung soll nur Themen im Verlauf anzeigen.");
+assert.equal((await window.fetch(topicContactPath, topicPatch)).status, 200);
+assert.equal(api.snapshot().activityEvents[0].id, topicActivity.id, "Unveränderte Themen erzeugen keinen weiteren Eintrag im Verlauf.");
+
+const organizationRuntime = createRuntime();
+const orgDemo = organizationRuntime.window.VersorgungsCompassDemoApi;
+for (const [resource, collection, organizations] of [
+  ["contacts", "contacts", "organizations"],
+  ["expert-contacts", "expertContacts", "expertOrganizations"]
+]) {
+  const person = orgDemo.snapshot()[collection][0];
+  const target = orgDemo.snapshot()[organizations].find(item => item.id !== person.organizationId);
+  const patch = body => organizationRuntime.window.fetch(`/api/${resource}/${person.id}`, { method: "PATCH", body: JSON.stringify(body) });
+  const assigned = await patch({ organizationId: target.id, organization: "Veraltete Bezeichnung" });
+  assert.equal(assigned.status, 200);
+  assert.equal((await assigned.json()).organization, target.name, "Die ID bestimmt den Namen der verknüpften Organisation.");
+  assert.equal((await patch({ organizationId: "unbekannte-organisation" })).status, 400);
+  assert.equal(orgDemo.snapshot()[collection].find(item => item.id === person.id).organizationId, target.id);
+  const nameOnly = await patch({ organization: "Abweichende Freitextangabe" });
+  assert.equal((await nameOnly.json()).organization, target.name);
+  const cleared = await patch({ organizationId: "" });
+  assert.equal(cleared.status, 200);
+  assert.equal((await cleared.json()).organization, "");
+}
+
+const ownerRuntime = createRuntime();
+const ownerApi = ownerRuntime.window.VersorgungsCompassDemoApi;
+const trackedContact = ownerApi.snapshot().contacts[0];
+const nextOwners = ["demo-profile-editor", ...trackedContact.ownerIds.filter(id => id !== "demo-profile-editor")];
+const addedOwner = ownerApi.snapshot().profiles.find(profile => !trackedContact.ownerIds.includes(profile.id));
+nextOwners.unshift(addedOwner.id);
+const assignedOwners = [...new Set(nextOwners)];
+const ownerPatch = { method: "PATCH", body: JSON.stringify({
+  ownerIds: assignedOwners, ownerId: assignedOwners[0], owner: assignedOwners.join(", ")
+}) };
+const beforeOwnerCount = ownerApi.snapshot().activityEvents.length;
+for (let attempt = 0; attempt < 2; attempt += 1) {
+  const response = await ownerRuntime.window.fetch(`/api/contacts/${trackedContact.id}`, ownerPatch);
+  assert.equal(response.status, 200);
+}
+const ownerEvents = ownerApi.snapshot().activityEvents;
+assert.equal(ownerEvents.length, beforeOwnerCount + 1);
+assert.equal(ownerEvents[0].eventKey, "contact.owner.added");
+assert.deepEqual(Array.from(ownerEvents[0].changes, item => item.fieldName), ["ownerIds"]);
+assert.equal(ownerEvents[0].actorId, ownerApi.snapshot().currentProfileId);
+
 const retainedEmail = "intern-erhalten@example.invalid";
 const retainedPhone = "+49 000 777777";
 const ownerLossResponse = await window.fetch("/api/contacts/demo-contact-01", {
@@ -818,12 +873,15 @@ const noteResponse = await window.fetch("/api/contact-notes", {
   body: JSON.stringify({
     contactId: createdContact.id,
     title: "Lokale Gesprächsnotiz",
+    createdBy: "ungültige-fremde-zuordnung",
     body: "Rein synthetische Notiz im Arbeitsspeicher."
   })
 });
 assert.equal(noteResponse.status, 201);
 const createdNote = await noteResponse.json();
 assert.match(createdNote.id, /^demo-note-local-\d+$/);
+assert.equal(createdNote.createdBy, api.snapshot().currentProfileId);
+assert.equal(createdNote.created_by, api.snapshot().currentProfileId);
 
 const attachmentResponse = await window.fetch("/api/contact-note-attachments", {
   method: "POST",
@@ -838,12 +896,10 @@ const attachmentResponse = await window.fetch("/api/contact-note-attachments", {
     data: "U3ludGhldGlzY2hlciBUZXN0YW5oYW5n"
   })
 });
-assert.equal(attachmentResponse.status, 201);
-const createdAttachment = await attachmentResponse.json();
-assert.ok(api.snapshot().contactNoteAttachments.some((item) => item.id === createdAttachment.id));
+assert.equal(attachmentResponse.status, 503);
+assert.equal(api.snapshot().contactNoteAttachments.length, 0);
 const deleteNoteResponse = await window.fetch(`/api/contact-notes/${encodeURIComponent(createdNote.id)}`, { method: "DELETE" });
 assert.equal(deleteNoteResponse.status, 200);
-assert.ok(!api.snapshot().contactNoteAttachments.some((item) => item.id === createdAttachment.id), "Das Löschen einer Notiz muss lokale Demo-Anhänge wie der Target-FK-Vertrag mit entfernen.");
 
 const registrationResponse = await window.fetch("/api/network-registrations", {
   method: "POST",

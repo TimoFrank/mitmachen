@@ -89,6 +89,12 @@ assert.equal(requests[4].url.searchParams.get("eventKey"), "contact.updated");
 assert.equal(requests[4].url.searchParams.get("q"), "Berlin");
 
 const apiSource = fs.readFileSync(new URL("api/server.mjs", projectRoot), "utf8");
+const filterSource = apiSource.slice(apiSource.indexOf("function activityMatchesFilters("), apiSource.indexOf("function sortActivities("));
+const matchesFilters = vm.runInNewContext(filterSource + "\nactivityMatchesFilters");
+const linkedVisit = { objectId: "visit-7", references: [{ type: "organization", id: "org-23" }] };
+assert.equal(matchesFilters(linkedVisit, { q: "org-23" }), true);
+assert.equal(matchesFilters(linkedVisit, { q: "org-2" }), false);
+assert.equal(matchesFilters(linkedVisit, { q: "org-23", changedBy: "anderer-owner" }), false);
 for (const pattern of [
   /const ACTIVITY_PAGE_SIZE = 500/,
   /function activityMatchesFilters\(/,

@@ -892,7 +892,10 @@
 }
 .hospitation-dashboard-page .hdb-browser-dialog .hdb-filter-details[open] > summary { border-color: var(--hs-navy); background: var(--hs-step-alternate); }
 .hospitation-dashboard-page .hdb-browser-dialog .hdb-filter-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
-.hospitation-dashboard-page .hdb-browser-dialog .hdb-filter-fields > label > span { margin-bottom: 4px; color: var(--text-muted); font-size: .74rem; }
+.hospitation-dashboard-page .hdb-select-field { display: grid; align-content: start; gap: 4px; min-width: 0; }
+.hospitation-dashboard-page .hdb-select-field > label { color: var(--text-muted); font-size: .74rem; font-weight: 550; }
+.hospitation-dashboard-page .hdb-select-field .custom-select-trigger { width: 100%; min-width: 0; min-height: 38px; }
+.hospitation-dashboard-page .hdb-select-field .custom-select-panel { max-height: min(230px, 38vh); overscroll-behavior: contain; }
 .hospitation-dashboard-page .hdb-browser-dialog .hdb-filter-fields select { padding-block: 7px; height: 38px; }
 @media (max-width: 620px) {
   .hospitation-dashboard-page .observation-row.hdb-compact-row { grid-template-columns: 34px 28px minmax(0, 1fr) 16px; gap: 8px; }

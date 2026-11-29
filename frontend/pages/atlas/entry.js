@@ -1,3 +1,5 @@
+import { mountAtlasJourney } from './journey.js';
+
 const hero = document.querySelector('[data-pages-atlas]');
 
 if (hero) {
@@ -7,6 +9,13 @@ if (hero) {
   let visible = false;
   let hasPlayed = false;
   let failed = false;
+  let unmountJourney;
+  let travelling = false;
+
+  function pauseJourney() {
+    unmountJourney?.();
+    unmountJourney = undefined;
+  }
 
   function stop() {
     if (!controller) return;
@@ -20,9 +29,17 @@ if (hero) {
   function synchronize() {
     if (!home.classList.contains('is-active')) {
       stop();
+      pauseJourney();
       return;
     }
-    const enabled = visible && !document.hidden;
+    if (document.hidden) pauseJourney();
+    else if (!unmountJourney) {
+      unmountJourney = mountAtlasJourney(home, (next) => {
+        travelling = next;
+        session?.setVisible(!next && visible && !document.hidden && home.classList.contains('is-active'));
+      });
+    }
+    const enabled = visible && !document.hidden && !travelling;
     if (controller || failed || !enabled) {
       session?.setVisible(enabled);
       return;
@@ -46,7 +63,7 @@ if (hero) {
         await session.ready;
         if (request.signal.aborted) return;
         hasPlayed = true;
-        session.setVisible(visible && !document.hidden);
+        session.setVisible(visible && !document.hidden && !travelling);
       })
       .catch(showFallback);
   }
@@ -61,6 +78,7 @@ if (hero) {
   document.addEventListener('visibilitychange', synchronize);
   window.addEventListener('pagehide', (event) => {
     stop();
+    pauseJourney();
     if (!event.persisted) {
       route.disconnect();
       viewport.disconnect();
@@ -68,4 +86,5 @@ if (hero) {
     }
   });
   window.addEventListener('pageshow', synchronize);
+  synchronize();
 }

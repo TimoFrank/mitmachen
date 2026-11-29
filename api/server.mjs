@@ -548,7 +548,7 @@ const CONTACT_IMAGE_BUCKET = process.env.CONTACT_IMAGE_BUCKET || "";
 const CONTACT_NOTE_ATTACHMENT_BUCKET = process.env.CONTACT_NOTE_ATTACHMENT_BUCKET || "";
 const STAKEHOLDER_LOGO_BUCKET = process.env.STAKEHOLDER_LOGO_BUCKET || "";
 const ATTACHMENT_UPLOAD_MODE = String(
-  process.env.ATTACHMENT_UPLOAD_MODE || (process.env.NODE_ENV === "production" ? "disabled" : "text-only")
+  process.env.ATTACHMENT_UPLOAD_MODE || "disabled"
 ).toLowerCase();
 if (!["disabled", "text-only"].includes(ATTACHMENT_UPLOAD_MODE)) {
   throw new Error("ATTACHMENT_UPLOAD_MODE erlaubt derzeit nur disabled oder text-only. Dokumente benoetigen zuerst eine externe Scan-/Quarantaene-Abnahme.");
@@ -4589,6 +4589,21 @@ async function contactIdentityWithOrganization(transaction, contact = {}) {
   return { ...contact, ...(result.rows[0] || {}) };
 }
 
+async function resolveContactOrganizationWrite(payload, currentId, transaction, expert = false) {
+  const idChanged = Object.hasOwn(payload, "organization_id");
+  if (!idChanged && !Object.hasOwn(payload, "organization")) return;
+  const id = idChanged ? payload.organization_id : currentId;
+  if (!id) {
+    if (idChanged && !Object.hasOwn(payload, "organization")) payload.organization = null;
+    return;
+  }
+  const result = await databaseQuery(transaction, expert
+    ? "select name from expert_organizations where id = $1 for share"
+    : "select name from organizations where id = $1 for share", [id]);
+  if (!result.rows?.length) throw Object.assign(new Error("Die gewählte Organisation wurde nicht gefunden."), { status: 400 });
+  payload.organization = result.rows[0].name;
+}
+
 async function assertNoContactDuplicate(transaction, contact = {}, excludeId = "", request = null) {
   const incoming = await contactIdentityWithOrganization(transaction, contact);
   const result = await databaseQuery(
@@ -5331,6 +5346,17 @@ async function replaceStoredContactOwners(request, contactId, oldOwnerIds = [], 
     });
   }
   if (log) {
+    const added = nextIds.some(id => !oldIds.includes(id));
+    const removed = oldIds.some(id => !nextIds.includes(id));
+    if (!added && !removed) return;
+    const key = added && removed ? "changed" : added ? "added" : "removed";
+    const event = await recordActivityEventInternal(transaction, request, {
+      eventKey: `contact.owner.${key}`,
+      entityType: "contact",
+      entityId: contactId,
+      contactId,
+      changes: [{ fieldName: "owner_ids", oldValue: oldIds, newValue: nextIds }]
+    });
     await cloudSqlRest("changes", request, new URLSearchParams(), {
       method: "POST",
       headers: { prefer: "return=minimal" },
@@ -5338,6 +5364,8 @@ async function replaceStoredContactOwners(request, contactId, oldOwnerIds = [], 
         contact_id: contactId,
         action: "update",
         field_name: "owner_ids",
+        activity_event_id: event.id,
+        canonicalized_at: event.occurredAt,
         old_value: JSON.stringify(oldIds),
         new_value: JSON.stringify(nextIds),
         changed_by: userId
@@ -6683,12 +6711,11 @@ async function createExpertContact(request) {
   const payload = expertContactCreateToDb(
     await readValidatedJsonBody(request, EXPERT_CONTACT_INPUT_FIELDS, "Expertenkreis-Kontakt")
   );
-  const rows = await cloudSqlRest("expert_contacts", request, new URLSearchParams({
-    select: EXPERT_CONTACT_FIELDS.join(",")
-  }), {
-    method: "POST",
-    headers: { prefer: "return=representation" },
-    body: payload
+  const rows = await withDomainTransaction(async transaction => {
+    await resolveContactOrganizationWrite(payload, null, transaction, true);
+    return cloudSqlRest("expert_contacts", request, new URLSearchParams({ select: EXPERT_CONTACT_FIELDS.join(",") }), {
+      method: "POST", headers: { prefer: "return=representation" }, body: payload, transaction
+    });
   });
   return expertContactToDto(rows?.[0]);
 }
@@ -6703,13 +6730,16 @@ async function patchExpertContact(request, id) {
     throw error;
   }
   dbPatch.updated_at = new Date().toISOString();
-  const rows = await cloudSqlRest("expert_contacts", request, new URLSearchParams({
-    id: `eq.${id}`,
-    select: EXPERT_CONTACT_FIELDS.join(",")
-  }), {
-    method: "PATCH",
-    headers: { prefer: "return=representation" },
-    body: dbPatch
+  const rows = await withDomainTransaction(async transaction => {
+    let currentId = null;
+    if (Object.hasOwn(dbPatch, "organization") && !Object.hasOwn(dbPatch, "organization_id")) {
+      const current = await databaseQuery(transaction, "select organization_id from expert_contacts where id = $1 for update", [id]);
+      currentId = current.rows[0]?.organization_id;
+    }
+    await resolveContactOrganizationWrite(dbPatch, currentId, transaction, true);
+    return cloudSqlRest("expert_contacts", request, new URLSearchParams({ id: `eq.${id}`, select: EXPERT_CONTACT_FIELDS.join(",") }), {
+      method: "PATCH", headers: { prefer: "return=representation" }, body: dbPatch, transaction
+    });
   });
   if (!rows?.[0]) {
     const error = new Error("Expertenkreis-Kontakt wurde nicht aktualisiert.");
@@ -9275,6 +9305,7 @@ async function createContact(request) {
 
   const created = await withDomainTransaction(async (transaction) => {
     await assertTestContactParentScope(transaction, request, dbContact.organization_id);
+    await resolveContactOrganizationWrite(dbContact, null, transaction);
     await acquireDuplicateGuardLocks(transaction, CONTACT_DUPLICATE_LOCK_KEY);
     await assertNoContactDuplicate(transaction, dbContact, "", request);
     const rows = await cloudSqlRest("contacts", request, new URLSearchParams({
@@ -9400,6 +9431,7 @@ function activityMatchesFilters(activity, filters = {}) {
   if (from && new Date(occurredAt).getTime() < new Date(from).getTime()) return false;
   if (to && new Date(occurredAt).getTime() > new Date(to).getTime()) return false;
   if (!query) return true;
+  if (activity.references?.some(ref => ref.type === "organization" && String(ref.id || "").toLowerCase() === query)) return true;
   return [
     activity.eventKey,
     activity.categoryKey,
@@ -10233,8 +10265,7 @@ async function patchContact(request, id) {
   dbPatch.updated_by = userId;
   dbPatch.updated_at = new Date().toISOString();
   const duplicateIdentityChanged = patchTouchesDuplicateIdentity(dbPatch, CONTACT_DUPLICATE_IDENTITY_FIELDS);
-  let changedFields = Object.keys(dbPatch).filter((field) => stringifyValue(oldRow[field]) !== stringifyValue(dbPatch[field]));
-  if (hasOwnerPatch && supportsContactOwners) changedFields = changedFields.filter((field) => field !== "owner_id");
+  let changedFields = [];
   let effectiveOldOwnerIds = oldOwnerIds;
 
   const updated = await withDomainTransaction(async (transaction) => {
@@ -10263,6 +10294,9 @@ async function patchContact(request, id) {
       ? dbPatch.organization_id
       : currentRow.organization_id;
     await assertTestContactParentScope(transaction, request, effectiveOrganizationId);
+    await resolveContactOrganizationWrite(dbPatch, currentRow.organization_id, transaction);
+    changedFields = Object.keys(dbPatch).filter(field => stringifyValue(currentRow[field]) !== stringifyValue(dbPatch[field]));
+    if (hasOwnerPatch && supportsContactOwners) changedFields = changedFields.filter(field => field !== "owner_id");
     if (duplicateIdentityChanged) {
       await assertNoContactDuplicate(transaction, { ...currentRow, ...dbPatch }, id, request);
     }
@@ -10301,7 +10335,8 @@ async function patchContact(request, id) {
         transaction
       });
     }
-    if (changedFields.length || hasOwnerPatch) {
+    const hasOtherChanges = changedFields.some(field => field !== "updated_at" && field !== "updated_by");
+    if (hasOtherChanges) {
       await recordActivityEventInternal(transaction, request, {
         eventKey: dbPatch.status === "archived" ? "contact.archived" : "contact.updated",
         entityType: "contact",

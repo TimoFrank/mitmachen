@@ -2,6 +2,16 @@
 
 Diese Checkliste ist vor jeder größeren UI-Änderung durchzugehen. Screenshots sollen mindestens Desktop 1440px, Tablet ca. 1024px und Mobile 390px abdecken.
 
+## Übergreifende Prüfung mit der Kontaktansicht als Referenz
+
+Vor der Änderung einen typischen Arbeitsweg im Browser durchspielen und den konkreten Befund festhalten. Anschließend das gleiche Muster in benachbarten Ansichten, Detailseiten und Auswahlmenüs suchen. Ein Hinweis auf eine Seite ist der Ausgangspunkt für diese Prüfung.
+
+1. Auf einem Laptop mit etwa 1280 × 800 Pixeln und einem Desktopmonitor mit etwa 1920 × 1080 Pixeln dieselbe Aufgabe durchführen. Mobil und Tablet zusätzlich prüfen, wenn Navigation, Umbrüche oder Bedienung wechseln.
+2. Ausgangszustand, Auswahl mehrerer Werte, leeres Ergebnis und Rücksetzen vergleichen. Lange Namen, viele Owner, fehlende Bilder und eine lange Optionsliste einbeziehen.
+3. Zeilen mit Tastatur öffnen. Filter und Details schließen, Fokus und Rückweg prüfen. Lesen, Bearbeiten und Abbrechen mit unveränderten Nachbarbereichen vergleichen.
+4. Bei Ereignissen dieselbe fachliche Änderung im Kontaktprofil und im Gesamtverlauf aufrufen. Wortwahl, Symbol, Zeitpunkt, Urheber und geschützte Werte kontrollieren. Ungelesen, ausgewählt, dringend und fehlerhaft müssen unterscheidbar sein.
+5. Das Ergebnis an echten Zuständen der synthetischen Demo zeigen. Erfasste Beobachtungen, umgesetzte Korrekturen, ungeprüfte Bereiche und offene Produktentscheidungen getrennt benennen. Rückmeldungen von Nutzenden nur als solche ausweisen, wenn sie tatsächlich vorliegen.
+
 ## Allgemein
 
 - [ ] Es gibt keine neuen hart codierten Farben, Radien oder Schatten außerhalb bestehender Tokens.

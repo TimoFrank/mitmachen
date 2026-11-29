@@ -111,13 +111,15 @@ test("Kontaktverlauf verwirft verspätete Antworten eines zuvor geöffneten Kont
 
   await page.locator('#contact-list [data-id="demo-contact-02"]').click();
   await drawer.locator('[data-detail-tab="activity"]').click();
-  await expect(drawer.locator("#history-timeline")).toContainText("Verantwortung zugeordnet");
+  const timeline = drawer.locator("#history-timeline");
+  await expect(timeline.locator('[data-activity-event-key="contact.owner.added"]')).toBeVisible();
+  const currentEvents = await timeline.locator("[data-activity-event-key]").allTextContents();
   await page.evaluate(() => window.__releaseContactOneChanges());
-  await expect(drawer.locator("#history-timeline")).toContainText("Verantwortung zugeordnet");
-  await expect(drawer.locator("#history-timeline")).not.toContainText("Kontaktdaten aktualisiert");
+  await expect(timeline.locator("[data-activity-event-key]")).toHaveText(currentEvents);
+  await expect(timeline.locator('[data-activity-event-key="contact.created"]')).toHaveCount(0);
 });
 
-test("Kontakt-Formate zeigen keinen Einladungsstatus und das Format-Akkordeon kein Personenbild", async ({ page }) => {
+test("Kontakt-Formate zeigen keinen Einladungsstatus und das geöffnete Formatdetail kein Personenbild", async ({ page }) => {
   await page.goto(`${PAGES_APP}#person/contact/demo-contact-01?tab=formats`);
   const profile = page.locator("#person-profile-body");
   const formatSection = profile.locator("[data-format-profile-section]");
@@ -125,11 +127,66 @@ test("Kontakt-Formate zeigen keinen Einladungsstatus und das Format-Akkordeon ke
   await expect(formatSection.locator("[data-format-profile-status], .format-participation-status")).toHaveCount(0);
 
   await page.evaluate(() => { window.location.hash = "#formats"; });
-  const format = page.locator('[data-format-detail="demo-format-krankenhausentlassbrief"]');
-  await expect(format).toBeVisible();
-  if (!await format.evaluate((node) => node.classList.contains("is-open"))) {
-    await format.locator("[data-toggle-format-detail]").click();
-  }
-  await expect(format.locator(".format-overview-hero")).toBeVisible();
-  await expect(format.locator(".format-overview-visual, .format-roundtable-illustration")).toHaveCount(0);
+  const formatId = "demo-format-krankenhausentlassbrief";
+  await page.locator(`#format-detail-panel .format-directory-title[data-open-format-page="${formatId}"]`).click();
+  const detail = page.locator(`.format-page[data-format-detail="${formatId}"]`);
+  await expect(detail.getByRole("heading", { name: "Versorgungs-Forum Krankenhausentlassbrief" })).toBeVisible();
+  await expect(detail.locator(".format-facts-grid")).toBeVisible();
+  await expect(detail.locator(".format-page-heading img, .format-facts-grid img, .format-overview-visual, .format-roundtable-illustration")).toHaveCount(0);
 });
+
+for (const module of ["hospitations", "formats"]) {
+  test(`Nur neue Demoeinträge wechseln mit Bestätigung im aktuellen Tab: ${module}`, async ({ page, context }, testInfo) => {
+    const visit = module === "hospitations";
+    const key = visit ? "hospitation" : "format";
+    const contactId = "demo-contact-01";
+    await page.goto(`${PAGES_APP}#person/contact/${contactId}`);
+    const profile = page.locator("#person-profile-body");
+    await expect(profile.locator('[data-detail-tab="overview"]')).toBeVisible();
+    if (!visit) {
+      await page.evaluate(async id => {
+        const format = await window.dataService.createFormat({
+          title: "Planung im Demotab", formatType: "Workshop", status: "Planung",
+          startsAt: "2095-01-10T10:00:00Z", idempotencyKey: crypto.randomUUID()
+        });
+        await window.dataService.addFormatParticipant(format.id, id, { invitationStatus: "Kandidat" });
+        await loadFormatData();
+      }, contactId);
+    }
+    await profile.locator(`[data-detail-tab="${module}"]`).click();
+    const existing = profile.locator(`a[data-${key}-profile-action="module-entry"]`).first();
+    await expect(existing).toHaveAttribute("target", "_blank");
+    await expect(existing).toHaveAttribute("rel", "noopener");
+    if (visit) {
+      await profile.locator('[data-hospitation-profile-action="request"]').click();
+      const plan = profile.locator("[data-contact-visit-plan]");
+      await plan.locator('[name="scheduledOn"]').fill("2095-01-10");
+      await plan.getByRole("button", { name: "Termin speichern" }).click();
+    }
+
+    const switcher = profile.locator(`[data-demo-record-module="${module}"]`);
+    await expect(switcher).toHaveCount(1);
+    const recordId = await switcher.locator("summary").getAttribute(`data-${key}-id`);
+    await profile.locator(`[data-${key}-profile-action="open"][data-${key}-id="${recordId}"]`).click();
+    await switcher.locator("summary").click();
+    await expect(switcher).toContainText("nur in diesem Demotab verfügbar");
+    if (visit && testInfo.project.name === "chromium-desktop") {
+      await profile.locator("[data-appointment-details]:visible").screenshot({ path: testInfo.outputPath("demotab-modulwechsel.png") });
+    }
+    await switcher.getByRole("button", { name: "Hier bleiben" }).click();
+    await expect(switcher.getByRole("button", { name: "Zum Modul wechseln" })).toBeHidden();
+    await expect(switcher.locator("summary")).toBeFocused();
+    await switcher.locator("summary").click();
+    await switcher.getByRole("button", { name: "Zum Modul wechseln" }).click();
+    expect(context.pages()).toHaveLength(1);
+    await expect(page.locator(`[data-view-panel="${module}"]`)).toBeVisible();
+    if (visit) {
+      await expect(page.locator("#hospitation-editor-drawer")).toHaveAttribute("aria-hidden", "false");
+      await expect(page.locator("#hospitation-date")).toHaveValue("2095-01-10");
+    } else {
+      const detail = page.locator(`[data-format-detail="${recordId}"]`);
+      await expect(detail).toHaveClass(/is-open/);
+      await expect(detail).toContainText("Planung im Demotab");
+    }
+  });
+}

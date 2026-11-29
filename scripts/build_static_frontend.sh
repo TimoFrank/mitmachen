@@ -479,11 +479,10 @@ for (const { name, moduleLabel } of brandArchitecture.compassBrands.brands) {
 }
 appHtml = appHtml
   .replace("<title>#Mitmachen</title>", "<title>Versorgungs-Kompass</title>")
-  .replace('aria-label="#Mitmachen – zur Startseite"', 'aria-label="Versorgungs-Kompass, zur Startseite"')
+  .replace('aria-label="#Mitmachen, Versorgungsübersicht und Module öffnen"', 'aria-label="Versorgungs-Kompass, Versorgungsübersicht und Module öffnen"')
   .replace('class="brand-mark" src="./public/brand/mitmachen/flechtwerk-mark-on-dark.svg"',
     'class="brand-mark" src="./public/brand/versorgungs-kompass/mark-on-dark.svg"')
-  .replace('class="sidebar-brand-word">Mitmachen<', 'class="sidebar-brand-word">Versorgungs-Kompass<')
-  .replace('class="primary-tab sidebar-home-tab"', 'class="primary-tab sidebar-home-tab" data-home-label="Alle Module"');
+  .replace('class="sidebar-brand-word">Mitmachen<', 'class="sidebar-brand-word">Versorgungs-Kompass<');
 
 if (!/<meta\s+name=["']robots["']/i.test(appHtml)) {
   appHtml = appHtml.replace(
@@ -896,6 +895,11 @@ const versioned = html.replace(
 fs.writeFileSync(documentPath, versioned);
 NODE
 fi
+
+mkdir -p "$STAGE_DIR/assets"
+for preview in product-tour-preview tour-stakeholder tour-hospitation tour-formate; do
+  cp "$FRONTEND_DIR/app/assets/$preview.webp" "$STAGE_DIR/assets/"
+done
 
 ARTIFACT_DIGEST="$(node - "$STAGE_DIR" <<'NODE'
 const crypto = require("node:crypto");

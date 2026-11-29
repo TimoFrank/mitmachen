@@ -45,11 +45,12 @@ assert.match(securityPolicy, /"editor", "contact-note\.owned\.write"/);
 assert.match(securityPolicy, /"editor", "attachment\.owned\.delete"/);
 assert.match(dataService, /DocumentTextExtractor/);
 assert.match(dataService, /searchContactContent/);
-assert.match(app, /data-add-contact-note-attachment/);
-assert.match(app, /Dokument anhängen/);
+assert.doesNotMatch(app, /data-add-contact-note-attachment/);
+assert.doesNotMatch(app, /Dokument anhängen/);
+assert.match(app, /Übernommener Kontakttext ohne Autorenzuordnung/);
 assert.match(app, /contact-note-long-text/);
 assert.doesNotMatch(app, /contact-note-composer-type/, "the composer must keep the simple chat interface");
-assert.match(app, /In Notizen und Anhängen suchen/);
+assert.match(app, /Notizen durchsuchen/);
 assert.doesNotMatch(app, /innerHTML\s*=\s*result\.snippet/, "search snippets must not be assigned as unescaped HTML");
 
 console.log("Contact notes, attachment and Cloud-SQL/API search checks passed.");

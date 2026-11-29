@@ -123,7 +123,7 @@ test("Teamverzeichnis zählt gemeinsam betreute Kontakte eindeutig und öffnet Z
   expect(horizontalOverflow).toBeLessThanOrEqual(1);
 });
 
-test("Benachrichtigungsfilter ist als Dropdown per Tastatur und mit Rückfokus bedienbar", async ({ page }) => {
+test("Benachrichtigungsfilter ist als Dropdown per Tastatur und mit Rückfokus bedienbar", async ({ page, hasTouch }) => {
   await gotoAuthenticated(page, "/frontend/app/versorgungs-kompass.html#profile-notifications", {
     role: "admin",
     localNotifications: [
@@ -155,7 +155,8 @@ test("Benachrichtigungsfilter ist als Dropdown per Tastatur und mit Rückfokus b
   await expect(select.locator('option[value="unread"]')).toHaveText(/^Ungelesen\s*\(1\)$/);
   await expect(select.locator('option[value="all"]')).toHaveText(/^Alle\s*\(1\)$/);
   await expect(page.locator("[data-notification-filter]")).toHaveCount(0);
-  await expect(page.locator("#notifications-heading")).toHaveText("Alle Benachrichtigungen");
+  const heading = page.locator("#notifications-heading");
+  await expect(heading).toHaveText("Ungelesene Benachrichtigungen");
   await expect(page.locator("#notifications-filter-panel")).toHaveAttribute("role", "region");
   await expect(page.locator("#notifications-filter-panel")).toHaveAttribute("aria-labelledby", "notifications-heading");
 
@@ -199,6 +200,7 @@ test("Benachrichtigungsfilter ist als Dropdown per Tastatur und mit Rückfokus b
   await expect(all).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(select).toHaveValue("all");
+  await expect(heading).toHaveText("Alle Benachrichtigungen");
   await expect(panel).toBeHidden();
   await expect(trigger).toBeFocused();
 
@@ -208,17 +210,29 @@ test("Benachrichtigungsfilter ist als Dropdown per Tastatur und mit Rückfokus b
   await page.keyboard.press("Enter");
   await expect(select).toHaveValue("product");
   await expect(trigger).toBeFocused();
-  await expect(page.locator("#notifications-heading")).toHaveText("Produkt");
+  await expect(heading).toHaveText("Produkt");
   await page.keyboard.press("Home");
   await expect(panel.locator('[data-option-value="unread"]')).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(select).toHaveValue("unread");
-  await expect(page.locator("#notifications-heading")).toHaveText("Alle Benachrichtigungen");
+  await expect(heading).toHaveText("Ungelesene Benachrichtigungen");
   await trigger.click();
   await expect(panel).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(panel).toBeHidden();
   await expect(trigger).toBeFocused();
+
+  if (hasTouch) {
+    await trigger.tap();
+    const contacts = panel.getByRole("option", { name: /^Kontakte/ });
+    await expect(contacts).toBeInViewport();
+    await contacts.tap();
+    await expect(select).toHaveValue("contacts");
+    await expect(heading).toHaveText("Kontakte");
+    await expect(panel).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await expect(notificationToggle).toBeVisible();
+  }
 });
 
 test("Experten-, alle Patientenmodi und Stakeholderlisten haben eine dynamische ARIA-Tabellenstruktur", async ({ page }, testInfo) => {
@@ -271,4 +285,26 @@ test("Experten-, alle Patientenmodi und Stakeholderlisten haben eine dynamische 
   await stakeholderOrganizationSubnav.locator('[data-view-tab="stakeholders"]').first().click();
   await expect(page.locator('[data-view-panel="stakeholders"]')).toBeVisible();
   await assertSemanticTable("Stakeholder-Organisationen");
+});
+
+test("Teamverzeichnis zeigt weitere betreute Kontakte an derselben Stelle", async ({ page }) => {
+  await page.goto("/dist/pages/versorgungs-kompass.html#team");
+  const person = page.locator("#team-account-list details").filter({ hasText: "Mara Stein" });
+  await person.locator("summary").click();
+  const list = person.locator("[data-team-owner-list]");
+  const links = list.locator("[data-team-owner-contact]");
+  const total = Number(await person.locator(".profile-owner-count").innerText());
+  expect(total).toBeGreaterThan(24);
+  await expect(links).toHaveCount(12);
+  const more = list.locator("[data-owner-list-more]");
+  await more.focus();
+  await more.press("Enter");
+  await expect(links).toHaveCount(24);
+  await expect(links.nth(12)).toBeFocused();
+  while (await more.count()) await more.click();
+  await expect(links).toHaveCount(total);
+  const ids = await links.evaluateAll(buttons => buttons.map(button => button.dataset.teamOwnerContact));
+  expect(new Set(ids).size).toBe(total);
+  await links.last().click();
+  await expect(page).toHaveURL(new RegExp("#person/contact/" + ids.at(-1) + "$"));
 });

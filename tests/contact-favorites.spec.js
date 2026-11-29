@@ -93,7 +93,7 @@ test("Gespeicherte Ansichten stellen den dynamischen Favoritenfilter wieder her"
     backendFixture
   });
 
-  await page.locator("#view-select-button").click();
+  await page.locator("#contact-saved-views-button").click();
   await page.locator('[data-apply-saved-view="favorite-view"]').click();
 
   await expect(page.locator('[data-contact-list-mode="favorites"]')).toHaveAttribute("aria-pressed", "true");

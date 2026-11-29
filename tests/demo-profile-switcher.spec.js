@@ -22,7 +22,7 @@ async function revealProfileSwitcher(page) {
 
   if (desktopLayout) {
     if (await shell.evaluate((element) => element.classList.contains("is-sidebar-collapsed"))) {
-      await page.locator("#sidebar-resize-handle").click();
+      await page.locator("#sidebar-collapse-button").click();
     }
   } else if (!(await shell.evaluate((element) => element.classList.contains("is-mobile-sidebar-expanded")))) {
     await page.locator("#sidebar-collapse-button").click();
@@ -60,26 +60,32 @@ test.describe("Pages-Profilwechsel", () => {
   });
 
   test("Kontaktliste nutzt die Höhe der Kartenübersicht bis zum letzten Kontakt", async ({ page, isMobile }) => {
-    if (!isMobile) await page.setViewportSize({ width: 1100, height: 770 });
     await page.goto(pagesUrl(PROFILE_ADMIN, "#map"));
     const frame = page.frameLocator("#map-view-frame");
     const list = frame.locator("#list");
     await expect(list.locator(".item").first()).toBeVisible();
 
-    if (isMobile) {
-      const lastPage = frame.locator("#map-pagination [data-page]").last();
-      await lastPage.click();
-      await expect(lastPage).toHaveClass(/is-active/);
-    } else {
-      const mapBox = await frame.locator("#map").boundingBox();
-      const listBox = await list.boundingBox();
-      expect(Math.abs(listBox.y + listBox.height - mapBox.y - mapBox.height)).toBeLessThanOrEqual(2);
-      expect(mapBox.height).toBeLessThan(page.viewportSize().height);
+    // The map lays out against its iframe. An expanded sidebar reduces the available width.
+    for (const width of isMobile ? [page.viewportSize().width] : [1280, 1100]) {
+      if (!isMobile) await page.setViewportSize({ width, height: 770 });
+      const map = frame.locator("#map");
+      const compact = await map.evaluate(element => element.ownerDocument.defaultView.matchMedia("(max-width: 760px)").matches);
+      if (compact) {
+        const lastPage = frame.locator("#map-pagination [data-page]").last();
+        await lastPage.click();
+        await expect(lastPage).toHaveClass(/is-active/);
+        const mapBox = await map.boundingBox();
+        expect((await list.boundingBox()).y).toBeGreaterThanOrEqual(mapBox.y + mapBox.height);
+      } else {
+        const mapBox = await map.boundingBox();
+        const listBox = await list.boundingBox();
+        expect(Math.abs(listBox.y + listBox.height - mapBox.y - mapBox.height)).toBeLessThanOrEqual(2);
+        expect(mapBox.height).toBeLessThan(page.viewportSize().height);
+      }
+      const lastContact = list.locator(".item").last();
+      await lastContact.scrollIntoViewIfNeeded();
+      await expect(lastContact).toBeInViewport({ ratio: 0.95 });
     }
-
-    const lastContact = list.locator(".item").last();
-    await lastContact.scrollIntoViewIfNeeded();
-    await expect(lastContact).toBeInViewport({ ratio: 0.95 });
   });
 
   test("Unterseiten beginnen mit ihren Werkzeugen und behalten ihren zugänglichen Titel", async ({ page }) => {
@@ -94,8 +100,14 @@ test.describe("Pages-Profilwechsel", () => {
       await page.goto(pagesUrl(PROFILE_ADMIN, `#${route}`));
       await expect(page.getByRole("main", { name: title, exact: true })).toBeVisible();
       await expect(page.getByRole("heading", { level: 1, name: title, exact: true })).toBeAttached();
-      await expect(page.locator(".workspace-copy")).toHaveCSS("clip-path", "inset(50%)");
-      await expect(page.locator(".workspace-heading-row")).toHaveCSS("display", "contents");
+      // The accessible title or its row is visually clipped to leave room for the tools.
+      const heading = page.getByRole("heading", { level: 1, name: title, exact: true });
+      await expect.poll(() => heading.evaluate(element => {
+        for (let node = element; node && node.tagName !== "MAIN"; node = node.parentElement) {
+          if (getComputedStyle(node).clipPath === "inset(50%)") return true;
+        }
+        return false;
+      })).toBe(true);
       await expect(page.locator("[data-workspace-brand]")).toBeHidden();
       await expect(page.locator(control)).toBeVisible();
 
@@ -130,6 +142,8 @@ test.describe("Pages-Profilwechsel", () => {
     await page.goto(pagesUrl(PROFILE_ADMIN));
     const { desktopLayout, choices, switcher } = await revealProfileSwitcher(page);
 
+    await expect(page.locator("#sidebar-user-name")).toHaveText("Mara Stein");
+    await expect(page.locator("#sidebar-profile-button").getByText("Admin", { exact: true })).toBeHidden();
     await expect(switcher.getByRole("heading", { level: 3, name: "Ansicht wechseln" })).toBeVisible();
     await expect(switcher).not.toContainText(/Synthetische/i);
     await expect(switcher.locator("select")).toHaveCount(0);
@@ -148,7 +162,7 @@ test.describe("Pages-Profilwechsel", () => {
       editorChoice.click()
     ]);
     await expect(page.locator("#sidebar-profile-button")).toContainText("Tobias Nguyen");
-    await expect(page.locator("#sidebar-user-role")).toHaveText("Editor");
+    await expect(page.locator("#sidebar-profile-button").getByText("Editor", { exact: true })).toBeHidden();
     await expect(page.locator("#new-contact-button")).toBeVisible();
 
     const viewerSwitcher = await revealProfileSwitcher(page);
@@ -157,7 +171,7 @@ test.describe("Pages-Profilwechsel", () => {
       viewerSwitcher.switcher.getByRole("button", { name: "Nora Demir Viewer", exact: true }).click()
     ]);
     await expect(page.locator("#sidebar-profile-button")).toContainText("Nora Demir");
-    await expect(page.locator("#sidebar-user-role")).toHaveText("Viewer");
+    await expect(page.locator("#sidebar-profile-button").getByText("Viewer", { exact: true })).toBeHidden();
     const permissionNotice = page.waitForEvent("dialog");
     const createAttempt = page.locator("#new-contact-button").click();
     const notice = await permissionNotice;
@@ -187,7 +201,8 @@ test.describe("Pages-Profilwechsel", () => {
     const viewerChoice = page.getByRole("button", { name: "Nora Demir Viewer", exact: true });
     await viewerChoice.click();
     await expect(page).toHaveURL((url) => url.searchParams.get("demoProfile") === PROFILE_VIEWER);
-    await expect(page.locator("#sidebar-user-role")).toHaveText("Viewer");
+    await expect(page.locator("#sidebar-user-name")).toHaveText("Nora Demir");
+    await expect(page.locator("#sidebar-profile-button").getByText("Viewer", { exact: true })).toBeHidden();
   });
 
   test("geschützte Anwendung bietet keine Demo-Kontowahl", async ({ page }) => {
@@ -203,7 +218,7 @@ test.describe("Pages-Profilwechsel", () => {
     await page.goto(pagesUrl(PROFILE_ADMIN));
     const shell = page.locator(".app-shell");
     if (await shell.evaluate((element) => element.classList.contains("is-sidebar-collapsed"))) {
-      await page.locator("#sidebar-resize-handle").click();
+      await page.locator("#sidebar-collapse-button").click();
     }
 
     const trigger = page.getByRole("button", { name: /Profil wechseln/ });

@@ -50,10 +50,18 @@ async function expectUnifiedHeader(page, route, title) {
   await expect(page.locator("#workspace-view-subtitle")).not.toHaveText("");
   await expect(page.locator("#workspace-view-subtitle")).toBeHidden();
   await expect(page.locator("h1:visible")).toHaveCount(1);
-  await expect(page.locator("[data-workspace-brand]:visible")).toHaveCount(1);
   await expect(page.locator(".workspace-header--unified #summary-grid")).toHaveCount(0);
   await expect(page).toHaveTitle(`${title} · #Mitmachen`);
 
+  if (route === "stakeholders" || route === "formats") {
+    const titleContainer = route === "stakeholders" ? ".workspace-header--unified" : ".workspace-heading-row";
+    await expect(page.locator(titleContainer)).toHaveCSS("clip-path", "inset(50%)");
+    await expect(page.locator("[data-workspace-brand]")).toBeHidden();
+    if (route === "stakeholders") await expect(page.getByRole("heading", { name: "Stakeholdergruppen" })).toBeVisible();
+    else await expect(page.locator("#formats-table-toolbar")).toBeVisible();
+    return;
+  }
+  await expect(page.locator("[data-workspace-brand]:visible")).toHaveCount(1);
   const careRoute = ["care", "contacts", "organizations", "map", "analytics", "quality", "activities"].includes(route);
   if (careRoute) {
     await expect(page.locator(".app-shell")).toHaveClass(/is-care-toolbar-layout/);
@@ -160,12 +168,17 @@ test("Modulwechsel stellt die Markenposition im selben Dokument wieder her", asy
     ["framework", ".workspace-heading-row"],
     ["analytics", "#analytics-view-mode-toolbar"],
     ["quality", "#analytics-view-mode-toolbar"],
-    ["formats", ".workspace-heading-row"],
+    ["formats", null],
+    ["stakeholders", null],
     ["map", ".controls"],
     ["profile", ".workspace-heading-row"]
   ]) {
     await page.evaluate((hash) => { window.location.hash = hash; }, route);
-    await expect(page.locator(`${host} > [data-workspace-brand]`)).toBeVisible();
+    if (host) await expect(page.locator(`${host} > [data-workspace-brand]`)).toBeVisible();
+    else {
+      await expect(page.locator(".app-shell")).toHaveAttribute("data-active-view", route === "stakeholders" ? "stakeholderOverview" : "formats");
+      await expect(page.locator("[data-workspace-brand]")).toBeHidden();
+    }
     await expect(page.locator("[data-workspace-brand]")).toHaveCount(1);
   }
 });
@@ -175,9 +188,10 @@ test("Changelog-Direktlinks öffnen einen Dialog statt eines eigenen Seitenheade
   await gotoAuthenticated(page, appPath("profile"), { role: "admin" });
   for (const route of ["changelog", "profile-changelog"]) {
     await page.evaluate((hash) => { window.location.hash = hash; }, route);
-    const overlay = page.locator("#app-changelog");
-    await expect(overlay.getByRole("dialog", { name: "Changelog", exact: true })).toBeVisible();
-    await expect(overlay.getByRole("heading", { name: "Changelog", exact: true })).toHaveCount(1);
+    const overlay = page.getByRole("dialog", { name: "Über die App", exact: true });
+    await expect(overlay).toBeVisible();
+    await expect(overlay.getByRole("tab", { name: "Changelog", exact: true })).toHaveAttribute("aria-selected", "true");
+    await expect(overlay.getByRole("tabpanel", { name: "Changelog", exact: true })).toBeVisible();
     await expect(page.locator(".app-shell")).toHaveAttribute("data-active-view", "profile");
     await expect(page.locator("#workspace-view-title")).toHaveText("Mein Profil");
     await expect(page).toHaveTitle("Mein Profil · #Mitmachen");

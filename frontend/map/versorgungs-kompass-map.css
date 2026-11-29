@@ -4012,11 +4012,12 @@
 
     }
 
-    .item-avatar.item-avatar--sector-ring {
-      box-sizing: border-box;
-      border: 2px solid var(--avatar-sector-color, #64748b);
-      border-radius: 999px;
-      background-clip: padding-box;
+    body:not(.politics-map-context) :is(.item-avatar, .map-point-tooltip__avatar, .mobile-map-preview-avatar, .map-detail-panel .avatar, .map-filter-owner-avatar, .owner-pill-avatar) {
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+      color: var(--text-primary);
+      font-weight: 650;
+      letter-spacing: 0;
     }
 
     body.politics-map-context .map-point-tooltip__avatar img,
@@ -4034,30 +4035,61 @@
     }
 
     :where(.contacts-map-context:not(.overview-preview-mode)) .panel .hdr {
-      border-bottom: 3px solid var(--gematik-green);
-      background: var(--gematik-navy);
-      color: var(--surface);
+      border-bottom: 1px solid var(--contact-map-green-border);
+      background: var(--contact-map-green-soft);
+      color: var(--text-primary);
       font-size: var(--font-size-sm);
+      font-weight: 650;
       letter-spacing: 0;
       text-transform: none;
     }
 
     :where(.contacts-map-context:not(.overview-preview-mode)) .panel-count {
-      border-color: var(--contact-map-green-border);
-      background: var(--contact-map-green-soft);
-      color: var(--contact-map-green);
+      border: 0;
+      box-shadow: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-weight: 550;
     }
 
     :where(.contacts-map-context:not(.overview-preview-mode)) .map-list-toggle {
-      border-color: rgba(255, 255, 255, 0.42);
-      background: rgba(255, 255, 255, 0.12);
-      color: var(--surface);
+      border-color: var(--border);
+      background: var(--surface);
+      color: var(--text-primary);
     }
 
     :where(.contacts-map-context:not(.overview-preview-mode)) .map-list-toggle:focus-visible {
-      outline: 2px solid var(--gematik-green);
+      outline: 2px solid var(--primary);
       outline-offset: 2px;
     }
+
+    .contacts-map-context #list .sector-pill, .contacts-map-context #list .owner-pill {
+      padding-inline: 0;
+      background: transparent;
+      border: 0;
+      box-shadow: none;
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    .contacts-map-context #list .sector-pill::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      flex: 0 0 7px;
+      border-radius: 50%;
+      background: var(--sector-color);
+      margin-inline-end: 5px;
+    }
+
+    .contacts-map-context .map-filter-label {
+      color: var(--text-secondary);
+      font-size: var(--font-size-xs);
+      font-weight: 550;
+      letter-spacing: 0;
+      text-transform: none;
+    }
+
 
     :where(.contacts-map-context:not(.overview-preview-mode)) .map-search-field,
     :where(.contacts-map-context:not(.overview-preview-mode)) .map-filter-trigger {

@@ -435,8 +435,10 @@ test("Persönliche Politik-Themen und -Notizen werden über die VK-Reiter gespei
   await expect(profile.locator("[data-detail-theme-remove]").filter({ hasText: theme })).toBeVisible();
   await profile.getByRole("tab", { name: /^Notizen/ }).click();
   const persistedNote = profile.locator("[data-contact-note]").filter({ hasText: editedNote });
-  page.once("dialog", (dialog) => dialog.accept());
   await persistedNote.getByRole("button", { name: "Löschen" }).click();
+  const confirmation = persistedNote.getByRole("group", { name: "Löschen der Notiz bestätigen" });
+  await expect(confirmation.getByRole("button", { name: "Behalten" })).toBeFocused();
+  await confirmation.getByRole("button", { name: "Notiz löschen" }).click();
   await expect(profile.locator("[data-contact-note]")).toHaveCount(0);
   await expect(profile.getByRole("tab", { name: "Notizen" })).toHaveAttribute("aria-selected", "true");
   await expect.poll(() =>

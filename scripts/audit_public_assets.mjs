@@ -198,6 +198,10 @@ const actualFiles = walk(artifactRoot)
 
 const requiredFiles = new Set([
   ".nojekyll",
+  "assets/product-tour-preview.webp",
+  "assets/tour-stakeholder.webp",
+  "assets/tour-hospitation.webp",
+  "assets/tour-formate.webp",
   "build-manifest.json",
   "atlas/atlas.css",
   "atlas/kartennachweis.txt",
@@ -205,6 +209,10 @@ const requiredFiles = new Set([
   "atlas/scene.js",
   "atlas/relief.webp",
   "atlas/uebersicht.webp",
+  ...["versorgung", "stakeholder", "hospitation", "formate"].flatMap(module => [
+    `atlas/${module}-vorschau.webp`,
+    `atlas/${module}-modell.webp`
+  ]),
   "atlas/THREE-LICENSE.txt",
   "atlas/inter.woff2",
   "atlas/inter-license.txt",

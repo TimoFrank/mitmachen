@@ -294,6 +294,8 @@ for (const value of ["//attacker.invalid/path", "https://attacker.invalid", "/\\
 assert.equal(safeReturnPath("/versorgung/kontakte?query=test#detail"), "/versorgung/kontakte?query=test#detail");
 assert.equal(safeReturnPath("/mac-abgleich?code=synthetic-pairing-code"), "/mac-abgleich?code=synthetic-pairing-code");
 const hospitationPaths = ["/hospitationskompass", "/hospitationskompass/", "/hospitationskompass/termine", "/hospitationskompass/framework", "/hospitationskompass/fragebogen", "/hospitationskompass/beobachtungen", "/hospitationskompass/muster", "/hospitationskompass/dashboard", "/hospitationskompass/profil", "/hospitationskompass/personen/versorgung/test-person", "/hospitationskompass/organisationen/versorgung/test-organization"];
+for (const url of ["/formate/einladungen", "/formate/archiv"]) assert.equal(safeReturnPath(url), url);
+assert.equal(safeReturnPath("/formate/unbekannt"), "/start");
 for (const value of hospitationPaths) assert.equal(safeReturnPath(value), value);
 for (const value of ["/hospitationskompass-unbekannt", "/hospitationskompass/api/export", "/hospitationskompass/unbekannt"]) assert.equal(safeReturnPath(value), "/start");
 

@@ -75,7 +75,7 @@ test("Karte: domainbeschränkter Schlüssel und sichtbare Quellen ohne interne R
     cartoBasemapApiKey, backendFixture
   });
   const profile = page.locator("#person-profile-body");
-  await profile.locator(".detail-more > summary").click();
+  await expect(profile.locator("#detail-overview .contact-location-map")).toBeVisible();
   const iframe = profile.locator('iframe[title="Standortkarte Deutschland"]');
   await expect(iframe).toBeVisible();
   await expect(iframe).toHaveAttribute("referrerpolicy", "no-referrer");
@@ -241,4 +241,23 @@ test("Karte: Einzelmarker und Gruppenmarker haben eindeutige Tastaturbeschriftun
   await clusterMarker.press("Space");
   await expect.poll(() => page.locator("#map").evaluate(() => globalThis.eval("map").getZoom()))
     .toBeGreaterThan(zoomBeforeActivation);
+});
+
+test("Kartentreffer übernehmen Personenfotos und zeigen bei fehlenden Fotos die richtigen Kürzel", async ({ page }) => {
+  await openMap(page, { embedded: false });
+  const image = "data:image/png;base64," + TRANSPARENT_TILE.toString("base64");
+  await sendMapContacts(page, [
+    {
+      ...MAP_CONTACTS[0], name: "Dr. Ada Karte", ownerIds: ["owner-1", "owner-2"],
+      owners: [{ id: "owner-1", displayName: "Erste Person", avatarUrl: image }, { id: "owner-2", displayName: "Zweite Person" }]
+    },
+    { ...MAP_CONTACTS[1], image }
+  ]);
+  const ada = page.locator("#list .item").filter({ hasText: "Dr. Ada Karte" });
+  await expect(ada.locator(".item-avatar")).toHaveText("AK");
+  await expect(ada.locator(".owner-pill").filter({ hasText: "Erste Person" }).locator("img")).toHaveAttribute("src", image);
+  const secondOwner = ada.locator(".owner-pill").filter({ hasText: "Zweite Person" });
+  await expect(secondOwner.locator(".owner-pill-avatar")).toHaveText("ZP");
+  await expect(secondOwner.locator("img")).toHaveCount(0);
+  await expect(page.locator("#list .item").filter({ hasText: "Berta Karte" }).locator(".item-avatar img")).toHaveAttribute("src", image);
 });

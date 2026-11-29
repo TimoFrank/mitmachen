@@ -5,3 +5,6 @@ Datenquellen des BKG: https://sg.geodatenzentrum.de/web_public/gdz/datenquellen/
 Datenlizenz Deutschland, Namensnennung 2.0: https://www.govdata.de/dl-de/by-2-0
 
 Die Geländehöhen stammen aus Mapzen Terrain Tiles auf Grundlage des Copernicus EU-DEM, finanziert von der Europäischen Union. Gewässer stammen aus Natural Earth. Die 15 Symbole stehen für beispielhafte Versorgungsorte.
+
+Die vier Modulvorschauen und die Illustrationen der Kapitel stammen aus der Atlasreise des Projekts Versorgungs-Kompass. Die Modulansichten zeigen Beispieldaten aus der Demo.
+Quelle: https://github.com/TimoFrank/versorgungskompass-vorschau/tree/9cd06c1a68922ba30388046ef075468318f243d5

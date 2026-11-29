@@ -11,12 +11,6 @@
   const demoProfileImageAdmin = demoAssetUrl("../../public/demo-profile-admin.svg");
   const demoProfileImageEditor = demoAssetUrl("../../public/demo-profile-editor.svg");
   const demoProfileImageViewer = demoAssetUrl("../../public/demo-profile-viewer.svg");
-  const demoContactImages = [demoProfileImageAdmin, demoProfileImageEditor, demoProfileImageViewer];
-
-  function demoContactImageForIndex(index = 0) {
-    const normalizedIndex = Math.abs(Number(index) || 0);
-    return demoContactImages[normalizedIndex % demoContactImages.length];
-  }
 
   const profiles = [
     {
@@ -419,7 +413,6 @@
     const phone = phoneIndex < 100
       ? `+49 171 39200 ${String(phoneIndex).padStart(2, "0")}`
       : `+49 176 040690 ${String(phoneIndex - 100).padStart(2, "0")}`;
-    const demoImage = index % 3 === 0 ? demoContactImageForIndex(index) : "";
     const assignedOwnerIds = index % 9 === 0
       ? [ownerIds[index % ownerIds.length], ownerIds[(index + 1) % ownerIds.length]]
       : [ownerIds[index % ownerIds.length]];
@@ -506,12 +499,12 @@
       ehcConsentRecordedBy: "",
       ehcConsentNote: "",
       themes,
-      note: "Fiktiver Versorgungskontakt; alle Angaben sind synthetisch und enthalten keine realen CRM-Daten.",
+      note: "",
       nextStep: index % 3 === 0 ? "Rückmeldung zum nächsten Übergabepunkt im Versorgungspfad einholen." : "",
       sources: ["Synthetischer Versorgungsdatensatz", index % 3 === 0 ? "Fiktiver Qualitätsimport" : "Manuelle Datenpflege"],
-      image: demoImage,
-      imageSourceLabel: demoImage ? "Lokales synthetisches Profilbild" : "",
-      imageRightsNote: demoImage ? "Fiktive Illustration im Repository." : "",
+      image: "",
+      imageSourceLabel: "",
+      imageRightsNote: "",
       status: "active",
       createdAt: "2026-04-20T09:00:00.000Z",
       updatedAt: new Date(Date.UTC(2026, 4, 1 + (index % 18), 9, 0, 0)).toISOString(),
@@ -1782,12 +1775,22 @@
       updatedAt: now
     };
   });
+  // Diese Personen haben in der Demo sowohl ein Versorgungs- als auch ein Stakeholderprofil.
+  const careIdByExpertId = new Map([
+    ["demo-expert-contact-01", "demo-contact-01"],
+    ["demo-expert-contact-03", "demo-contact-05"],
+    ["demo-expert-contact-05", "demo-contact-09"],
+    ["demo-expert-contact-07", "demo-contact-13"]
+  ]);
   const expertContacts = Array.from({ length: 36 }, (_, index) => {
     const organization = expertOrganizations[Math.floor(index / 2)];
     const group = expertGroups.find((entry) => entry.id === organization.groupId) || expertGroups[0];
+    const id = `demo-expert-contact-${String(index + 1).padStart(2, "0")}`;
+    const careId = careIdByExpertId.get(id);
+    const carePerson = careId ? contacts.find((person) => person.id === careId) : null;
     return {
-      id: `demo-expert-contact-${String(index + 1).padStart(2, "0")}`,
-      name: fictionalPersonName(index, { offset: 220, doctor: index % 6 === 0 }),
+      id,
+      name: carePerson?.name || fictionalPersonName(index, { offset: 220, doctor: index % 6 === 0 }),
       organizationId: organization.id,
       organization: organization.name,
       groupId: group.id,
@@ -1822,7 +1825,7 @@
         ...shared,
         linkType: "contact",
         expertContactId: expertContacts[index].id,
-        contactId: contacts[index * 2].id
+        contactId: careIdByExpertId.get(expertContacts[index].id)
       };
     }
     return {
@@ -1973,17 +1976,49 @@
 
   const activityDefinitions = [
     ["contact.updated", "master_data", "update", "Kontaktdaten aktualisiert"],
-    ["contact.owner.assigned", "ownership", "assign", "Verantwortung zugeordnet"],
-    ["contact.note.created", "note_document", "create", "Gesprächsnotiz ergänzt"],
+    ["contact.owner.added", "ownership", "added", "Owner hinzugefügt"],
+    ["note.created", "note_document", "create", "Gesprächsnotiz ergänzt"],
     ["hospitation.created", "hospitation", "create", "Hospitation angefragt"],
     ["hospitation.documented", "hospitation", "document", "Beobachtung dokumentiert"],
-    ["format.participant.invited", "format", "invite", "Teilnahme angefragt"],
-    ["format.participant.confirmed", "format", "confirm", "Teilnahme zugesagt"],
+    ["format.invitation.created", "format", "invite", "Teilnahme angefragt"],
+    ["format.invitation.accepted", "format", "confirm", "Teilnahme zugesagt"],
     ["contact.consent.granted", "consent", "grant", "Mitmachen-Einwilligung dokumentiert"]
   ];
+  function demoActivityTime(index) {
+    return new Date(Date.UTC(2026, 6, 19 - (index % 18), 8 + (index % 9), (index * 7) % 60)).toISOString();
+  }
+
+  const noteEventOffset = activityDefinitions.findIndex(([key]) => key === "note.created");
+  const contactNotes = Array.from({ length: 16 }, (_, index) => {
+    const contactEntry = contacts[index];
+    const createdAt = demoActivityTime(index * activityDefinitions.length + noteEventOffset);
+    return {
+      id: `demo-note-${String(index + 1).padStart(2, "0")}`,
+      contactId: contactEntry.id,
+      contact_id: contactEntry.id,
+      body: [
+        "Im synthetischen Gespräch wurde ein Medienbruch beim Medikationsabgleich nachvollzogen.",
+        "Im synthetischen Folgetermin sollen ePA, KIM und TI-Messenger anhand klar getrennter Anwendungsfälle besprochen werden.",
+        "Die fiktive Organisation hat Interesse an einer Hospitation zum Entlassmanagement signalisiert.",
+        "Synthetischer Folgeschritt: Rollen und nächsten Übergabepunkt im Versorgungspfad konkretisieren."
+      ][index % 4],
+      text: "",
+      noteType: index % 3 === 0 ? "meeting" : "free_note",
+      title: index % 3 === 0 ? "Synthetisches Versorgungsgespräch" : "Gesprächsnotiz",
+      occurredAt: new Date(Date.UTC(2026, 5, 3 + index, 10, 0)).toISOString(),
+      createdAt,
+      created_at: createdAt,
+      createdBy: ownerIds[index % ownerIds.length],
+      created_by: ownerIds[index % ownerIds.length],
+      updatedAt: createdAt,
+      updated_at: createdAt
+    };
+  });
+
   const activityEvents = Array.from({ length: 72 }, (_, index) => {
-    const [eventKey, categoryKey, actionKey, title] = activityDefinitions[index % activityDefinitions.length];
-    const profile = profiles[index % profiles.length];
+    const [templateKey, categoryKey, actionKey, title] = activityDefinitions[index % activityDefinitions.length];
+    const note = templateKey === "note.created" ? contactNotes[Math.floor(index / activityDefinitions.length)] : null;
+    const profile = note ? profiles.find(entry => entry.id === note.createdBy) : profiles[index % profiles.length];
     const hospitation = hospitations[index % hospitations.length];
     const format = formats[index % formats.length];
     const isHospitation = categoryKey === "hospitation";
@@ -1993,16 +2028,27 @@
       ? hospitation.contactId
       : isFormat
         ? format.participants[index % format.participants.length]?.contactId
-        : defaultContact.id;
+        : note?.contactId || defaultContact.id;
     const contactEntry = contacts.find((entry) => entry.id === relatedContactId) || defaultContact;
-    const objectId = isHospitation ? hospitation.id : isFormat ? format.id : contactEntry.id;
-    const objectType = isHospitation ? "hospitation" : isFormat ? "format" : "contact";
+    const imported = categoryKey === "master_data" && index % 9 === 0;
+    const eventKey = imported ? "contact.created" : templateKey;
+    const changes = [];
+    if (categoryKey === "ownership" && contactEntry.ownerIds.length) {
+      changes.push({ fieldName: "owner_ids", oldValue: [], newValue: contactEntry.ownerIds });
+    } else if (categoryKey === "consent") {
+      changes.push({ fieldName: "mitmachen_consent_status", oldValue: "not_requested", newValue: "granted" });
+    } else if (categoryKey === "master_data" && !imported) {
+      changes.push({ fieldName: "city", oldValue: "", newValue: contactEntry.city });
+    }
+    const observation = eventKey === "hospitation.documented" ? hospitationObservations.find(item => item.hospitationId === hospitation.id) : null;
+    const objectId = isHospitation ? hospitation.id : isFormat ? format.id : note?.id || contactEntry.id;
+    const objectType = isHospitation ? "hospitation" : isFormat ? "format" : note ? "contact_note" : "contact";
     return {
       id: `demo-activity-${String(index + 1).padStart(3, "0")}`,
       eventKey,
       categoryKey,
-      actionKey,
-      title,
+      actionKey: imported ? "created" : actionKey,
+      title: imported ? "Kontakt importiert" : title,
       objectType,
       objectId,
       contactId: contactEntry.id,
@@ -2024,20 +2070,16 @@
       },
       occurredAt: categoryKey === "consent"
         ? contactEntry.mitmachenConsentEffectiveAt
-        : new Date(Date.UTC(2026, 6, 19 - (index % 18), 8 + (index % 9), (index * 7) % 60)).toISOString(),
-      originKey: index % 9 === 0 ? "data_import" : "manual",
+        : note?.createdAt || demoActivityTime(index),
+      originKey: imported ? "data_import" : "manual",
       originRef: "synthetic-pages",
-      references: [{ type: objectType, id: objectId, label: isHospitation ? hospitation.goal : isFormat ? format.title : contactEntry.name }],
-      changes: [{
-        fieldName: categoryKey === "ownership"
-          ? "owner_ids"
-          : categoryKey === "consent"
-            ? "mitmachen_consent_status"
-            : "status",
-        oldValue: categoryKey === "consent" ? "not_requested" : "Ausgangswert",
-        newValue: categoryKey === "consent" ? "granted" : "Aktualisierter Wert"
-      }],
-      metadata: { entityLabel: isHospitation ? hospitation.organizationName : isFormat ? format.title : contactEntry.name, synthetic: true }
+      references: [
+        { type: objectType, id: objectId, label: isHospitation ? hospitation.goal : isFormat ? format.title : note?.title || contactEntry.name },
+        ...(observation ? [{ type: "hospitation_observation", id: observation.id, label: observation.title || observation.description }] : []),
+        ...(isHospitation && hospitation.organizationId ? [{ type: "organization", id: hospitation.organizationId, label: hospitation.organizationName }] : [])
+      ],
+      changes,
+      metadata: { entityLabel: isHospitation ? hospitation.organizationName : isFormat ? format.title : note?.title || contactEntry.name, synthetic: true }
     };
   }).sort((left, right) => String(right.occurredAt).localeCompare(String(left.occurredAt)));
 
@@ -2049,12 +2091,12 @@
     eventKey: activity.eventKey,
     event_key: activity.eventKey,
     categoryKey: activity.categoryKey,
-    fieldName: activity.changes[0].fieldName,
-    field_name: activity.changes[0].fieldName,
-    oldValue: activity.changes[0].oldValue,
-    old_value: activity.changes[0].oldValue,
-    newValue: activity.changes[0].newValue,
-    new_value: activity.changes[0].newValue,
+    fieldName: activity.changes[0]?.fieldName || "",
+    field_name: activity.changes[0]?.fieldName || "",
+    oldValue: activity.changes[0]?.oldValue ?? "",
+    old_value: activity.changes[0]?.oldValue ?? "",
+    newValue: activity.changes[0]?.newValue ?? "",
+    new_value: activity.changes[0]?.newValue ?? "",
     changedAt: activity.occurredAt,
     changed_at: activity.occurredAt,
     changedBy: activity.actorId,
@@ -2210,53 +2252,6 @@
     };
   });
 
-  const contactNotes = Array.from({ length: 16 }, (_, index) => {
-    const contactEntry = contacts[index];
-    return {
-      id: `demo-note-${String(index + 1).padStart(2, "0")}`,
-      contactId: contactEntry.id,
-      contact_id: contactEntry.id,
-      body: [
-        "Im synthetischen Gespräch wurde ein Medienbruch beim Medikationsabgleich nachvollzogen.",
-        "Im synthetischen Folgetermin sollen ePA, KIM und TI-Messenger anhand klar getrennter Anwendungsfälle besprochen werden.",
-        "Die fiktive Organisation hat Interesse an einer Hospitation zum Entlassmanagement signalisiert.",
-        "Synthetischer Folgeschritt: Rollen und nächsten Übergabepunkt im Versorgungspfad konkretisieren."
-      ][index % 4],
-      text: "",
-      noteType: index % 3 === 0 ? "meeting" : "free_note",
-      title: index % 3 === 0 ? "Synthetisches Versorgungsgespräch" : "Gesprächsnotiz",
-      occurredAt: new Date(Date.UTC(2026, 5, 3 + index, 10, 0)).toISOString(),
-      createdAt: now,
-      created_at: now,
-      createdBy: ownerIds[index % ownerIds.length],
-      created_by: ownerIds[index % ownerIds.length],
-      updatedAt: now,
-      updated_at: now
-    };
-  });
-  const contactNoteAttachments = contactNotes.slice(0, 4).map((note, index) => ({
-    id: `demo-attachment-${String(index + 1).padStart(2, "0")}`,
-    contactId: note.contactId,
-    contact_id: note.contactId,
-    noteId: note.id,
-    note_id: note.id,
-    fileName: `synthetisches-gespraech-${String(index + 1).padStart(2, "0")}.txt`,
-    file_name: `synthetisches-gespraech-${String(index + 1).padStart(2, "0")}.txt`,
-    mimeType: "text/plain",
-    mime_type: "text/plain",
-    fileSize: 156 + index * 17,
-    file_size: 156 + index * 17,
-    description: "Synthetischer Textanhang ohne reale Kontakt- oder Versorgungsdaten.",
-    extractedText: "Realitätsnahes synthetisches Szenario – keine reale Person, Organisation oder Feldbeobachtung.",
-    extracted_text: "Realitätsnahes synthetisches Szenario – keine reale Person, Organisation oder Feldbeobachtung.",
-    extractionStatus: "complete",
-    extraction_status: "complete",
-    uploadedAt: now,
-    uploaded_at: now,
-    uploaderId: ownerIds[index % ownerIds.length],
-    uploader_id: ownerIds[index % ownerIds.length]
-  }));
-
   const savedViews = [
     ["demo-view-high-priority", "Priorisierte Versorgungskontakte", "contacts", { priorities: ["Hoch"] }],
     ["demo-view-organizations-north", "Versorgungsorganisationen Nord und Ost", "organizations", { states: ["Berlin", "Brandenburg", "Sachsen"] }],
@@ -2305,7 +2300,7 @@
     notifications,
     registrations,
     contactNotes,
-    contactNoteAttachments,
+    contactNoteAttachments: [],
     savedViews,
     userSettings: {
       userId: ownerIds[0],

@@ -39,6 +39,84 @@ test.describe("Desktop-Mehrfachauswahl", () => {
     test.skip(testInfo.project.name.includes("mobile"), "Mehrfachauswahl ist bewusst auf Desktop beschränkt.");
   });
 
+for (const width of [1280, 1920]) {
+  test(`Kontaktleiste hält Tabellenposition bei Drawer, Mehrfachauswahl und Filterung bei ${width} Pixeln`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 1280 ? 800 : 1080 });
+    await gotoAuthenticated(page, `${APP_PATH}#contacts`);
+    const toolbar = page.locator("#contact-table-toolbar");
+    const normalCount = page.locator("#results-count");
+    const firstRow = page.locator("#contact-list .row").first();
+    await expect(firstRow).toBeVisible();
+    await expect(normalCount).toHaveText(/^\d+ Kontakte?$/);
+    await page.evaluate(() => document.fonts.ready);
+    const name = (await firstRow.locator(".contact-name-button").innerText()).trim();
+    const nameSpace = await firstRow.locator(".contact-name__line").evaluate(line => {
+      const siblings = [...line.children].filter(child => !child.matches(".contact-name-button"));
+      const used = siblings.reduce((sum, child) => sum + child.getBoundingClientRect().width, 0);
+      return line.clientWidth - used - siblings.length * parseFloat(getComputedStyle(line).columnGap);
+    });
+    expect(nameSpace).toBeGreaterThanOrEqual(120);
+    const updatedLabel = page.locator("#contacts-table-head .cell--updated .column-head__label");
+    expect(await updatedLabel.evaluate(label => label.scrollWidth <= label.clientWidth + 1)).toBe(true);
+    const geometry = () => page.locator("#view-contacts").evaluate(view => {
+      const box = selector => view.querySelector(selector).getBoundingClientRect();
+      return {
+        height: Math.round(box("#contact-table-toolbar").height),
+        tableTop: Math.round(box("#contacts-table-head").top),
+        tableWidth: Math.round(box(".contacts-table").width),
+        ownerLeft: Math.round(box("#contacts-table-head .cell--owner").left),
+        ownerFilterLeft: Math.round(box("#contacts-table-head .cell--owner [data-header-filter-button]").left),
+        cardScrollLeft: view.querySelector(".view-card").scrollLeft,
+        scrollLeft: view.querySelector(".table-wrap").scrollLeft
+      };
+    });
+    const baseline = await geometry();
+    await firstRow.click();
+    await expect(page.locator("#detail-drawer.is-open")).toBeVisible();
+    await expect.poll(geometry).toEqual(baseline);
+    await page.locator("#detail-close").click();
+
+    await page.locator("#select-visible-contacts").check();
+    await expect(toolbar.locator("#bulk-selection-count")).toHaveText(/\d+ Kontakte ausgewählt/);
+    await expect(normalCount).toBeHidden();
+    await expect.poll(geometry).toEqual(baseline);
+    await toolbar.locator("#bulk-owner-action > summary").click();
+    await expect(toolbar.locator("#bulk-assign-owner")).toBeDisabled();
+    await toolbar.locator("#bulk-owner-options input").first().check();
+    await expect(toolbar.locator("#bulk-assign-owner")).toBeEnabled();
+    await expect.poll(geometry).toEqual(baseline);
+    await page.keyboard.press("Escape");
+    await expect(toolbar.locator("#bulk-owner-options")).toBeHidden();
+    await toolbar.locator("#bulk-clear-selection").click();
+    await expect(normalCount).toBeVisible();
+
+    const ownerButton = toolbar.locator("#view-select-button");
+    const ownerMenu = toolbar.locator("#view-select-menu");
+    await ownerButton.click();
+    await expect.poll(geometry).toEqual(baseline);
+    const owners = ownerMenu.locator("[data-owner-view]");
+    const secondOwner = await owners.nth(1).getAttribute("data-owner-view");
+    await owners.first().click();
+    await expect.poll(geometry).toEqual(baseline);
+    await ownerButton.click();
+    const columnButton = page.locator("#contacts-table-head .cell--owner [data-header-filter-button]");
+    await expect(columnButton).toBeInViewport({ ratio: 1 });
+    await columnButton.click();
+    await expect.poll(geometry).toEqual(baseline);
+    const columnMenu = page.locator("#header-filter-contacts-owner");
+    await columnMenu.locator(`[data-header-filter-value="${secondOwner}"]`).click();
+    await expect(columnMenu.locator('[aria-pressed="true"]')).toHaveCount(2);
+    await expect.poll(geometry).toEqual(baseline);
+    await columnMenu.locator('[data-header-filter-value=""]').click();
+    await columnButton.click();
+    await expect.poll(geometry).toEqual(baseline);
+
+    await page.locator("#search").fill(name);
+    await expect(normalCount).toHaveText(/^1 von \d+ Kontakten$/);
+    await expect.poll(geometry).toEqual(baseline);
+  });
+}
+
 test("Organisationen unterstützen eine sichtbare Mehrfachauswahl", async ({ page }) => {
   await expectContextualMultiSelect(page, {
     route: "organizations",

@@ -84,6 +84,28 @@
     linkedin: "LinkedIn",
     website: "Website",
     topics: "Themen",
+    themes: "Themen",
+    topic: "Thema",
+    title: "Titel",
+    first_name: "Vorname",
+    last_name: "Nachname",
+    honorific_title: "Akademischer Titel",
+    category: "Sektor",
+    state: "Bundesland",
+    lat: "Breitengrad",
+    lon: "Längengrad",
+    owner: "Owner",
+    sources: "Quellen",
+    description: "Beschreibung",
+    next_step: "Nächster Schritt",
+    goal: "Ziel",
+    starts_at: "Beginn",
+    ends_at: "Ende",
+    scheduled_on: "Termindatum",
+    created_at: "Erstellt am",
+    created_by: "Erstellt von",
+    updated_at: "Aktualisiert am",
+    updated_by: "Aktualisiert von",
     notes: "Notiz",
     note: "Notiz",
     source: "Quelle",
@@ -91,6 +113,9 @@
     owner_id: "Owner",
     owner_ids: "Owner",
     invitation_status: "Beteiligungsstatus",
+    format_type: "Formattyp",
+    location: "Ort",
+    participant_role: "Rolle bei der Teilnahme",
     image: "Bild",
     image_url: "Bild",
     image_source_url: "Bildquelle",
@@ -104,6 +129,7 @@
     relationship_basis_note: "Profilgrundlage – Vermerk",
     mitmachen_consent_status: "#Mitmachen-Einwilligungsstatus",
     image_storage_path: "Bilddatei",
+    image_storage: "Bildablage",
     image_kind: "Bildquelle",
     image_mime_type: "Bildformat",
     image_file_size: "Bildgröße",
@@ -126,7 +152,7 @@
     contact_identity: new Set(["name", "title", "first_name", "last_name", "organization", "organization_id", "sector", "specialty", "role", "contact_role"]),
     contact_channels: new Set(["email", "phone", "linkedin", "website"]),
     contact_location: new Set(["postal_code", "city", "federal_state", "latitude", "longitude"]),
-    contact_classification: new Set(["priority", "topics", "topic", "source", "sources", "category"]),
+    contact_classification: new Set(["priority", "topics", "themes", "topic", "source", "sources", "category"]),
     contact_ownership: new Set(["owner", "owner_id", "owner_ids"]),
     contact_notes: new Set(["note", "notes"]),
     contact_documents: new Set(["attachment", "attachments", "document", "documents", "file", "files"]),
@@ -372,6 +398,11 @@
     return [...new Set(normalized.split(/[;,|]/).map((entry) => entry.replace(/^"|"$/g, "").trim()).filter(Boolean))];
   }
 
+  function fieldLabel(fieldName) {
+    const key = toSnakeCase(fieldName);
+    return Object.hasOwn(FIELD_LABELS, key) ? FIELD_LABELS[key] : "Weiteres Feld";
+  }
+
   function fieldFamily(fieldName) {
     const field = toSnakeCase(fieldName);
     if (RELATIONSHIP_BASIS_FIELDS.has(field) || field.startsWith("relationship_basis_")) return "contact_relationship_basis";
@@ -381,6 +412,20 @@
       if (fields.has(field)) return family;
     }
     return "legacy_unknown";
+  }
+
+  function ownershipDifference(changes = []) {
+    const fields = normalizeStoredChanges(changes);
+    const change = ["owner_ids", "owner", "owner_id"]
+      .map(key => fields.find(item => item.fieldName === key))
+      .find(Boolean);
+    if (!change) return null;
+    const before = parseValueList(change.oldValue);
+    const after = parseValueList(change.newValue);
+    return {
+      added: after.filter(value => !before.includes(value)),
+      removed: before.filter(value => !after.includes(value))
+    };
   }
 
   function ownerEventKey(oldValue, newValue) {
@@ -469,7 +514,17 @@
   }
 
   function normalizeActivity(raw = {}) {
-    const explicitEventKey = normalizeEventKey(firstDefined(raw, ["eventKey", "event_key", "eventType", "event_type"], ""));
+    let explicitEventKey = normalizeEventKey(firstDefined(raw, ["eventKey", "event_key", "eventType", "event_type"], ""));
+    // Older contact writers represented one assignment as a list, primary ID and display string.
+    const reportedChanges = normalizeStoredChanges(raw.changes ?? raw.details?.changes);
+    const businessChanges = reportedChanges.filter(change => fieldFamily(change.fieldName) !== "contact_technical");
+    const ownerUpdate = explicitEventKey === "contact.updated" && businessChanges.length > 0
+      && businessChanges.every(change => fieldFamily(change.fieldName) === "contact_ownership");
+    if (ownerUpdate) {
+      const delta = ownershipDifference(businessChanges);
+      explicitEventKey = delta.added.length && !delta.removed.length ? "contact.owner.added"
+        : delta.removed.length && !delta.added.length ? "contact.owner.removed" : "contact.owner.changed";
+    }
     const legacy = !explicitEventKey;
     const mapping = legacy ? legacyMapping(raw) : { eventKey: explicitEventKey };
     const eventKey = mapping.eventKey || "legacy.activity.recorded";
@@ -508,7 +563,7 @@
       ...baseDetails,
       fieldFamily: effectiveFieldFamily || definition.fieldFamily,
       ...(storedChanges.length ? { changes: storedChanges } : {}),
-      ...(fieldName ? { fieldName, fieldLabel: FIELD_LABELS[fieldName] || fieldName } : {}),
+      ...(fieldName ? { fieldName, fieldLabel: fieldLabel(fieldName) } : {}),
       ...(oldValue !== undefined && oldValue !== null && (fieldName || asText(oldValue)) ? { oldValue } : {}),
       ...(newValue !== undefined && newValue !== null && (fieldName || asText(newValue)) ? { newValue } : {}),
       ...(legacy ? { legacy: true, legacyAction } : {}),
@@ -518,7 +573,7 @@
       if (categoryCandidate) details.unsupportedCategory = categoryCandidate;
       if (actionCandidate) details.unsupportedAction = actionCandidate;
     }
-    const title = titleFor(eventKey, definition, originKey, firstDefined(raw, ["title"], metadata.title || ""));
+    const title = titleFor(eventKey, definition, originKey, ownerUpdate ? "" : firstDefined(raw, ["title"], metadata.title || ""));
     const contact = plainObject(raw.contact);
     const compatibleContact = Object.keys(contact).length
       ? contact
@@ -645,6 +700,7 @@
         previous &&
         previous.details?.legacy === true &&
         activity.details?.legacy === true &&
+        activity.fieldFamily !== "contact_ownership" &&
         groupIdentity(previous) === groupIdentity(activity) &&
         previousTime !== null &&
         currentTime !== null &&
@@ -770,6 +826,9 @@
     group: groupActivities,
     toViewModel: normalizeActivity,
     fieldFamily,
+    fieldLabel,
+    ownershipDifference,
+    parseValueList,
     normalizeOriginKey
   });
 })(globalThis);

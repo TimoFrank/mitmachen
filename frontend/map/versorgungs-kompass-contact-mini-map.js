@@ -58,10 +58,10 @@
 
     const germanyLayer = L.geoJSON(germanyGeoJson, {
       style: {
-        color: "rgba(18,96,144,0.42)",
-        weight: 1.7,
-        fillColor: "rgba(53,132,194,0.12)",
-        fillOpacity: 0.18
+        color: "#a5b8b6",
+        weight: 1.3,
+        fillColor: "#dce8e5",
+        fillOpacity: 0.62
       },
       interactive: false
     }).addTo(map);
@@ -75,8 +75,8 @@
         icon: L.divIcon({
           className: "",
           html: '<div class="map-dot"></div>',
-          iconSize: [14, 14],
-          iconAnchor: [7, 7]
+          iconSize: [16, 16],
+          iconAnchor: [8, 8]
         }),
         interactive: false,
         keyboard: false
