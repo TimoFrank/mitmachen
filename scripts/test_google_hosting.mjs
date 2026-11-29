@@ -179,6 +179,9 @@ const demoTitle = "Versorgungs-Kompass | Demo";
 assert.ok(html.includes(`<title>${demoTitle}</title>`));
 assert.equal(meta("og:title"), demoTitle);
 assert.equal(meta("twitter:title"), demoTitle);
+for (const key of ["description", "og:description", "twitter:description"]) {
+  assert.equal(meta(key), "Entdecke auf der Karte, wer wo an der Versorgung mitwirkt. Finde Ansprechpersonen und plane Hospitationen oder Workshops.", key);
+}
 assert.equal(meta("og:url"), domain + demoRoute);
 assert.equal(meta("og:image"), domain + bannerPath);
 assert.equal(meta("twitter:image"), domain + bannerPath);

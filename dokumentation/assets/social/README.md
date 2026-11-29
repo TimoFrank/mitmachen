@@ -4,10 +4,10 @@ Die HTML-Dateien in diesem Ordner sind die reproduzierbaren Browserquellen für
 die 1200 × 630 Pixel großen Open-Graph-Bilder.
 
 - `versorgungs-kompass-v1.html` rendert das gemeinsame Teilen-Banner für
-  `versorgungs-kompass.de` und `versorgungs-kompass.de/demo`. Es verwendet den Rundkompass der Anwendung
+  GitHub Pages, `versorgungs-kompass.de` und `versorgungs-kompass.de/demo`. Es verwendet den Rundkompass der Anwendung
   und die Deutschlandkarte mit fiktiven Kontaktorten aus der SharePoint-Vorlage.
-  Beide Adressen verwenden dieselbe Grafik aus `deploy/google-hosting/share/versorgungs-kompass-v1.png`.
-  Der Linktitel kennzeichnet die Demo.
+  Alle drei Adressen verwenden dieselbe Grafik aus `deploy/google-hosting/share/versorgungs-kompass-v1.png`.
+  GitHub Pages und `/demo` verwenden denselben Vorschautext. Der Linktitel der eigenen Domain kennzeichnet die Demo.
 
 - `mitmachen-share-v1.html` dokumentiert die erste veröffentlichte Fassung.
 - `mitmachen-share-v2.html` dokumentiert die zweite veröffentlichte Fassung
