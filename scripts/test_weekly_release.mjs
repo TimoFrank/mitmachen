@@ -246,12 +246,18 @@ Die bereinigte Baseline ist dokumentiert.
   );
   git(["checkout", "--quiet", "main"]);
 
+  git(["commit", "--allow-empty", "-m", "Sidebar, Profile und Modulansichten vereinheitlichen (#318)"]);
+  for (let index = 1; index <= 12; index++) {
+    git(["commit", "--allow-empty", "-m", `Ansicht für Kontakte verbessern, Teil ${index}`]);
+  }
   write("feature.txt", "contact improvement\n");
   git(["add", "feature.txt"]);
   git(["commit", "-m", "Kontaktübersicht verbessern"]);
   write("dependency.txt", "dependency update\n");
   git(["add", "dependency.txt"]);
   git(["commit", "-m", "Bump @playwright/test from 1.0.0 to 1.1.0"]);
+
+  git(["commit", "--allow-empty", "-m", "Sicherheitskorrekturen für drei Symfony-Abhängigkeiten übernehmen (#319)"]);
 
   runGenerator(
     ["--release-type", "weekly", "--theme", "Test-Leitthema"],
@@ -289,6 +295,12 @@ Die bereinigte Baseline ist dokumentiert.
   assert(read("CHANGELOG.md").match(/^## Version 0\.23 -/gm)?.length === 1, "Der Changelog muss das Weekly genau einmal enthalten.");
   assert(read("frontend/app/versorgungs-kompass.js").match(/version: "0\.23\.0"/g)?.length === 1, "Die In-App-Historie muss das Weekly genau einmal enthalten.");
   const weeklyNotes = read("dokumentation/release-notes/v0.23.0.md");
+  for (const content of [weeklyNotes, read("CHANGELOG.md"), read("frontend/app/versorgungs-kompass.js")]) {
+    assert(content.includes("Neue Seitenleiste und einheitliche Profile"), "Der Hinweis aus dem UX-Pull-Request muss trotz zwölf neuerer Einträge in allen drei Ausgaben stehen.");
+  }
+  const userFacingNotes = weeklyNotes.split("## Technische Änderungen")[0];
+  assert(!userFacingNotes.includes("Symfony"), "Die Paketwartung gehört in die technischen Änderungen.");
+  assert(weeklyNotes.includes("Symfony-Abhängigkeiten"), "Die Paketwartung muss im technischen Protokoll erhalten bleiben.");
   assert(weeklyNotes.startsWith("# Test-Leitthema"), "Das Weekly benötigt das angegebene Leitthema.");
   assert(weeklyNotes.includes("## Das steckt in Version 0.23.0"), "Die vollständigen Weekly-Notes fehlen.");
   assert(weeklyNotes.includes("## Technische Änderungen"), "Technische Änderungen müssen dokumentiert sein.");
