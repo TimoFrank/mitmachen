@@ -1,0 +1,25 @@
+Bürostandort der gematik in Berlin
+Die gematik nennt die Rosenthaler Straße 30, 10178 Berlin als Berliner Standort. Das Original-Logo mit Flagge kennzeichnet ausschließlich diesen Standort. Logo: gematik GmbH. Die gematik-Mediathek gestattet die unveränderte redaktionelle Nutzung mit Quellenangabe in unmittelbarer Nähe. Die Markenrechte verbleiben bei der gematik GmbH.
+https://www.gematik.de/kontakt
+https://www.gematik.de/newsroom/news-detail/umzug-neuer-standort
+https://www.gematik.de/newsroom/mediathek
+https://www.gematik.de/media/gematik/Medien/Newsroom/Mediaservice/Logo/Gematik_Logo_Flag.png
+
+Die Adresse aus dem Datensatz „Adressen Berlin“ liegt im amtlichen Gebäudeumriss. Das amtliche LoD2-Modell diente zum Abgleich der äußeren Gebäudeform. Geoportal Berlin, 3D Gebäudemodelle im Level of Detail 2. Datenlizenz Deutschland Zero 2.0.
+https://daten.berlin.de/datensaetze/adressen-berlin-wfs-634ab8ba
+https://daten.berlin.de/datensaetze/3d-gebaudemodelle-im-level-of-detail-2-lod-2-3c7c49af
+https://gdi.berlin.de/data/a_lod2/atom/
+https://www.govdata.de/dl-de/zero-2-0
+
+Fassadenfoto von lenore*, aufgenommen am 5. Januar 2007, Blick von der Weinmeisterstraße. Das Foto zeigt das damals von SAP genutzte Haus vor dem Einzug der gematik im Dezember 2025. Verwendet wird ein verkleinerter Ausschnitt des Originalfotos unter Creative Commons Namensnennung, Weitergabe unter gleichen Bedingungen 2.0. Die Lizenz gilt auch für den Bildausschnitt.
+https://www.flickr.com/photos/lenore_/448389480/
+https://commons.wikimedia.org/wiki/File:Rosenthaler_Stra%C3%9Fe_30_SAP_Berlin_2007.jpg
+https://creativecommons.org/licenses/by-sa/2.0/
+
+Der Standort und die gerundete Gebäudefront an der Straße wurden mit dem Orthofoto des Landes Berlin vom Frühjahr 2025 abgeglichen. ENERTRAG berichtet als Mieter von der Sanierung des ehemaligen SAP-Gebäudes vor dem Einzug 2025.
+https://daten.berlin.de/datensaetze/digitale-farbige-orthophotos-2025-dop20rgbi-wms-6529de5a
+https://de.linkedin.com/posts/enertrag_berlin-newoffice-innovation-activity-7273363433809481728-JNFG
+
+Im Stadtmodell sind die beiden bereits vorhandenen, räumlich abgeglichenen Gebäudeanteile hervorgehoben. Sie bilden gemeinsam rund 98 Prozent der amtlichen Grundfläche ab. Das Stadtmodell verwendet vereinfachte Gebäudeformen und Höhen aus OpenMapTiles über OpenFreeMap, unter anderem © OpenStreetMap-Mitwirkende, ODbL.
+https://www.openstreetmap.org/copyright
+https://openmaptiles.org/schema/#building

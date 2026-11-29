@@ -162,10 +162,12 @@ test.describe("GitHub-Pages-Demo: Owner-Sichtbarkeit der Kontaktkanäle", () => 
 
     await page.goto(pagesUrl(PROFILE_ADMIN, "#map"));
     const mapFrame = page.frameLocator('iframe[title="Karte des Versorgungs-Kompass"]');
+    await expect(page.locator("#module-entry-loader")).toBeHidden();
+    await mapFrame.getByRole("button", { name: "Kontakte anzeigen" }).click();
     const restrictedContact = mapFrame.locator('[data-map-contact-id="demo-contact-02"]');
     await expect(restrictedContact).toBeVisible();
     await restrictedContact.click();
-    await mapFrame.getByRole("button", { name: "Kontaktdetails öffnen" }).click();
+    await mapFrame.getByRole("button", { name: "Kontaktprofil öffnen" }).click();
 
     const drawer = page.locator("#detail-drawer");
     await expect(drawer).toHaveAttribute("aria-hidden", "false");

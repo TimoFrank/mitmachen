@@ -331,6 +331,20 @@ const requiredFiles = new Set([
   "public/media/social/versorgungs-netzwerk-share-v1.png"
 ]);
 
+// Use the checked-in declarations. Unexpected files in a built artifact must
+// never extend its own allowlist.
+const atlasAssets = JSON.parse(readFileSync(join(root, "frontend/map/atlas/public-assets.json"), "utf8"));
+const archive = JSON.parse(readFileSync(join(root, "frontend/map/atlas/geo-tiles/archive/source.json"), "utf8"));
+for (const name of atlasAssets) {
+  if (name.split("/").some(part => !part || part === "." || part === "..")) throw new Error("Ungültiger Kartendatenpfad");
+  requiredFiles.add("versorgungskarte/" + name);
+}
+for (const name of ["source.json", "LIZENZEN.txt"]) requiredFiles.add("versorgungskarte/tiles/" + name);
+for (const id of archive.tiles) {
+  if (!/^1[0-4]\/\d{1,5}\/\d{1,5}$/.test(id)) throw new Error("Ungültige Kachelkennung");
+  requiredFiles.add("versorgungskarte/tiles/" + id.replaceAll("/", "-") + ".pbf.gz");
+}
+
 for (const required of requiredFiles) {
   assert(actualFiles.includes(required), `${artifactLabel}/${required} fehlt in der Demo-Positivliste`);
 }

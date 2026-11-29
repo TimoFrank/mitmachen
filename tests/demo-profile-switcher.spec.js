@@ -62,6 +62,22 @@ test.describe("Pages-Profilwechsel", () => {
   test("Kontaktliste nutzt die Höhe der Kartenübersicht bis zum letzten Kontakt", async ({ page, isMobile }) => {
     await page.goto(pagesUrl(PROFILE_ADMIN, "#map"));
     const frame = page.frameLocator("#map-view-frame");
+    if (!isMobile) {
+      const toggle = frame.locator("#toggleContacts");
+      await expect(toggle).toHaveAttribute("aria-expanded", "false");
+      await toggle.click();
+      const list = frame.locator("#contactRows");
+      for (const width of [1280, 1100]) {
+        await page.setViewportSize({ width, height: 770 });
+        await expect(list.locator(".item").first()).toBeVisible();
+        const last = list.locator(".item").last();
+        await list.evaluate(element => { element.scrollTop = element.scrollHeight; });
+        await expect(last).toBeInViewport({ ratio: 0.95 });
+        const [mapBox, listBox] = await Promise.all([frame.locator("#mapStage").boundingBox(), list.boundingBox()]);
+        expect(Math.abs(listBox.y + listBox.height - mapBox.y - mapBox.height)).toBeLessThanOrEqual(4);
+      }
+      return;
+    }
     const list = frame.locator("#list");
     await expect(list.locator(".item").first()).toBeVisible();
 

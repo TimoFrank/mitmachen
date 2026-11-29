@@ -1,3 +1,4 @@
+import { serveGeoTile } from './care_map_tile_server.mjs';
 // Lokale Sichtprüfung mit dem synthetischen Pages-Artefakt. Kein Target-Server.
 import http from "node:http";
 import path from "node:path";
@@ -17,6 +18,12 @@ const server = http.createServer(async (request, response) => {
     }
     const url = new URL(request.url, "http://127.0.0.1");
     const pathname = decodeURIComponent(url.pathname);
+    if (pathname === "/versorgungskarte/tiles/source.json") {
+      response.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+      response.end(request.method === "HEAD" ? undefined : JSON.stringify({version:1, mode:"server", endpoint:"/geo-tiles"}));
+      return;
+    }
+    if (pathname.startsWith("/geo-tiles/")) return serveGeoTile(request, response, pathname);
     if (pathname.startsWith("/api/")) {
       response.writeHead(404); response.end(); return;
     }

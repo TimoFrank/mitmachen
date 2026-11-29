@@ -1,0 +1,29 @@
+Potsdam im Desktopentwurf
+Abruf am 29. November 2026
+
+Die Datei potsdam.json enthält einen Ausschnitt der Potsdamer Innenstadt von der Breiten Straße über Alten Markt und Freundschaftsinsel bis südlich des Hauptbahnhofs. Das Rechteck von 13,0467° bis 13,0735° östlicher Länge und 52,3892° bis 52,4043° nördlicher Breite liegt vollständig innerhalb der Stadtgrenze. Die separate Datei potsdam-stadtgrenze.json enthält die vereinfachte gesamte Gemeindegrenze für die regionale Übersicht.
+
+© OpenStreetMap-Mitwirkende. Daten unter Open Database License 1.0.
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+Originalausschnitt
+https://api.openstreetmap.org/api/0.6/map?bbox=13.0467,52.3892,13.0735,52.4043
+Ergänzende Wasserfläche
+https://api.openstreetmap.org/api/0.6/relation/173243/full
+Stadtgrenze
+https://www.openstreetmap.org/relation/62369
+
+Die in der Vorschau verwendete Datenbearbeitung umfasst die Auswahl von Gebäuden, Verkehrswegen, Wasser und Grün, den Zusammenbau von Flächen aus OSM-Relationen sowie Zuschnitt, Vereinfachung und Rundung. Der abgeleitete Geodatenausschnitt steht ebenfalls unter ODbL 1.0. Linienabschnitte oder Flächenstücke können zu demselben ursprünglichen Objekt gehören.
+
+Gebäudegrundrisse enthalten die in OSM eingetragene Höhe in Metern unter height und die Geschosszahl unter levels. Fehlende Werte sind null. Bei 48 der 2.511 Grundrisse liegt eine Höhenangabe vor, bei weiteren 1.369 nur die Geschosszahl. Eine aus Stockwerken oder für die Gestaltung angesetzte Höhe ist eine Näherung. Die Grundrisse bilden weder die einzelnen Gebäudeteile noch detaillierte Dachformen ab. Zum Beispiel bezieht sich die Höhe der Nikolaikirche von 77 Metern auf die Gesamthöhe, nicht auf die ganze Fassade.
+
+Die 966 Straßenabschnitte, 144 Gleisabschnitte, 11 Wasserflächen und 498 Grünflächen bilden eine Auswahl. Die Typen sind unter properties.kind und properties.class angegeben. Alle Koordinaten folgen GeoJSON in der Reihenfolge Längengrad, Breitengrad. Der regionale Umriss und alle 4.130 Stadtgeometrien wurden auf Gültigkeit geprüft. Die Stadtgeometrien liegen vollständig im angegebenen Ausschnitt.
+
+Orte zur visuellen Überprüfung
+Nikolaikirche bei 13,060945° Ost, 52,396294° Nord
+Museum Barberini bei 13,061943° Ost, 52,395260° Nord
+Potsdam Hauptbahnhof bei 13,067240° Ost, 52,391791° Nord
+
+Für die Ansicht liegen außerdem 1.742 in OSM erfasste Baumpositionen, 1.134 erfasste Dachformen und 20 erfasste Gebäudeteile der Nikolaikirche vor. Die Gebäudeteile der Kirche tragen ihre eingetragenen Grundrisse, Höhen und Anfangshöhen. Die Kuppel und die Turmdächer werden daraus angenähert. Übrige Dachformen sind vereinfacht. Bäume stehen an den erfassten Koordinaten, ihre Größen und Kronenformen sind schematisch.
+
+Der Renderer verwendet zuerst eine eingetragene Höhe, ersatzweise drei Meter pro erfasstem Geschoss. Fehlen beide Angaben, werden kleine Nebengebäude mit 3,1 Metern, größere explizit bezeichnete Nutzungen mit zwölf Metern und übrige Gebäude mit 7,5 Metern dargestellt. Dies sind Modellannahmen. Gesicherte Adress- oder Versorgungsstandorte werden aus diesen Angaben nicht abgeleitet.

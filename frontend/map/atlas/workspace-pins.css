@@ -1,0 +1,65 @@
+button.contact-point{isolation:isolate;display:grid;place-items:center;width:13px;height:13px;min-width:0;padding:0;background:none;border:0;border-radius:50%;z-index:2;outline-offset:2px}
+button.contact-point:before{content:"";position:absolute;left:50%;top:50%;width:var(--lead,0px);height:1px;transform:rotate(var(--angle,0rad));transform-origin:0 50%;background:#d7e4eaaa;z-index:-1;pointer-events:none}
+.pin-dot{width:9px;height:9px;border:1.3px solid white;border-radius:100%;background:var(--pin);box-shadow:0 1px 2px #0e1b46c2;pointer-events:none}
+.pin-bubble{display:none;pointer-events:none;position:absolute;top:50%;left:calc(100% + 4px);transform:translateY(-50%);white-space:nowrap;padding:6px 8px;background:#102752;color:#fff;border:1px solid white;border-radius:5px;box-shadow:0 2px 7px #15224e30;font:650 11px/1.2 KompassInter,Arial,sans-serif}
+button.contact-point.lit,button.contact-point:focus-visible{z-index:10}
+button.contact-point.lit .pin-dot,button.contact-point:focus-visible .pin-dot{width:14px;height:14px;outline:3px solid #69efba;border:2px solid #122956}
+button.contact-point.lit .pin-bubble,button.contact-point:focus-visible .pin-bubble{display:block}
+button.bubble-left .pin-bubble{left:auto;right:calc(100% + 4px)}
+button.land-name,button.geo-city{background:transparent;color:#fff;padding:2px 3px;border:0;text-shadow:0 1px 2px #071b3d,0 0 4px #102b57;font:640 clamp(9px,.86vw,13px)/1.16 KompassInter,Arial,sans-serif;letter-spacing:-.015em}
+button.land-name:before,button.geo-city:before{content:"";width:1px;height:var(--callout);position:absolute;top:100%;left:50%;background:#546a78;pointer-events:none}
+button.land-name.below-anchor:before,button.geo-city.below-anchor:before{top:auto;bottom:100%}
+button.land-name:hover,button.land-name:focus-visible{background:#0b294f;color:white;border-radius:3px;z-index:4}
+button.geo-city{color:#19384c;background:#fffffff0;text-shadow:none;border:1px solid #8ba8a7;border-radius:12px;padding:4px 8px;box-shadow:0 1px 3px #16395b18}
+button.geo-city:hover,button.geo-city:focus-visible{background:#d0f6de;z-index:4}
+.neighbor-name{background:transparent;color:#788791;font:550 11px/1.1 KompassInter,Arial,sans-serif;letter-spacing:.015em}
+#mapStage[data-transition="true"] #mapLabels{pointer-events:none}
+#mapStage[data-transition="true"] #mapLabels button:not(.gematik-map-label){pointer-events:none}
+.atlas-map-label[hidden]{display:none!important}
+.atlas-load-notice{position:absolute;left:14px;bottom:44px;max-width:calc(100% - 28px);padding:8px 12px;background:#fff;color:#173348;border:1px solid #cad5dc;border-radius:6px;font-size:12px;z-index:10}
+#mapStage[data-map-style="topographic"] button.land-name {
+  padding:3px 5px;
+  border:0;
+  border-radius:4px;
+  background:transparent;
+  color:#2c3d33;
+  font-size:clamp(12px,1.15vw,15px);
+  font-weight:650;
+  line-height:1.16;
+  text-shadow:1px 0 1px #f6f5e9,-1px 0 1px #f6f5e9,0 1px 1px #f6f5e9,0 -1px 1px #f6f5e9,0 0 3px #f6f5e9;
+}
+#mapStage[data-map-style="topographic"] button.land-name:is(:hover,:focus-visible,.is-highlighted) {
+  color:#fff;
+  background:#214d40;
+  box-shadow:0 0 0 1px #fff6dc,0 1px 5px #263b3545;
+  text-shadow:none;
+  z-index:4;
+}
+
+button.care-point { width:16px; height:16px; }
+.care-point .pin-dot { width:11px; height:11px; box-shadow:0 0 0 1px #2a413b60,0 1px 3px #203b3a69; }
+button.care-point:before { background:#738579; }
+.care-caption {
+  position:absolute; top:calc(50% + var(--caption-y,0px)); left:calc(50% + var(--caption-x,12px));
+  transform:translateY(-50%); width:max-content; max-width:min(210px,35vw); padding:4px 7px;
+  visibility:hidden; white-space:normal; overflow-wrap:anywhere; text-align:left;
+  color:#23423a; background:#fffffff5; border-radius:4px; box-shadow:0 1px 3px #27392e36;
+  font:600 11px/1.24 KompassInter,Arial,sans-serif; pointer-events:auto;
+}
+.care-caption-leader {
+  visibility:hidden; position:absolute; left:50%; top:50%; transform-origin:0 50%;
+  transform:rotate(var(--caption-angle,0rad)); width:var(--caption-lead,0px); height:1px;
+  background:#73887b; z-index:-1; pointer-events:none;
+}
+.care-point[data-caption-visible="true"] :is(.care-caption,.care-caption-leader) { visibility:visible; }
+.care-name,.care-count,.care-organization { display:block; }
+.care-count,.care-point[data-caption-mode="person"] .care-organization { color:#4f635c; font-weight:480; font-size:10.5px; }
+.care-count { display:inline; margin-left:5px; }
+.care-point[data-caption-mode="site"] .care-organization { display:inline; }
+.care-point[data-caption-mode="site"] .care-caption:not(.person-only) .care-name,
+.care-point[data-caption-mode="person"] .care-count { display:none; }
+.care-point:is(.lit,:focus-visible) .care-caption { color:#103d2d; box-shadow:0 0 0 1px #48715d,0 2px 5px #233e3033; }
+.care-point[data-caption-mode="person"][data-caption-visible="true"]:is(.lit,:focus-visible) .pin-bubble { display:none; }
+.care-point[data-caption-mode="site"][data-caption-visible="true"] .pin-bubble { left:50%; right:auto; top:auto; bottom:calc(100% + 3px); transform:translateX(-50%); }
+.care-point .pin-bubble { max-width:min(280px,46vw); white-space:normal; width:max-content; text-align:left; }
+#zoomOut:disabled { opacity:.48; cursor:default; }

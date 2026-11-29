@@ -114,6 +114,24 @@ function assertMissing(directory, ...relativePaths) {
   }
 }
 
+function contactMapFrame(directory) {
+  const html = fs.readFileSync(path.join(directory, "versorgungs-kompass.html"), "utf8");
+  const frames = scanHtmlStartTags(html, ["iframe"])
+    .map((tag) => parseHtmlAttributes(tag).values)
+    .filter((frame) => frame.id === "map-view-frame");
+  assert.equal(frames.length, 1, "Die Versorgungskarte benötigt genau einen Frame");
+  assert.equal(frames[0]["data-message-channel"], "contacts");
+  return frames[0];
+}
+
+function assertProtectedMap(directory) {
+  assertMissing(directory, "versorgungskarte", "geo-tiles");
+  const frame = contactMapFrame(directory);
+  assert.equal(frame.src, "/versorgungs-kompass-map.html?embed=1&channel=contacts");
+  assert.equal(frame["data-desktop-src"], undefined);
+  assert.equal(frame["data-compact-src"], undefined);
+}
+
 const compassBrandDirectories = [
   "versorgungs-kompass",
   "modules/stakeholder",
@@ -148,6 +166,25 @@ try {
   execFileSync(process.execPath, [publicAudit, "--artifact-root", pagesDir], { cwd: root, stdio: "pipe" });
   const firstPagesFingerprint = fingerprint(pagesDir);
   assertCompassBrandAssets(pagesDir, "Pages", path.join(root, "frontend/pages/brand"));
+
+  const pagesMapFrame = contactMapFrame(pagesDir);
+  assert.equal(pagesMapFrame.src, undefined, "Pages soll erst den zum Bildschirm passenden Kartenframe laden");
+  assert.equal(pagesMapFrame["data-desktop-src"], "./versorgungskarte/index.html?embed=1&channel=contacts");
+  assert.equal(pagesMapFrame["data-compact-src"], "./versorgungs-kompass-map.html?embed=1&channel=contacts");
+  assert.ok(fs.statSync(path.join(pagesDir, "versorgungskarte/index.html")).isFile());
+  assertMissing(pagesDir, "geo-tiles");
+  const pagesTilesDir = path.join(pagesDir, "versorgungskarte/tiles");
+  const tileSource = JSON.parse(fs.readFileSync(path.join(pagesTilesDir, "source.json"), "utf8"));
+  assert.equal(tileSource.mode, "archive");
+  assert.equal(tileSource.endpoint, undefined, "Pages darf keinen laufenden Geokacheldienst voraussetzen");
+  for (const cityCenter of ["14/8687/5670", "14/8696/5594"]) {
+    assert.ok(tileSource.tiles.includes(cityCenter), "Die Stadtkacheln für Augsburg und Nürnberg müssen im Archiv liegen");
+  }
+  assert.deepEqual(
+    fs.readdirSync(pagesTilesDir).sort(),
+    ["source.json", "LIZENZEN.txt", ...tileSource.tiles.map((key) => key.replaceAll("/", "-") + ".pbf.gz")].sort(),
+    "Die öffentlichen Kacheldateien müssen genau mit dem Archivverzeichnis übereinstimmen"
+  );
 
   assert.equal(fs.existsSync(path.join(pagesDir, "demo", "index.html")), true, "Pages muss die oeffentliche Demo enthalten");
   assert.equal(fs.existsSync(path.join(pagesDir, "politik-offline.html")), true, "Pages muss das eigenstaendige Politik-Offline-Modul enthalten");
@@ -674,6 +711,7 @@ try {
   );
   execFileSync(process.execPath, [targetAudit, "--artifact-root", targetDir], { cwd: root, stdio: "pipe" });
   assertCompassBrandAssets(targetDir, "Target", path.join(root, "public/brand"));
+  assertProtectedMap(targetDir);
   const firstTargetFingerprint = fingerprint(targetDir);
   build(
     "--profile", "target",
@@ -703,6 +741,7 @@ try {
       "--identity-platform-project-id", identityPlatformProjectId
     );
     execFileSync(process.execPath, [targetAudit, "--artifact-root", targetIamRollbackDir], { cwd: root, stdio: "pipe" });
+    assertProtectedMap(targetIamRollbackDir);
     const targetIamRollbackConfig = fs.readFileSync(
       path.join(targetIamRollbackDir, "data", "runtime-config.js"),
       "utf8"
@@ -727,6 +766,7 @@ try {
       "--identity-platform-project-id", identityPlatformProjectId
     );
     execFileSync(process.execPath, [targetAudit, "--artifact-root", targetExternalDir], { cwd: root, stdio: "pipe" });
+    assertProtectedMap(targetExternalDir);
     const targetExternalConfig = fs.readFileSync(
       path.join(targetExternalDir, "data", "runtime-config.js"),
       "utf8"

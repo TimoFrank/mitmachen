@@ -1,0 +1,68 @@
+Kartengrundlagen für Deutschland und die 16 Bundesländer
+Abruf am 29. November 2026
+
+Gebietskonturen und Kreisgrenzen
+© BKG (2026), dl-de/by-2-0. Verwaltungsgebiete VG250, WFS mit Gebietsstand 1. Januar. Verwendet wurden die terrestrischen Geometrien der Länder mit dem Geofaktor 4 und die Kreise und kreisfreien Städte aller Länder. Die 16 Länderflächen wurden als gemeinsamer, lückenloser Flächenverband vereinfacht. Ihre gemeinsamen Kanten stimmen überein. Die Vereinigung ergibt die Deutschlandkontur mit 110 getrennten Landflächen. Eingeschlossene Gebiete und kleine Inseln bleiben erhalten. Niedersachsen enthält die 15 Teilflächen der amtlichen Vorlage.
+Dienst https://sgx.geodatenzentrum.de/wfs_vg250?service=WFS&request=GetCapabilities
+Datenquellen https://sg.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_vg_nuts.pdf
+Lizenz https://www.govdata.de/dl-de/by-2-0
+
+Höhenmodell
+Mapzen Terrain Tiles. Europe terrain data produced using Copernicus data and information funded by the European Union, EU-DEM layers. Direkter Abruf der Terrarium-Kacheln, bilineare Abtastung und Rundung auf ganze Meter. Das nationale Höhenraster verwendet die Kachelstufe 7. Die eigenständige blaue Schummerung von 2250 × 3050 Bildpunkten wurde aus Höhen der Kachelstufe 9 berechnet. Sie enthält ausschließlich geografisches Relief. Die Bundeslandgrenzen werden separat gezeichnet. Den Blick auf die Landschaft unterstützen eine nordwestliche Beleuchtung sowie kleinräumige und großräumige Schummerung aus dem Höhenraster. Für die Brandenburger Ausgangsfassung wurde Kachelstufe 9 verwendet. Die Daten werden in der Vorschau geometrisch überhöht. Messwerte an einem einzelnen Gebäude lassen sich aus diesem generalisierten Geländemodell nicht ableiten.
+Projekt https://registry.opendata.aws/terrain-tiles/
+Herkunftsangaben https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+Kacheln https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png
+
+Deutschlandweite Gewässer und Nachbarländer
+Natural Earth, Maßstab 1:10 Millionen, Public Domain. Verwendet wurden Flussachsen und Seeumrisse aus dem globalen und dem ergänzenden europäischen Bestand. Die Umrisse der neun terrestrischen Nachbarländer stammen aus Admin 0 Countries. Der Ausschnitt wurde an den tatsächlichen Grenzlinien begrenzt. Die separat digitalisierte deutsche Außengrenze dieser Ebene wurde ausgespart, da die Deutschlandkontur aus den genaueren BKG-Daten stammt. Zum Brandenburger Vergleichsstand gehören zusätzlich generalisierte Hauptstraßen bis Darstellungsrang 6. Dies ist eine generalisierte Orientierungsebene.
+Daten https://www.naturalearthdata.com/downloads/10m-physical-vectors/
+Ländergrenzen https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-admin-0-countries/
+Ländergrenzen als Download https://naturalearth.s3.amazonaws.com/10m_cultural/ne_10m_admin_0_countries.zip
+Straßen https://www.naturalearthdata.com/downloads/10m-cultural-vectors/roads/
+Nutzungsbedingungen https://www.naturalearthdata.com/about/terms-of-use/
+
+Größere Fließgewässer in Brandenburg
+Landesamt für Umwelt Brandenburg. Gewässernetz gewnet25, Version 4.4.1, Stand 01.01.2025. Datenlizenz Deutschland Namensnennung 2.0. Zwölf generalisierte Flussachsen aus GEWNET25_BB_R, aus ETRS89/UTM 33N nach WGS84 umgerechnet. Havel, Spree, Dahme, Nuthe, Rhin, Dosse, Schwarze Elster, Lausitzer Neiße, Oder, Elbe, Stepenitz und Ucker. Für die Kartendarstellung verlaufen die Linien an den Landesgrenzen in einem schmalen Puffer.
+Download https://data.geobasis-bb.de/geofachdaten/Wasser/Hydrologie/gewnet25.zip
+Metadaten https://geobroker.geobasis-bb.de/gbss.php?MODE=GetProductInformation&PRODUCTID=B9D461F1-99A1-4C10-97B4-9C36C0BD40B9
+Lizenz https://www.govdata.de/dl-de/by-2-0
+
+Größere Seen in Brandenburg
+Landesamt für Umwelt Brandenburg. Seen im Land Brandenburg, seen25 Version 4.4, Stand 05.04.2024. Datenlizenz Deutschland Namensnennung 2.0. Für die Landesansicht wurden Gewässerflächen ab zwei Quadratkilometern ausgelesen, vereinfacht und auf die Karte zugeschnitten.
+Download https://data.geobasis-bb.de/geofachdaten/Wasser/Hydrologie/seen25.zip
+Lizenz https://www.govdata.de/dl-de/by-2-0
+
+Baumbedeckung in Brandenburg
+© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. ESA WorldCover 10 m 2021 v200, CC BY 4.0. Für die Karte wurde Klasse 10 aus den beiden Kartenausschnitten N51E009 und N51E012 verwendet. Das Raster wurde für den Landesmaßstab verdichtet, geglättet und auf größere, überwiegend baumbedeckte Flächen innerhalb Brandenburgs reduziert. Die 40 Flächen stellen räumliche Muster dar. Sie eignen sich weder für die Abgrenzung einzelner Flurstücke noch für eine Flächenstatistik.
+Daten https://esa-worldcover.org/en/data-access
+Zitation https://doi.org/10.5281/zenodo.7254221
+Lizenz https://creativecommons.org/licenses/by/4.0/
+
+Regionale Vektorkarten aller Bundesländer
+OpenFreeMap / © OpenMapTiles / © OpenStreetMap-Mitwirkende. Die regionalen OSM-Ebenen für Straßen, Bahnen, bebaute Flächen, Baumflächen, Gewässer und Orte wurden aus dem OpenFreeMap-Datenstand vom 22. November 2026 ausgeschnitten und vereinfacht. Die OSM-Anteile stehen unter der Open Database License 1.0. Ortsnamen und Straßenklassen stammen aus den Objekteigenschaften. Ortsnamen werden als waagerechte Bildschirmtexte über der Karte platziert. Die Auswahl richtet sich nach dem Ortsrang, dem verfügbaren Platz und den bereits sichtbaren interaktiven Markierungen. Die Auswahl dient der Orientierung auf Landesebene. Je nach Maßstab und Quellenabdeckung kann die Detaillierung variieren. In Brandenburg kommen die amtlichen Gewässer und die satellitenbasierte Baumbedeckung hinzu. Für die Länder wurde das Höhenraster aus denselben Mapzen- und Copernicus-Quellen neu abgetastet.
+Download https://tiles.openfreemap.org/backup_planet/20261122_124456_pt/{z}/{x}/{y}.pbf
+Anbieter https://openfreemap.org
+Schema https://openmaptiles.org/schema/
+Daten und Lizenz https://www.openstreetmap.org/copyright
+Open Database License https://opendatacommons.org/licenses/odbl/1-0/
+
+Bezirke der Stadtstaaten Berlin und Hamburg
+Berlin zeigt zwölf Bezirke aus dem ALKIS-Dienst des Geoportals Berlin, Datenlizenz Deutschland Zero 2.0. Hamburg zeigt sieben Bezirke aus den ALKIS-Verwaltungsgrenzen der Freien und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung (LGV), Datenlizenz Deutschland Namensnennung 2.0. Die Grenzen wurden für den Kartenmaßstab vereinfacht. In Bremen sind die beiden Stadtgemeinden Bremen und Bremerhaven aus den BKG-Daten abgebildet.
+Berlin https://gdi.berlin.de/services/wfs/alkis_bezirke?service=WFS&request=GetCapabilities
+Hamburg https://api.hamburg.de/datasets/v1/verwaltungsgrenzen/collections/bezirke
+Lizenz Berlin https://www.govdata.de/dl-de/zero-2-0
+Lizenz Hamburg https://www.govdata.de/dl-de/by-2-0
+
+Leseschlüssel für die Arbeitsdateien
+terrain.json enthält Deutschland und die Umrisse seiner neun Nachbarländer. laender.json enthält die Regionalansichten nach zweistelligem amtlichen Landesschlüssel. regional.json dokumentiert die Brandenburger Ausgangsfassung. Alle Geometrien sind GeoJSON im WGS84-System mit der Reihenfolge Länge und Breite. Ihre Properties enthalten den Namen und für Gebietseinheiten den amtlichen Schlüssel. Das Höhenfeld dem besteht aus Breite, Höhe, Begrenzung [West, Süd, Ost, Nord] und einem flachen Zahlenfeld values. Der erste Rasterwert liegt an der Nordwestecke, der letzte an der Südostecke. Die Ecken sind Rasterstützstellen. Zeilen werden von Norden nach Süden gelesen und Spalten von Westen nach Osten.
+
+
+Oberfläche und Grenzen beim Zoomen
+Die BKG-Flächen wurden entlang eines regelmäßigen Geländegitters zugeschnitten und unter Beibehaltung ihrer Konturen trianguliert. Die 103423 Dreiecke der Deutschlandfläche teilen ihre Grenzpunkte mit den 24726 Segmenten der innerdeutschen Landesgrenzen. Die Seiten und die geschlossene Unterseite folgen derselben Geländehöhe. Beim Vergrößern wird die Stärke der Seitenwände begrenzt. Bei kleinen Inseln ist sie zusätzlich an die Inselgröße angepasst. Über alle 17 Geländemodelle stimmen die 229722 oberen Eckpunkte der Seitenwände exakt mit den Punkten der Oberfläche überein. Die unteren Eckpunkte stimmen ebenfalls exakt mit der Unterseite überein. Die Landesgrenzen behalten beim Zoomen eine Strichstärke von etwa einem Bildschirmpixel. Die zweidimensionale Ansicht beschneidet die Karte an denselben amtlichen Konturen.
+
+Das Feld mesh enthält Base64-kodierte Zahlenfelder in Little Endian. xy speichert die Punkte mit Länge und Breite in ganzen Millionstelgrad als vorzeichenbehaftete 32-Bit-Zahlen. tri enthält je drei Punktindizes pro Dreieck, rim je zwei pro Randsegment und borders je zwei pro innerdeutschem Landesgrenzsegment. Die Indizes sind vorzeichenlose 16-Bit-Zahlen. Ein gesetztes Feld i32 kennzeichnet vorzeichenlose 32-Bit-Indizes. wall hält pro Randsegment eine Zahl zwischen 0 und 255 für die relative seitliche Höhe kleiner Inseln. Die Geländehöhe an jedem Punkt stammt aus dem auf derselben Ebene gespeicherten Höhenraster.
+
+Die Geländegeometrien lassen sich im Arbeitsverzeichnis mit prepare-terrain.py neu erstellen. Mit der Option --relief wird zusätzlich die Schummerung aus den Originalkacheln berechnet.
+
+Topografische Übersichtskarte im Reiter Bundesländer
+Vier gedämpfte Flächenfarben unterscheiden die Bundesländer. Die angrenzenden Länder erhalten jeweils verschiedene Farben. Beim Vergrößern treten Waldflächen, Siedlungen und Gewässer deutlicher hervor. Das Hauptstraßennetz erscheint nach dem ersten Vergrößern. In der Landesansicht zeigen zurückhaltende Schattierungen die unmittelbar benachbarten Bundesländer an ihrem geografischen Ort. Die Schummerung stammt aus dem oben beschriebenen Mapzen- und Copernicus-Höhenmodell. Die Flächen für Wald, Siedlungen und Gewässer entstammen den 16 regionalen Kartenbeständen. Für Brandenburg kommen die oben angegebenen ESA-WorldCover-Flächen und die Gewässer des Landesamtes für Umwelt hinzu. Die landesübergreifenden Flussläufe und größere Seen basieren auf Natural Earth. Straßen aus OpenStreetMap und OpenMapTiles sind nach Straßenklasse zusammengeführt und für den Überblick vereinfacht. Weitere Hauptstraßen werden beim Vergrößern sichtbar. Die Straßen- und Flusslinien sowie die BKG-Landesgrenzen werden beim Zoomen separat gezeichnet. Die Kartendaten liegen lokal.

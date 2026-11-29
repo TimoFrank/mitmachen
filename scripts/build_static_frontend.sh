@@ -243,6 +243,7 @@ build_pages() {
     "$STAGE_DIR/vendor"
 
   node "$ROOT_DIR/scripts/build_pages_atlas.mjs" "$STAGE_DIR/atlas"
+  node "$ROOT_DIR/scripts/build_care_map.mjs" "$STAGE_DIR/versorgungskarte"
   for asset in atlas.css inter.woff2 inter-license.txt kartennachweis.txt; do
     cp "$FRONTEND_DIR/pages/atlas/$asset" "$STAGE_DIR/atlas/$asset"
   done
@@ -460,6 +461,12 @@ for (const htmlPath of walk(root)) {
 
 const appPath = path.join(root, "versorgungs-kompass.html");
 let appHtml = fs.readFileSync(appPath, "utf8");
+// The protected host and the other map channels retain their own map entry.
+const compactMap = 'src="./versorgungs-kompass-map.html?embed=1&amp;channel=contacts"';
+if (appHtml.split(compactMap).length !== 2) throw new Error("Karteneinstieg der Versorgung nicht eindeutig.");
+appHtml = appHtml.replace(compactMap,
+  'data-compact-src="./versorgungs-kompass-map.html?embed=1&amp;channel=contacts" '
+  + 'data-desktop-src="./versorgungskarte/index.html?embed=1&amp;channel=contacts"');
 const atlasHome = fs.readFileSync(path.join(repositoryRoot, "frontend/pages/atlas/home.html"), "utf8").trim();
 const homePanel = /<section class="view-panel home-page" id="view-home"[\s\S]*?<\/section>(?=\s*<section class="view-panel" id="view-contacts")/u;
 if (!homePanel.test(appHtml)) throw new Error("Pages-Build konnte die Startseite für den Atlas nicht finden.");

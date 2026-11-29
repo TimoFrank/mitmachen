@@ -1,0 +1,18 @@
+Stadtumgebung und Gebäudemodelle für 42 Orte
+Stand der Aufbereitung am 29. November 2026
+
+Die Stadtpakete basieren auf OpenStreetMap und den verarbeiteten OpenMapTiles-Daten der OpenFreeMap-Wochenfassung 20261122_124456_pt. Die Pakete beschreiben die geografischen Ausschnitte der 42 vorbereiteten Stadtansichten. Kontaktpositionen liefert die umgebende Anwendung separat.
+
+Quellen und Nutzung
+OpenFreeMap https://openfreemap.org/
+© OpenMapTiles https://openmaptiles.org/
+© OpenStreetMap-Mitwirkende https://www.openstreetmap.org/copyright
+Datenlizenz Open Database License 1.0 https://opendatacommons.org/licenses/odbl/1-0/
+Archiv mit der Ausgangsfassung https://btrfs.openfreemap.com/areas/planet/20261122_124456_pt/tiles.pmtiles
+Lokal aufbereitete Geodaten und daraus abgeleitete Stadtpakete stehen ebenfalls unter ODbL 1.0.
+
+Die Stadtumgebung zeigt kartierte Gewässer, bewachsene und bebaute Flächen, Straßen und Gleise. Drei georeferenzierte Bilder für Umland, Stadt und Zentrum lösen sich mit zunehmender Entfernung unterschiedlich fein auf. Ihre Grenzen blenden überlappend ineinander. Für den Nahblick kommen Gebäudegeometrien hinzu. Individuelle Stadtdateien werden erst beim Aufruf geladen und stammen aus dem mitgelieferten Datenbestand.
+
+In den 42 Stadtpaketen liegen rund 226.000 echte Grundriss- und Gebäudeteile aus den Vektordaten. Die Auswahl konzentriert sich auf die Stadtmitten und deren Umgebung. Bei weit entfernten ursprünglich gewählten Mittelpunkten bestimmt der kartierte Ortspunkt aus den OpenStreetMap-Landesdaten den Einstieg und den feinsten Ausschnitt. Das betrifft München, Kiel, Rostock, Magdeburg, Essen, Neustadt an der Weinstraße und Dortmund. Die Anzahl zählt Darstellungsgeometrien und ist keine Statistik zu den Gebäuden einer Gemeinde. Die Kartierung von Gebäuden ist quellabhängig. Kleine Nebengebäude und einzelne Gebäudeteile können an Kachelgrenzen vereinfacht sein. Die vorgelagerte Datenverarbeitung verwendet vorhandene Höhen oder Geschosszahlen und leitet Modellhöhen ab. Wo im Paket keine Höhe vorliegt, erhalten Gebäude als Darstellungshilfe eine schematische Höhe. Dies sind weder vermessene Fassadenhöhen noch Hinweise auf das Vorhandensein einer Versorgungseinrichtung.
+
+Potsdam verwendet im Stadtzentrum zusätzlich die detaillierten OSM-Geometrien, kartierten Baumpositionen und 20 Gebäudeteile der Nikolaikirche. Der gesonderte Quellennachweis beschreibt diesen Ausschnitt. Gebäudeteile aus der allgemeinen Grundkarte werden am Rand der detaillierten Potsdamer Quelle ausgeschnitten.
