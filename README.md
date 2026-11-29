@@ -135,7 +135,7 @@ Der Quellcode und die technische Dokumentation stehen unter der [Apache License 
 
 ## Aktueller Release
 
-- Version: [v0.29.2](https://github.com/TimoFrank/mitmachen/releases/tag/v0.29.2)
-- Stand: 25. November 2026
-- Kurznotiz: Vier farblich abgestimmte Kacheln zeigen die Arbeitsbereiche. Beim Öffnen eines Moduls begleitet eine Ladeansicht den Übergang. In der Versorgung wartet sie auf die Karte. Die Seitenleiste gleitet am Desktop von links ins Bild.
+- Version: [v0.30.0](https://github.com/TimoFrank/mitmachen/releases/tag/v0.30.0)
+- Stand: 29. November 2026
+- Kurznotiz: Neue Startseite für alle vier Module
 - Demo-Kanal: [GitHub Pages](https://timofrank.github.io/mitmachen/)
