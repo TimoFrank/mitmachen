@@ -54,7 +54,7 @@ const curatedChanges = new Map([
     {
       group: "atlas-module-navigation",
       theme: {
-        title: "Vom Atlas in die vier Module",
+        title: "Neue Startseite für alle vier Module",
         summary: "Die Startseite stellt Versorgung, Stakeholder, Hospitation und Formate beim Scrollen vor. Von jeder Vorschau führt ein Klick direkt in die Übersicht des Moduls."
       },
       title: "Neue Seitenleiste und einheitliche Profile",
