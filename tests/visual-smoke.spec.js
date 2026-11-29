@@ -3547,10 +3547,11 @@ test("Organisationen: Demo-Daten rendern im CRM-Profilmodus", async ({ page }, t
   await expect(profile.locator(".detail-profile")).toBeVisible();
   await expect(profile.locator("[data-organization-profile-back]")).toBeVisible();
   await expect(profile.locator("#organization-overview")).toBeVisible();
-  await expect(profile.locator("#organization-overview")).toContainText("PVS · Praxisverwaltungssystem");
-  await expect(profile.locator("#organization-overview")).toContainText("DemoSoft · Praxis Pilot");
+  const primarySystem = profile.locator("#organization-overview .profile-system-value");
+  await expect(primarySystem).toContainText("DemoSoft Praxis Pilot");
+  await expect(primarySystem.locator("small")).toHaveText("PVS");
   await expect(profile.locator("#organization-contacts")).toBeHidden();
-  await profile.locator(".detail-tab").filter({ hasText: "Kontakte" }).click();
+  await profile.getByRole("tab", { name: /^Ansprechpersonen/ }).click();
   await expect(profile.locator("#organization-overview")).toBeHidden();
   await expect(profile.locator("#organization-contacts")).toBeVisible();
 
