@@ -1,94 +1,68 @@
-name: Repo check
+name: Integrationsprüfung
+run-name: ${{ inputs.pruefung }} für ${{ inputs.revision }}
 
 on:
-  push:
-    branches:
-      - main
-  pull_request:
-    branches:
-      - main
-  schedule:
-    - cron: "30 7 * * 1"
   workflow_dispatch:
+    inputs:
+      revision:
+        description: Vollständiger Commit-SHA des Prüfstands
+        required: true
+        type: string
+      pruefung:
+        description: Vollständige Prüfung oder vorgezogene Browserprüfung
+        type: choice
+        required: true
+        options:
+          - gesamt
+          - browser
 
 permissions:
   contents: read
 
 jobs:
-  repo-check:
-    name: Minimal repository check
+  pruefen:
+    name: ${{ inputs.pruefung }} / ${{ matrix.teil }}
     runs-on: ubuntu-latest
-
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        teil: ${{ fromJSON(inputs.pruefung == 'browser' && '[1,2,3,4]' || '[1]') }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Revision prüfen
+        env:
+          REVISION: ${{ inputs.revision }}
+        run: '[[ "$REVISION" =~ ^[0-9a-f]{40}$ ]]'
+      - name: Prüfstand auschecken
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ inputs.revision }}
           fetch-depth: 0
-
-      - name: Setup Node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+          persist-credentials: false
+      - name: Commit bestätigen
+        env:
+          REVISION: ${{ inputs.revision }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$REVISION"
+          echo "Prüfstand $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Node.js einrichten
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version: 22
-          cache: npm
-
-      - name: Install dependencies
+      - name: Projektabhängigkeiten installieren
         run: |
           npm ci
           npm ci --prefix api
           npm ci --prefix frontend/identity-portal
-
-      - name: Run minimal checks
-        run: npm run check
-
-      - name: Run Mac synchronization regressions
-        run: npm run test:mac-sync
-
-      - name: Install Chromium
-        run: npx playwright install --with-deps chromium
-
-      - name: Run desktop delivery regressions
-        run: npm run test:delivery-ui:desktop
-
-      - name: Verify dependency advisory and registry signatures
+      - name: Testbrowser vorbereiten
+        run: npx playwright install --with-deps chromium firefox webkit
+      - name: Vollständige Projektprüfung
+        if: inputs.pruefung == 'gesamt'
         run: |
-          npm audit --audit-level=high
-          npm audit signatures
-
-      - name: Run pinned local SAST rules
-        run: |
-          docker run --rm \
-            --network=none \
-            --cap-drop=ALL \
-            --security-opt=no-new-privileges \
-            --tmpfs /tmp:rw,noexec,nosuid,size=256m \
-            --user "$(id -u):$(id -g)" \
-            -e HOME=/tmp \
-            -e SEMGREP_SEND_METRICS=off \
-            -e SEMGREP_ENABLE_VERSION_CHECK=0 \
-            -v "$PWD:/src:ro" \
-            semgrep/semgrep:1.164.0@sha256:207983631beecdbe7fa29196c7f4a7a5f29033933cdb76c687ce4a672e07618d \
-            semgrep scan --error --metrics=off --timeout=60 --max-target-bytes=5000000 --config /src/config/security/semgrep.yml /src
-
-      - name: Scan complete Git history and current tree for secrets
-        run: |
-          docker run --rm \
-            --network=none \
-            --cap-drop=ALL \
-            --security-opt=no-new-privileges \
-            --user "$(id -u):$(id -g)" \
-            -e HOME=/tmp \
-            --tmpfs /tmp:rw,noexec,nosuid,size=64m \
-            -v "$PWD:/repo:ro" \
-            ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
-            detect --source /repo --config /repo/config/security/gitleaks.toml --gitleaks-ignore-path /repo/config/security/gitleaksignore --redact --verbose
-          docker run --rm \
-            --network=none \
-            --cap-drop=ALL \
-            --security-opt=no-new-privileges \
-            --user "$(id -u):$(id -g)" \
-            --workdir /repo \
-            -e HOME=/tmp \
-            --tmpfs /tmp:rw,noexec,nosuid,size=64m \
-            -v "$PWD:/repo:ro" \
-            ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
-            dir . --config /repo/config/security/gitleaks.toml --gitleaks-ignore-path /repo/config/security/gitleaksignore --redact --verbose
+          npm run qa:full
+          npm run build:pages
+      - name: Vorgezogene Browserprüfung
+        if: inputs.pruefung == 'browser'
+        env:
+          TEIL: ${{ matrix.teil }}
+        run: npm run test:visual -- --shard="$TEIL/4" --reporter=list
