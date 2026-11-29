@@ -156,13 +156,13 @@ test("Versorgung wartet auf die gezeichnete Karte und lässt sich beim Laden ver
   await expect(loader).toBeVisible();
   await mapDocument.evaluate(() => window.deliverPendingMapContacts());
   await expect(loader).toBeHidden();
-  await expect(map.locator(".cat-marker").first()).toBeVisible();
+  await expect(map.locator(".contact-point, .cat-marker").first()).toBeVisible();
   await expect(map.getByRole("button", { name: "Sektoren", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("Ein fehlgeschlagener Kartenstart lässt sich direkt erneut versuchen", async ({ page }) => {
   let failedOnce = false;
-  await page.route("**/versorgungs-kompass-map.js*", (route) => {
+  await page.route(/\/(?:versorgungs-kompass-map|versorgungskarte\/atlas)\.js(?:\?.*)?$/, (route) => {
     if (!failedOnce && new URL(route.request().frame().url()).searchParams.get("channel") === "contacts") {
       failedOnce = true;
       return route.abort();
@@ -176,7 +176,7 @@ test("Ein fehlgeschlagener Kartenstart lässt sich direkt erneut versuchen", asy
   await expect(loader).toContainText("Die Karte konnte nicht geladen werden.");
   await loader.locator("#module-entry-retry").click();
   await expect(loader).toBeHidden();
-  await expect(page.frameLocator("#map-view-frame").locator(".cat-marker").first()).toBeVisible();
+  await expect(page.frameLocator("#map-view-frame").locator(".contact-point, .cat-marker").first()).toBeVisible();
 });
 
 test("Startseiteneinstieg öffnet den passenden Navigationsbereich auf Desktop", async ({ page }, testInfo) => {
@@ -305,10 +305,39 @@ test("Geschützte Auslieferung: Kontakte werden erst im Versorgungs-Kompass als 
   await expect(status.locator(".global-status__mark")).toBeVisible();
 });
 
-test("Pages-Karte: Sektorpunkte stehen an den erfassten Positionen", async ({ page }) => {
+test("Pages-Karte: Sektorpunkte stehen an den erfassten Positionen", async ({ page, isMobile }) => {
   await page.goto(`${PAGES_APP}#map`);
   const mapFrame = page.frameLocator("#map-view-frame");
 
+  if (!isMobile) {
+    const stage = mapFrame.locator("#mapStage");
+    await expect(stage).toHaveAttribute("data-geo-level", "de");
+    await expect(mapFrame.locator("#toggleContacts")).toHaveAttribute("aria-expanded", "false");
+    const marker = id => mapFrame.locator(`[data-point-id="${id}"]`);
+    // Place the same host contact in two distant cities. The camera stays
+    // still and the point must move north and east with its recorded location.
+    const send = (lat, lon) => page.evaluate(([lat, lon]) => {
+      document.querySelector("#map-view-frame").contentWindow.postMessage({
+        type: "versorgungs-kompass-map-data", channel: "contacts", version: 1,
+        contacts: [{ id: "qa-position", name: "Prüfkontakt", lat, lon, mapPositionSource: "contact" },
+          { id: "qa-ohne-ort", name: "Ohne Koordinaten" }]
+      }, location.origin);
+    }, [lat, lon]);
+    await send(48.37, 10.9);
+    const point = marker("qa-position");
+    await expect(point).toBeVisible();
+    const south = await point.boundingBox();
+    await send(52.52, 13.4);
+    await expect.poll(async () => {
+      const north = await point.boundingBox();
+      return north && north.x > south.x + 10 && north.y < south.y - 10;
+    }).toBe(true);
+    await expect(marker("qa-ohne-ort")).toHaveCount(0);
+    await point.click();
+    await expect(mapFrame.locator("#toggleContacts")).toHaveAttribute("aria-expanded", "true");
+    await expect(mapFrame.locator('[data-contact-id="qa-position"]')).toHaveAttribute("aria-expanded", "true");
+    return;
+  }
   await expect(mapFrame.locator("#map")).toBeVisible();
   await expect(mapFrame.getByRole("button", { name: "Standorte", exact: true })).toHaveCount(0);
   await expect(mapFrame.getByRole("button", { name: "Sektoren", exact: true })).toHaveAttribute("aria-pressed", "true");

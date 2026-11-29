@@ -1,0 +1,11 @@
+Dynamische Kartendetails für Deutschland
+Die lokale Desktop-Vorschau lädt Straßen, Gebäude, Gewässer und Landbedeckung bei Bedarf über die öffentliche OpenFreeMap-Instanz. Die Vektorkacheln basieren auf OpenStreetMap und dem OpenMapTiles-Schema. Daten © OpenStreetMap-Mitwirkende, Open Data Commons Open Database License (ODbL). Kartenschema © OpenMapTiles. Gebäudehöhen sind Darstellungswerte des Datenanbieters und können geschätzt sein.
+
+https://www.openstreetmap.org/copyright
+https://openmaptiles.org/schema/
+https://openfreemap.org/quick_start/
+https://tiles.openfreemap.org/planet
+
+Die Vorschau schneidet die Geometrien auf ihre Kachelgrenzen zu. Die höchste angebotene Vergrößerungsstufe 15 nutzt dieselben Gebäudeumrisse wie die Quelldaten auf Stufe 14. Der lokale Vorschaudienst begrenzt seinen Zwischenspeicher für komprimierte Kartendaten.
+
+Die öffentliche statische Fassung enthält zusätzlich vorbereitete Vektorkacheln für ausgewählte Ausschnitte. Der ausgelieferte Index unter tiles/source.json verzeichnet ihren genauen Datenstand und Umfang. Die lokale Vorschau kann weitere Ausschnitte auf Anforderung laden.

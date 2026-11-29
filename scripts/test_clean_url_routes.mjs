@@ -249,6 +249,11 @@ const unrelatedStandaloneQueryRoutes = loadRoutes({
 assert.equal(unrelatedStandaloneQueryRoutes.cleanUrlsEnabled(), true);
 assert.equal(unrelatedStandaloneQueryRoutes.urlForRouteToken("map"), "/versorgung/karte");
 
+const careMapRoutes = loadRoutes({ href: "https://versorgungs-kompass.de/versorgung/karte?land=Bayern&stadt=Augsburg" });
+assert.equal(careMapRoutes.urlForRouteToken("map"), "/versorgung/karte?land=Bayern&stadt=Augsburg");
+assert.equal(careMapRoutes.urlForRouteToken("map?land=Hessen"), "/versorgung/karte?land=Hessen");
+assert.equal(careMapRoutes.urlForRouteToken("contacts"), "/versorgung/kontakte");
+
 for (const expectedNginxContract of [
   "try_files /versorgungs-kompass.html =404;",
   "try_files $uri $uri/ =404;",

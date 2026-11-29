@@ -1,0 +1,54 @@
+#mapStage {background-color:#edf2f5;background-image:radial-gradient(ellipse at 56% 38%,rgba(255,255,255,.94) 0,rgba(248,250,251,.64) 38%,rgba(234,241,245,.82) 88%),linear-gradient(120deg,#e0e9f3,#f4f6f7)}
+#mapStage[data-geo-level=state]{background-color:#f0f4f0;background-image:radial-gradient(ellipse at 52% 38%,#fcfdf9,#edf2ee 82%)}
+#mapStage[data-geo-level=city]{background-image:radial-gradient(ellipse at 51% 43%,#fffdf7,#ecf0ed 87%)}
+#fallbackMapCanvas{position:absolute;width:100%;height:100%;inset:0;touch-action:none}
+.atlas-map-label{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;appearance:none;border:0;margin:0;line-height:1.1;font:600 12px/1.1 Inter,Arial,sans-serif;pointer-events:none;user-select:none}
+button.atlas-map-label{pointer-events:auto;cursor:pointer}
+.atlas-map-label.country-land{color:#f2f4fa;background:transparent;text-shadow:0 1px 4px #041548,0 0 3px #0c285a;font-size:clamp(9px,.88vw,14px);font-weight:570}
+.atlas-map-label.country-land:hover{color:white;text-decoration:underline;text-underline-offset:4px}
+.atlas-map-label.country-focus,.atlas-map-label.key,.atlas-map-label.picked{color:#0c3852;background:#d9f4e6;border:1px solid #fff;border-radius:5px;padding:7px 10px;box-shadow:0 2px 9px #10284b33}
+.atlas-map-label.country-focus::after,.atlas-map-label.key::after{content:' ›';padding-left:3px}
+.atlas-map-label.sea-name,.atlas-map-label.district-name,.atlas-map-label.region-context{font:italic 13px Georgia,serif;color:#647e8c;letter-spacing:.05em;background:none}
+.atlas-map-label.district-name{font-size:12px;color:#537569;text-shadow:0 0 3px white}
+.atlas-map-label.region-context{color:#788782;font-size:13px}
+.atlas-map-label.location,.atlas-map-label.city-location{transform:translate(-7px,-100%);font-weight:650;color:#183c47;background:#fffffff0;padding:5px 8px 5px 15px;border:1px solid #bdcccb;border-radius:5px;box-shadow:0 2px 5px #1b334719}
+.atlas-map-label.location::before,.atlas-map-label.city-location::before{content:'';position:absolute;width:6px;height:6px;border-radius:50%;background:#3e657a;left:5px;top:calc(50% - 3px)}
+.atlas-map-label.location.key,.atlas-map-label.location.picked,.atlas-map-label.city-location.picked{background:#092957;color:#fff;border-color:white}
+.atlas-map-label.location.key::before,.atlas-map-label.location.picked::before,.atlas-map-label.city-location.picked::before{background:#81edba}
+#mapStage[data-geo-palette=blue] .district-name{color:#e6f2ee;text-shadow:0 0 3px #1b3652}
+#sourceContent details{margin:12px 0}#sourceContent summary{font-weight:650;color:#253e66;cursor:pointer}#sourceContent pre{white-space:pre-wrap;word-wrap:break-word;font:12px/1.5 Inter,Arial}
+.atlas-map-label{font-family:KompassInter,Inter,Arial,sans-serif}
+.atlas-map-label.region-context{transform:translate(2px,-80%)}
+.atlas-map-label.neighboring-state{color:#5b6b60;background:none;font:500 11px/1.2 KompassInter,Inter,Arial,sans-serif;letter-spacing:.025em;text-shadow:0 0 3px #f0f3ed}
+.atlas-attribution{position:absolute;z-index:5;bottom:3px;right:9px;font:9px/1.1 KompassInter,Arial,sans-serif;color:#586975;background:#ffffffb5;border-radius:2px;padding:1px 3px}
+.atlas-attribution a,.atlas-attribution button{color:inherit}.atlas-attribution button{border:0;background:none;padding:0;font:inherit;text-decoration:underline;cursor:pointer}
+.atlas-north{position:absolute;right:14px;top:13px;width:34px;height:40px;display:grid;place-content:center;justify-items:center;gap:2px;padding:3px;color:#32465c;background:#fffffff5;border:1px solid #ccd6dc;border-radius:16px;z-index:4;cursor:pointer;font:650 10px/1 KompassInter,Arial}
+.atlas-north:is(:hover,:focus-visible){color:#162e56;background:#f4f7fa;border-color:#879bb5}
+.atlas-north i{display:block;position:relative;height:16px;width:9px;background:linear-gradient(90deg,#435775 0 50%,#99a9ba 50%);clip-path:polygon(50% 0,100% 100%,50% 78%,0 100%);transform-origin:50% 70%}
+.atlas-scale{position:absolute;bottom:62px;left:22px;color:#4c626d;font:10px/1.3 KompassInter,Arial;text-align:center;padding-bottom:3px;border:solid #647983;border-width:0 1px 2px;pointer-events:none;z-index:3}
+
+.atlas-map-label.city-location.flip-label,.atlas-map-label.location.flip-label{transform:translate(calc(-100% + 5px),-100%)}
+
+.regional-names{position:absolute;inset:0;overflow:hidden;pointer-events:none;user-select:none}
+.regional-names span{position:absolute;transform:translate(-50%,-50%);font:500 12px/1.2 KompassInter,Inter,Arial,sans-serif;color:#445e53;white-space:nowrap;text-shadow:0 1px 2px #f4f6e9,0 -1px 2px #f4f6e9,1px 0 2px #f4f6e9,-1px 0 2px #f4f6e9}
+#mapStage[data-geo-palette=blue] .regional-names span{color:#e5edf4;text-shadow:0 1px 2px #254665,0 -1px 2px #254665,1px 0 2px #254665,-1px 0 2px #254665}
+
+.atlas-map-label.gematik-map-label{z-index:6;transform:translate(-50%,calc(-100% - 11px));display:grid;place-items:center;height:28px;min-width:79px;padding:6px 9px;background:#fff;border:1px solid #aabaca;border-radius:7px;box-shadow:0 2px 7px #10284630}
+.gematik-map-label img{display:block;width:58px;height:auto;pointer-events:none}
+#mapStage[data-geo-level=state] .gematik-map-label{height:22px;min-width:57px;padding:4px 6px;border-radius:5px;transform:translate(-50%,calc(-100% - 19px))}
+#mapStage[data-geo-level=state] .gematik-map-label img{width:43px}
+#mapStage[data-geo-level=state] .gematik-map-label::after{height:18px}
+#mapStage[data-geo-level=state] .gematik-map-label::before{top:calc(100% + 16px)}
+.gematik-map-label::after{content:"";position:absolute;width:2px;height:10px;left:calc(50% - 1px);top:100%;background:#426d92}
+.gematik-map-label::before{content:"";position:absolute;width:6px;height:6px;left:calc(50% - 3px);top:calc(100% + 8px);background:#215e9e;border:1px solid #fff;border-radius:50%}
+.gematik-map-label:hover,.gematik-map-label:focus-visible,.gematik-map-label[aria-expanded=true]{border-color:#326eab;box-shadow:0 0 0 2px #4d80b426,0 2px 7px #10284630}
+.gematik-building-detail{position:absolute;left:15px;bottom:47px;z-index:8;box-sizing:border-box;width:250px;max-width:calc(100% - 30px);padding:15px;background:#fff;color:#203a52;border:1px solid #cad6df;border-radius:10px;box-shadow:0 5px 21px #223b521f;font:13px/1.35 KompassInter,Inter,Arial,sans-serif}
+.gematik-building-detail h3{margin:0 21px 3px 0;color:#173d60;font:680 15px/1.25 KompassInter,Inter,Arial,sans-serif}
+.gematik-building-detail .gematik-address{margin:0;color:#47596b;font-size:11px;line-height:1.4}
+.gematik-building-detail figure{margin:11px 0 0}
+.gematik-building-detail figure img{display:block;width:100%;height:auto;aspect-ratio:760/510;object-fit:cover;border-radius:5px}
+.gematik-building-detail figcaption{display:flex;flex-direction:column;gap:2px;margin-top:6px;font-size:10px;color:#47596b;line-height:1.3}
+.gematik-building-detail figcaption span:last-child{font-size:9px;color:#536575}
+.gematik-dismiss{position:absolute;right:6px;top:6px;width:25px;height:25px;background:transparent;border:0;border-radius:5px;color:#4a6177;cursor:pointer;font:22px/20px Arial}
+.gematik-dismiss:hover,.gematik-dismiss:focus-visible{background:#ebf2f7}
+@media(max-height:570px){.gematik-building-detail{bottom:30px}.gematik-building-detail figure img{height:86px;object-position:50% 45%}}

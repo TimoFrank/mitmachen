@@ -1,0 +1,12 @@
+Gemeinden in Deutschland
+
+© BKG (2026), Datenlizenz Deutschland, Namensnennung, Version 2.0. VG250 mit Stand 01.01.2025. Datenabruf am 29.11.2026. Die Gemeindepunkte, terrestrischen Gebiete, Kreisnamen und bei zwei gleichnamigen Gemeinden die Amtsnamen stammen aus dem WFS des Bundesamts für Kartographie und Geodäsie.
+
+Produkt: https://gdz.bkg.bund.de/index.php/default/open-data/wfs-verwaltungsgebiete-1-250-000-stand-01-01-wfs-vg250.html
+Dienst: https://sgx.geodatenzentrum.de/wfs_vg250?service=WFS&request=GetCapabilities
+Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_vg_nuts.pdf
+Lizenz: https://www.govdata.de/dl-de/by-2-0
+
+Enthalten sind 10.751 politisch selbstständige Städte und Gemeinden. 198 gemeindefreie Gebiete sind in der Ortsauswahl ausgelassen. Die Orientierungspunkte der Ebene vg250_pk wurden über den achtstelligen Amtlichen Gemeindeschlüssel mit der terrestrischen Fläche aus vg250_gem (GF 4) verbunden. Die Landeszugehörigkeit leitet sich aus den ersten zwei Stellen, der Kreis aus den ersten fünf Stellen des Schlüssels ab. Das Koordinatensystem ist CRS84 mit Längengrad und Breitengrad in dieser Reihenfolge.
+
+Die lokale Datentabelle municipalities-data.json enthält je Zeile den Gemeindeschlüssel, den amtlichen Namen, die beiden Koordinaten des Gemeindepunkts, die vier Abstände zur West-, Süd-, Ost- und Nordseite des Gemeindegebiets und die Stadtkennung (1 für eine Stadt). Koordinaten und Abstände sind ganzzahlig in Zehntausendstelgrad. Bei gleichnamigen Gemeinden im selben Kreis schließt der Amtsname die Zeile ab.

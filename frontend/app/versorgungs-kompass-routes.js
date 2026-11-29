@@ -257,6 +257,13 @@
     const target = new URL(workspace ? `${hospitationWorkspacePath}${workspacePath ? `/${workspacePath}` : ""}` : path, appBaseUrl);
     const searchParams = persistentSearchParams(options.search);
     const routeSearch = new URLSearchParams(query);
+    if (token === "map" && relativeAppPath() === path && !routeSearch.has("land")) {
+      const current = new URLSearchParams(options.search ?? window.location.search);
+      if (current.has("land")) {
+        searchParams.set("land", current.get("land"));
+        if (current.has("stadt")) searchParams.set("stadt", current.get("stadt"));
+      }
+    }
     routeSearch.forEach((value, key) => searchParams.set(key, value));
     target.search = searchParams.toString();
     target.hash = "";

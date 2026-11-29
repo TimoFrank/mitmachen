@@ -31,8 +31,8 @@ test("Pages-Demo: Bundesland-Flaggen sind vollständig und korrekt zugeordnet", 
     stateMenu = mapFrame.locator("#mobile-state-filter + .map-filter-menu");
     await stateTrigger.click();
   } else {
-    await expect(mapFrame.locator("#filters")).toBeVisible();
-    const filterDropdowns = mapFrame.locator("#filters .map-filter-dropdown");
+    await mapFrame.locator("#toggleContacts").click();
+    const filterDropdowns = mapFrame.locator("#filterPickers .map-filter-dropdown");
     await expect(filterDropdowns).toHaveCount(3);
     const stateDropdown = filterDropdowns.nth(1);
     stateMenu = stateDropdown.locator(".map-filter-menu");
@@ -45,7 +45,7 @@ test("Pages-Demo: Bundesland-Flaggen sind vollständig und korrekt zugeordnet", 
       const flag = option.querySelector(".map-filter-state-flag");
       return [
         option.getAttribute("aria-label"),
-        flag?.getAttribute("data-state-flag"),
+        flag?.getAttribute("data-state-flag") || flag?.firstElementChild?.getAttribute("data-name"),
         flag?.firstElementChild?.tagName.toLowerCase()
       ];
     })
@@ -59,7 +59,7 @@ test("Pages-Demo: Bundesland-Flaggen sind vollständig und korrekt zugeordnet", 
   )).toBe(true);
 
   const northRhineWestphaliaStripes = await stateMenu
-    .locator('[data-state-flag="Nordrhein-Westfalen"] svg')
+    .locator('[data-state-flag="Nordrhein-Westfalen"] svg, svg[data-name="Nordrhein-Westfalen"]')
     .evaluate((svg) => Array.from(svg.querySelectorAll("rect"), (rect) => ({
       x: rect.getAttribute("x") || "0",
       y: rect.getAttribute("y") || "0",
@@ -73,7 +73,7 @@ test("Pages-Demo: Bundesland-Flaggen sind vollständig und korrekt zugeordnet", 
   ]);
 
   const mecklenburgWesternPomeraniaStripes = await stateMenu
-    .locator('[data-state-flag="Mecklenburg-Vorpommern"] svg')
+    .locator('[data-state-flag="Mecklenburg-Vorpommern"] svg, svg[data-name="Mecklenburg-Vorpommern"]')
     .evaluate((svg) => Array.from(svg.querySelectorAll("rect"), (rect) => [
       rect.getAttribute("y") || "0",
       rect.getAttribute("height")

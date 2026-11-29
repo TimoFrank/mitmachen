@@ -1,0 +1,85 @@
+<!doctype html><html lang="de" class="embedded-host hide-contacts"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#010e52"><title>Versorgungskarte | Versorgungs-Kompass</title>
+<link rel="stylesheet" href="./atlas.css"></head><body class="contacts-map-context"><svg xmlns="http://www.w3.org/2000/svg" class="atlas-symbols" aria-hidden="true"><defs>
+<symbol id="ic-map" viewBox="0 0 24 24"><path d="m3 5 6-2 6 3 6-2v15l-6 2-6-3-6 2zM9 3v15m6-12v15"/></symbol>
+<symbol id="ic-find" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.3"/><path d="m15.3 15.3 5 5"/></symbol>
+<symbol id="ic-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.7"/><path d="M12 11v5m0-9v.3"/></symbol>
+<symbol id="ic-go" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></symbol>
+<symbol id="ic-target" viewBox="0 0 24 24"><path d="M5 9V5h4m6 0h4v4m0 6v4h-4m-6 0H5v-4"/><circle cx="12" cy="12" r="2.6"/></symbol>
+<symbol id="ic-terrain" viewBox="0 0 24 24"><path d="m2 18 6.7-11 3.6 5.4 2.6-3.5L22 18zm4.4-7 2.3 1.5 2-2.1"/></symbol>
+<symbol id="ic-flat" viewBox="0 0 24 24"><rect x="4.3" y="4.3" width="15.4" height="15.4" rx="2"/><path d="m5 15 5.5-5 4 3 5-5"/></symbol>
+<symbol id="ic-plus" viewBox="0 0 24 24"><path d="M12 5v14m-7-7h14"/></symbol>
+<symbol id="ic-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+<symbol id="ic-pin" viewBox="0 0 24 24"><path d="M18.5 10c0 4.4-6.5 10.5-6.5 10.5S5.5 14.4 5.5 10a6.5 6.5 0 1 1 13 0z"/><circle cx="12" cy="10" r="2"/></symbol>
+<symbol id="ic-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+<symbol id="ic-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16m7-12-4 4 4 4"/></symbol>
+<symbol id="ic-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 20v-2.2A5.8 5.8 0 0 1 8.3 12h1.4a5.8 5.8 0 0 1 5.8 5.8V20m.7-14.6a3.2 3.2 0 0 1 0 6.1m2.2 2.3a5.5 5.5 0 0 1 3.1 5"/></symbol>
+<symbol id="ic-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+<symbol id="ic-org" viewBox="0 0 24 24"><path d="M4 21h16M6 21V5h11v16M9 9h1m3 0h1m-5 4h1m3 0h1m-4 8v-4h3v4"/></symbol>
+<symbol id="ic-chart" viewBox="0 0 24 24"><path d="M4 4v16h16M8 16v-4m4 4V7m4 9v-6"/></symbol>
+<symbol id="ic-pulse" viewBox="0 0 24 24"><path d="M2 12h5l2.5-7 5 14 2.5-7h5"/></symbol>
+<symbol id="ic-back" viewBox="0 0 24 24"><path d="m13.5 5-7 7 7 7m-6.4-7H21"/></symbol>
+<symbol id="ic-layers" viewBox="0 0 24 24"><path d="m3 9 9-5 9 5-9 5zm1 4 8 5 8-5m-16 4 8 5 8-5"/></symbol>
+<symbol id="ic-caret" viewBox="0 0 24 24"><path d="m7 9 5 5 5-5"/></symbol>
+<symbol id="ic-settings" viewBox="0 0 24 24"><path d="M3 6h8m4 0h6M3 12h3m4 0h11M3 18h11m4 0h3"/><circle cx="13" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></symbol>
+<symbol id="ic-reset" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2.4 7M3 4v7h7"/></symbol>
+</defs></svg>
+<a id="panelSkip" class="skip sr-focus" href="#sectorFilter">Zu den Kontaktfiltern springen</a>
+<div id="workShell">
+<main id="mapWorkspace"><aside id="contactPanel" class="panel" aria-label="Kontakte und Filter">
+<div class="hdr"><h2 class="panel-title">Kontakte</h2><span class="panel-count" id="panelCount" aria-live="polite">0 / 0</span></div>
+<div id="panelBody"><div class="filters"><label for="contactSearch" class="sr">Kontakte suchen</label><div class="input-search"><svg class="ico" aria-hidden="true"><use href="#ic-find"/></svg><input type="search" id="contactSearch" placeholder="Name, Einrichtung oder Ort" autocomplete="off"></div>
+<div class="map-filter-row map-filter-row--primary has-owner-filter" id="filterPickers"></div>
+<div class="match-line" id="filterNote" hidden><span id="filterSummary" aria-live="polite" aria-atomic="true"></span><button id="clearFilters" type="button" hidden>Zurücksetzen</button></div></div>
+<div id="siteChip" hidden></div><div id="selectedContact" role="region" aria-label="Ausgewählter Kontakt" class="contact-detail" hidden></div><div id="contactRows" class="list" role="region" aria-label="Kontakte im aktuellen Kartenfilter" tabindex="-1"></div></div></aside>
+<section id="mapArea" aria-label="Versorgungskarte">
+<div id="mapTopbar"><div id="mapControlsRow">
+<button type="button" id="toggleContacts" aria-controls="contactPanel" aria-expanded="false"><svg class="ico" aria-hidden="true"><use href="#ic-users"/></svg><span>Kontakte anzeigen</span></button>
+<div class="map-mode-controls" role="group" aria-label="Kartenmodus">
+<button id="modeSectors" class="map-toggle" aria-pressed="true" type="button"><svg class="mode-glyph" aria-hidden="true" viewBox="0 0 20 20"><path d="m2.6 6 7.4-3.4L17.4 6 10 9.4Z" fill="currentColor" fill-opacity=".22"/><path d="m2.6 6 7.4-3.4L17.4 6 10 9.4Zm0 4.1 7.4 3.4 7.4-3.4m-14.8 4 7.4 3.4 7.4-3.4"/></svg>Sektoren</button>
+<button id="modeStates" class="map-toggle" type="button" aria-pressed="false"><svg class="mode-glyph" aria-hidden="true" viewBox="0 0 20 20"><path d="m3.2 4.8 4.7-2 4.6 2 4.3-1.6v12.2l-4.3 1.8-4.6-2-4.7 1.9Z" fill="currentColor" fill-opacity=".12"/><path d="m3.2 4.8 4.7-2 4.6 2 4.3-1.6v12.2l-4.3 1.8-4.6-2-4.7 1.9Zm4.7-2v6.4l4.6 2.1v5.9m0-12.4v4.1l4.3 2.2m-9-1.9-4.6 2.1"/></svg>Bundesländer</button>
+</div>
+<div class="map-actions"><button id="resetView" class="map-reset" type="button" aria-label="Ansicht zurücksetzen"><svg class="ico" aria-hidden="true"><use href="#ic-reset"/></svg><span>Ansicht zurücksetzen</span></button>
+<button id="mapSettings" class="iconbtn" type="button" aria-controls="settingsPop" aria-expanded="false" title="Kartendarstellung" aria-label="Kartendarstellung"><svg class="ico" aria-hidden="true"><use href="#ic-settings"/></svg></button></div>
+</div>
+<div id="geoToolbar" hidden>
+<nav id="geoCrumb" aria-label="Geografische Navigation">
+<h1 id="geoHeading" class="sr">Deutschland</h1>
+<button id="geoCountry" type="button">Deutschland</button>
+<svg class="geo-separator ico" aria-hidden="true"><use href="#ic-go"/></svg>
+<div id="statePicker" class="level-picker"><button type="button" id="stateNavTrigger" class="level-trigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="stateNavMenu"><span id="geoStateFlag" aria-hidden="true"></span><span class="level-caption">Bundesland wählen</span><svg class="ico" aria-hidden="true"><use href="#ic-caret"/></svg></button><select id="stateNav" class="level-value" aria-hidden="true" tabindex="-1" aria-label="Bundesland wählen"></select><div id="stateNavMenu" class="level-menu" role="listbox" aria-label="Bundesländer" hidden></div></div>
+<svg id="citySeparator" class="geo-separator ico" aria-hidden="true" hidden><use href="#ic-go"/></svg>
+<div id="cityPicker" class="level-picker" hidden><button type="button" id="cityNavTrigger" class="level-trigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="cityNavMenu"><svg class="ico level-place" aria-hidden="true"><use href="#ic-pin"/></svg><span class="level-caption">Gemeinde wählen</span><svg class="ico" aria-hidden="true"><use href="#ic-caret"/></svg></button><select id="cityNav" class="level-value" aria-hidden="true" tabindex="-1" aria-label="Gemeinde wählen"></select><div id="cityNavMenu" class="level-menu" role="listbox" aria-label="Gemeinden" hidden></div></div>
+</nav><div id="mapFilterChips" aria-label="Aktive Kartenfilter"></div>
+</div>
+</div><section id="mapStage" aria-label="Interaktive Karte">
+<p id="mapBootError" class="atlas-load-notice" role="alert" hidden>Die Kartengrundlagen konnten nicht geladen werden. Bitte lade die Ansicht erneut.</p>
+<canvas id="mapCanvas" aria-label="Räumliche Versorgungskarte"></canvas><div id="mapLabels"></div>
+<div id="settingsPop" class="pop" hidden><h2>Kartendarstellung</h2><span class="mini-label">Perspektive</span><div class="segments"><button id="viewTilt" type="button" aria-pressed="true">Schrägansicht</button><button id="viewFlat" type="button" aria-pressed="false">Draufsicht</button></div><div id="nationalPaletteBlock" hidden><span class="mini-label" id="nationalPaletteTitle">Farbstil der Bundesländer</span><div class="national-palette-options" role="group" aria-labelledby="nationalPaletteTitle" aria-describedby="nationalPaletteHelp"><button id="statePaletteNatural" type="button" aria-pressed="true"><i class="state-palette-swatch natural" aria-hidden="true"></i>Naturatlas</button><button id="statePaletteMuted" type="button" aria-pressed="false"><i class="state-palette-swatch muted" aria-hidden="true"></i>Salbei und Sand</button></div><p class="palette-help" id="nationalPaletteHelp">Die Flächenfarben unterscheiden benachbarte Bundesländer. Waldflächen stammen aus Karten zur Landbedeckung.</p></div><div id="paletteBlock" hidden><span class="mini-label">Kartenfarbe</span><div class="segments"><button id="landTone" type="button">Landschaft</button><button id="blueTone" type="button">Blau</button></div></div><button id="sourcesButton" class="text-icon" type="button"><svg class="ico" aria-hidden="true"><use href="#ic-info"/></svg>Kartengrundlagen</button></div>
+<div id="mapLegend" aria-label="Kartenlegende"></div><div id="cameraTools"><button type="button" id="zoomIn" title="Karte vergrößern" aria-label="Karte vergrößern"><svg class="ico" aria-hidden="true"><use href="#ic-plus"/></svg></button><button type="button" id="zoomOut" title="Karte verkleinern" aria-label="Karte verkleinern"><svg class="ico" aria-hidden="true"><use href="#ic-minus"/></svg></button></div>
+</section></section></main></div><dialog id="sourceDialog" aria-labelledby="sourcesTitle"><div class="dialog-head"><h2 id="sourcesTitle">Kartengrundlagen</h2><button type="button" id="closeSources" class="iconbtn" aria-label="Kartengrundlagen schließen"><svg class="ico" aria-hidden="true"><use href="#ic-close"/></svg></button></div><div id="sourceContent"><!-- atlas-sources --></div></dialog><template id="stateFlagAssets">
+<img data-name="Berlin" src="../state-flags/berlin.svg" alt="">
+<img data-name="Brandenburg" src="../state-flags/brandenburg.svg" alt="">
+<img data-name="Bremen" src="../state-flags/bremen.svg" alt="">
+<img data-name="Niedersachsen" src="../state-flags/niedersachsen.svg" alt="">
+<img data-name="Rheinland-Pfalz" src="../state-flags/rheinland-pfalz.svg" alt="">
+<img data-name="Saarland" src="../state-flags/saarland.svg" alt="">
+<img data-name="Sachsen-Anhalt" src="../state-flags/sachsen-anhalt.svg" alt="">
+<svg data-name="Deutschland" viewBox="0 0 18 12" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="18" height="4" fill="#1f2937"/><rect y="4" width="18" height="4" fill="#c8102e"/><rect y="8" width="18" height="4" fill="#f5c400"/></svg>
+<svg data-name="Baden-Württemberg" viewBox="0 0 18 12" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="18" height="6" fill="#111827"/><rect y="6" width="18" height="6" fill="#f5cf27"/></svg>
+<svg data-name="Bayern" viewBox="0 0 18 12" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="18" height="6" fill="#ffffff"/><rect y="6" width="18" height="6" fill="#1f65ad"/></svg>
+<svg data-name="Hamburg" viewBox="0 0 18 12" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="18" height="12" fill="#d71920"/><path d="M5 9V5h2V3h1v2h2V3h1v2h2v4z" fill="#fff"/></svg>
+<svg data-name="Hessen" viewBox="0 0 18 12" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="18" height="6" fill="#d71920"/><rect y="6" width="18" height="6" fill="#ffffff"/></svg>
+<svg data-name="Mecklenburg-Vorpommern" viewBox="0 0 18 12" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="18" height="3.2" fill="#1f65ad"/><rect y="3.2" width="18" height="2.4" fill="#ffffff"/><rect y="5.6" width="18" height=".8" fill="#f5c400"/><rect y="6.4" width="18" height="2.4" fill="#ffffff"/><rect y="8.8" width="18" height="3.2" fill="#d71920"/></svg>
+<svg data-name="Nordrhein-Westfalen" viewBox="0 0 18 12" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="18" height="4" fill="#159447"/><rect y="4" width="18" height="4" fill="#ffffff"/><rect y="8" width="18" height="4" fill="#d71920"/></svg>
+<svg data-name="Sachsen" viewBox="0 0 18 12" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="18" height="6" fill="#ffffff"/><rect y="6" width="18" height="6" fill="#159447"/></svg>
+<svg data-name="Schleswig-Holstein" viewBox="0 0 18 12" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="18" height="4" fill="#1f65ad"/><rect y="4" width="18" height="4" fill="#ffffff"/><rect y="8" width="18" height="4" fill="#d71920"/></svg>
+<svg data-name="Thüringen" viewBox="0 0 18 12" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="18" height="6" fill="#ffffff"/><rect y="6" width="18" height="6" fill="#d71920"/></svg>
+</template>
+<script src="./boot.js" defer></script>
+<script src="./sector-registry.js" defer></script>
+<script src="./state-labels.js" defer></script>
+<script src="./arbeitsplatz.js" defer></script>
+<script src="./contact-model.js" defer></script>
+<script src="./workspace-layer.js" defer></script>
+<script src="./atlas.js" defer></script>
+</body></html>

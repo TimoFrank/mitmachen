@@ -1331,6 +1331,10 @@
       const updatedFilterMeta = document.getElementById("updated-filter-meta");
       const sourceFilterMeta = document.getElementById("source-filter-meta");
       const mapViewFrame = document.getElementById("map-view-frame");
+      const desktopCareMap = Boolean(mapViewFrame?.dataset.desktopSrc && window.matchMedia("(min-width: 761px)").matches);
+      if (mapViewFrame?.dataset.desktopSrc) {
+        mapViewFrame.src = desktopCareMap ? mapViewFrame.dataset.desktopSrc : mapViewFrame.dataset.compactSrc;
+      }
       const MAP_MESSAGE_VERSION = 1;
       const MAP_MESSAGE_CHANNELS = new Set(["contacts", "stakeholders", "politics"]);
       const appShell = document.querySelector(".app-shell");
@@ -11374,7 +11378,7 @@
           id: "map",
           view: "map",
           target: "#map-view-frame",
-          frameTarget: "#map",
+          frameTarget: desktopCareMap ? "#mapStage" : "#map",
           mobileFrameTarget: ".map-mode-controls",
           sidebarSection: "care",
           sidebarView: "map",
@@ -11384,9 +11388,11 @@
           accent: "#168a78",
           motivation: "Regionale Zusammenhänge entdecken",
           title: "Deutschlandkarte: Versorgung regional verstehen",
-          body: "Farbige Punkte zeigen die Sektoren. Die blauen Flächen zeigen, wie viele Kontakte je Bundesland erfasst sind. Filter grenzen die Karte und die Kontaktliste ein.",
+          body: desktopCareMap
+            ? "Unter Sektoren zeigt jeder Punkt einen Kontakt. Unter Bundesländer kannst du ein Land auswählen und bis in einzelne Gemeinden zoomen."
+            : "Farbige Punkte zeigen die Sektoren. Die blauen Flächen zeigen, wie viele Kontakte je Bundesland erfasst sind. Filter grenzen die Karte und die Kontaktliste ein.",
           details: [
-            { title: "Ansichten", body: "Öffne in Sektoren einen Kontakt per Punkt. Wähle in Bundesländer eine Fläche, um die Kontaktliste zu filtern und grüne Standortpins einzublenden." },
+            { title: "Ansichten", body: desktopCareMap ? "Klicke auf einen Kontaktpunkt, um die Person in der Kontaktliste zu öffnen." : "Öffne in Sektoren einen Kontakt per Punkt. Wähle in Bundesländer eine Fläche, um die Kontaktliste zu filtern und grüne Standortpins einzublenden." },
             { title: "Filter", body: "Karte und Ergebnisliste gemeinsam eingrenzen." }
           ]
         },
@@ -41889,6 +41895,7 @@
           return;
         }
 
+        if (desktopCareMap && routeToken === "map" && window.location.hash.startsWith("#map?")) return;
         const nextHash = `#${routeToken}`;
         if (window.location.hash !== nextHash) {
           window.history[replace ? "replaceState" : "pushState"](null, "", nextHash);
@@ -42158,8 +42165,9 @@
             contacts: items.map((contact) => {
               const ownerIds = contactOwnerIds(contact);
               const firstOwnerProfile = ownerProfileForValue(ownerIds[0]);
-              const linkedOrganization = organizationById.get(String(contact.organizationId || "")) || organizationByName.get(normalizeOrganizationName(contact.organization)) || null;
-              const hasContactCoordinates = isValidMapCoordinatePair(contact.lat, contact.lon);
+              const restricted = contact.profileAccess === "ehc_restricted";
+              const linkedOrganization = restricted ? null : organizationById.get(String(contact.organizationId || "")) || organizationByName.get(normalizeOrganizationName(contact.organization)) || null;
+              const hasContactCoordinates = !restricted && isValidMapCoordinatePair(contact.lat, contact.lon);
               const hasOrganizationCoordinates = isValidMapCoordinatePair(linkedOrganization?.lat, linkedOrganization?.lon);
               return {
                 id: contact.id,
@@ -42168,25 +42176,30 @@
                 specialty: contact.specialty,
                 contactRole: contact.contactRole,
                 category: normalizeCategory(contact.category),
+                profileAccess: contact.profileAccess || "",
                 organization: contact.organization || linkedOrganization?.name || "",
+                organizationId: linkedOrganization?.id || contact.organizationId || "",
                 topic: contact.topic,
                 priority: contact.priority,
-                email: accessibleContactEmail(contact),
-                phone: accessibleContactPhone(contact),
-                contactChannelAccess: contact.contactChannelAccess || "",
-                linkedin: contact.linkedin,
-                location: contact.location || [linkedOrganization?.postalCode, linkedOrganization?.city].filter(Boolean).join(" "),
                 city: contact.city || linkedOrganization?.city || "",
                 state: stateLabel(contact) !== "Unbekannt" ? stateLabel(contact) : linkedOrganization?.state || "",
-                street: contact.street,
                 postalCode: contact.postalCode || linkedOrganization?.postalCode || "",
-                url: contact.url,
-                description: contact.description,
                 lat: hasContactCoordinates ? contact.lat : hasOrganizationCoordinates ? linkedOrganization.lat : contact.lat,
                 lon: hasContactCoordinates ? contact.lon : hasOrganizationCoordinates ? linkedOrganization.lon : contact.lon,
                 mapPositionSource: hasContactCoordinates ? "contact" : hasOrganizationCoordinates ? "organization" : "",
-                note: contact.note,
-                nextStep: contact.nextStep,
+                ...(!desktopCareMap ? {
+                  email: accessibleContactEmail(contact),
+                  phone: accessibleContactPhone(contact),
+                  contactChannelAccess: contact.contactChannelAccess || "",
+                  linkedin: contact.linkedin,
+                  location: contact.location || [linkedOrganization?.postalCode, linkedOrganization?.city].filter(Boolean).join(" "),
+                  street: contact.street,
+                  url: contact.url,
+                  description: contact.description,
+                  note: contact.note,
+                  nextStep: contact.nextStep,
+                  sources: contact.sources
+                } : {}),
                 image: contactProfileImageUrl(contact.image),
                 initials: contact.initials,
                 owner: contactOwnerDisplayNames(contact).join(", "),
@@ -42194,7 +42207,6 @@
                 ownerIds,
                 owners: ownerSummariesForIds(ownerIds).map(owner => ({ ...owner, avatarUrl: contactProfileImageUrl(owner.avatarUrl) })),
                 ownerAvatar: contactProfileImageUrl(versionedImageUrl(profileAvatarUrl(firstOwnerProfile), firstOwnerProfile?.updated_at || firstOwnerProfile?.updatedAt || "")),
-                sources: contact.sources
               };
             }),
             totalContacts: contacts.length,
@@ -45204,7 +45216,8 @@
         if (moduleEntryLoader) {
           const frameDocument = mapViewFrame.contentDocument;
           if (frameDocument?.URL === "about:blank") return;
-          mapFrameFailed = frameDocument?.documentElement.dataset.mapReady !== "true";
+          const atlasStarting = desktopCareMap && frameDocument?.documentElement.dataset.mapBooting === "true";
+          mapFrameFailed = !atlasStarting && frameDocument?.documentElement.dataset.mapReady !== "true";
           if (mapFrameFailed) {
             showMapEntryError();
             return;
@@ -46382,6 +46395,12 @@
             ? "politics"
             : "stakeholders";
         const message = event.data;
+        if (desktopCareMap && sourceFrame === mapViewFrame && message.type === "versorgungs-kompass-map-error"
+            && message.version === MAP_MESSAGE_VERSION && message.channel === "contacts") {
+          mapFrameFailed = true;
+          if (moduleEntry?.view === "map") showMapEntryError();
+          return;
+        }
         if (message.type === "versorgungs-kompass-map-rendered" && sourceFrame === mapViewFrame
             && message.version === MAP_MESSAGE_VERSION && message.channel === "contacts"
             && moduleEntry?.view === "map" && message.entryRequestId === moduleEntry.id) {
@@ -47019,6 +47038,7 @@
       function routeViewFromToken(routeToken = "") {
         let hashView = String(routeToken || "").replace(/^#/, "");
         const [module, search] = hashView.split("?");
+        if (module === "map" && search) return "map";
         if (module === "formats" && search) {
           const params = new URLSearchParams(search);
           const id = params.get("formatId");
