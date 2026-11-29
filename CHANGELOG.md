@@ -14,6 +14,32 @@ Start, Karte, Listen und Kontobereiche sind übersichtlicher aufgebaut. Der Eint
 - **Kontakte und Organisationen:** Persönliche Favoriten, 25 Einträge pro Seite und eine Fußzeile direkt unter der letzten Zeile. Ein Außenklick schließt geöffnete Details.
 - **App-Informationen und Demo-Adresse:** Changelog und Über die App öffnen als Overlay. Die aktuelle Adresse ist /demo. /Demo leitet weiter.
 
+## Version 0.30 - Neue Startseite für alle vier Module
+
+29. November 2026
+
+Die Startseite stellt Versorgung, Stakeholder, Hospitation und Formate beim Scrollen vor. Von jeder Vorschau führt ein Klick direkt in die Übersicht des Moduls.
+
+### Hotfix v0.29.1
+
+Alle vier Arbeitsbereiche stehen am unteren linken Rand des Atlas. Die Startseite nutzt die verfügbare Bildschirmfläche. Die Flugsteuerung, der ausklappbare Quellennachweis und die Projektfußzeile entfallen.
+
+### Hotfix v0.29.2
+
+Vier farblich abgestimmte Kacheln zeigen die Arbeitsbereiche. Beim Öffnen eines Moduls begleitet eine Ladeansicht den Übergang. In der Versorgung wartet sie auf die Karte. Die Seitenleiste gleitet am Desktop von links ins Bild.
+
+### Einwilligungen im Kontaktprofil einzeln prüfen
+
+Im Demo-Profil von Dr. Leonie Albrecht siehst du getrennt, ob sie einer Workshop-Einladung und der Teilnahme am Befragungspanel zugestimmt hat. Öffne eine Einwilligung, um den Nachweis zu lesen oder die Entscheidung zu bearbeiten.
+
+### Versorgung auf der Karte bis zur Gemeinde erkunden
+
+Die Desktop-Demo öffnet mit ganz Deutschland im Blick. Auf der blauen Sektorenkarte führt ein Klick auf einen Kontakt zur passenden Zeile. Sektor, Bundesland und Owner lassen sich kombinieren. Der grüne Naturatlas führt durch alle 16 Bundesländer zu 10.751 Städten und Gemeinden. Beim Vergrößern kommen regionale Kontakte sowie je nach verfügbarem Kartenmaterial Straßen und Gebäude hinzu.
+
+### Neue Seitenleiste und einheitliche Profile
+
+In der Seitenleiste wechselst du zwischen den vier Modulen und wählst die blaue oder helle Ansicht. Kontakte und Organisationen zeigen Stammdaten, Notizen und Aktivitäten im gleichen Aufbau. Im Modul Formate kannst du die Liste filtern und jedes Format auf einer eigenen Seite öffnen.
+
 ## Version 0.29 - Deutschlandatlas als öffentliche Startseite
 
 25. November 2026
