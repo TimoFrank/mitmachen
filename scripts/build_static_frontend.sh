@@ -234,7 +234,7 @@ build_pages() {
     "$STAGE_DIR/public/brand/modules/stakeholder" \
     "$STAGE_DIR/public/brand/modules/hospitation" \
     "$STAGE_DIR/public/brand/modules/formate" \
-    "$STAGE_DIR/public/brand/versorgungs-kompass" \
+    "$STAGE_DIR/public/brand/versorgungs-kompass/icons" \
     "$STAGE_DIR/public/media/demo/mitmachen" \
     "$STAGE_DIR/public/media/social" \
     "$STAGE_DIR/deutschlandkarte-project/data" \
@@ -353,6 +353,10 @@ EOF
   for asset in mark.svg mark-on-dark.svg lockup-horizontal.svg; do
     cp "$FRONTEND_DIR/pages/brand/versorgungs-kompass/$asset" "$STAGE_DIR/public/brand/versorgungs-kompass/$asset"
   done
+  for asset in rundkompass-32.png rundkompass-180.png rundkompass-192.png rundkompass-512.png rundkompass-maskable-512.png; do
+    cp "$ROOT_DIR/deploy/google-hosting/demo-icons/$asset" "$STAGE_DIR/public/brand/versorgungs-kompass/icons/$asset"
+  done
+  cp "$ROOT_DIR/deploy/google-hosting/share/versorgungs-kompass-v1.png" "$STAGE_DIR/public/media/social/versorgungs-kompass-v1.png"
   cp "$ROOT_DIR/public/media/demo/mitmachen/versorgungs-netzwerk-concept.svg" "$STAGE_DIR/public/media/demo/mitmachen/versorgungs-netzwerk-concept.svg"
   cp "$ROOT_DIR/public/media/social/mitmachen-share-v1.png" "$STAGE_DIR/public/media/social/mitmachen-share-v1.png"
   cp "$ROOT_DIR/public/media/social/mitmachen-share-v2.png" "$STAGE_DIR/public/media/social/mitmachen-share-v2.png"
@@ -371,7 +375,8 @@ EOF
   perl -0pi -e 's#\.\./\.\./login/auth-#../auth-#g; s#\.\./\.\./data/#../data/#g; s#\.\./versorgungs-kompass\.html#../versorgungs-kompass.html#g; s#\.\./\.\./\.\./public/brand/#../public/brand/#g; s#\.\./\.\./\.\./public/manifest\.webmanifest#../manifest.webmanifest#g; s#\.\./\.\./\.\./public/app-icon-#../public/app-icon-#g' "$STAGE_DIR/hospitation/index.html"
   perl -0pi -e 's#\.\./\.\./\.\./public/#../public/#g; s#\.\./\.\./public/#../public/#g; s#\.\./public/#../public/#g; s#\.\./\.\./data/#../data/#g; s#\.\./\.\./app/versorgungs-kompass\.html#../versorgungs-kompass.html#g; s#\.\./app/versorgungs-kompass\.html#../versorgungs-kompass.html#g' "$STAGE_DIR/mitmachen/versorgungs-netzwerk.html"
   perl -0pi -e 's~href="./index\.html"~href="../#home"~g' "$STAGE_DIR/mitmachen/versorgungs-netzwerk.html"
-  perl -0pi -e 's#public/brand/versorgungs-kompass/icons/app-icon-#public/brand/mitmachen/icons/app-icon-#g' "$STAGE_DIR/versorgungs-kompass.html" "$STAGE_DIR/hospitation/index.html" "$STAGE_DIR/mitmachen/versorgungs-netzwerk.html"
+  perl -0pi -e 's#public/brand/versorgungs-kompass/icons/app-icon-#public/brand/versorgungs-kompass/icons/rundkompass-#g' "$STAGE_DIR/versorgungs-kompass.html" "$STAGE_DIR/hospitation/index.html"
+  perl -0pi -e 's#public/brand/versorgungs-kompass/icons/app-icon-#public/brand/mitmachen/icons/app-icon-#g' "$STAGE_DIR/mitmachen/versorgungs-netzwerk.html"
   perl -0pi -e 's#\.\./login/auth-#./auth-#g; s#\.\./\.\./public/#./public/#g; s#\.\./public/#./public/#g; s#\.\./vendor/#./vendor/#g; s#\.\./data/#__ROOT_DATA__/#g; s#\./data/#./deutschlandkarte-project/data/#g; s#__ROOT_DATA__/#./data/#g' "$STAGE_DIR/versorgungs-kompass-map.html"
   perl -0pi -e 's#\.\./vendor/#./vendor/#g; s#\.\./data/#__ROOT_DATA__/#g; s#\./data/#./deutschlandkarte-project/data/#g; s#__ROOT_DATA__/#./data/#g' "$STAGE_DIR/versorgungs-kompass-map-teaser.html" "$STAGE_DIR/versorgungs-kompass-contact-mini-map.html"
   perl -0pi -e 's#"start_url": "\.\./frontend/app/versorgungs-kompass\.html"#"start_url": "./\#home"#; s#"start_url": "\.\./app/versorgungs-kompass\.html"#"start_url": "./\#home"#; s#"scope": "\.\./"#"scope": "./"#; s#"src": "\./brand/#"src": "./public/brand/#g; s#"src": "\./app-icon-#"src": "./public/app-icon-#g' "$STAGE_DIR/manifest.webmanifest"
@@ -435,7 +440,7 @@ function injectShareMetadata(html, metadata) {
     `<link rel="canonical" href="${escapeAttribute(metadata.url)}" />`,
     '<meta property="og:type" content="website" />',
     '<meta property="og:locale" content="de_DE" />',
-    '<meta property="og:site_name" content="#Mitmachen" />',
+    `<meta property="og:site_name" content="${escapeAttribute(metadata.siteName)}" />`,
     `<meta property="og:title" content="${escapeAttribute(metadata.title)}" />`,
     `<meta property="og:description" content="${escapeAttribute(metadata.description)}" />`,
     `<meta property="og:url" content="${escapeAttribute(metadata.url)}" />`,
@@ -490,8 +495,22 @@ for (const { name, moduleLabel } of brandArchitecture.compassBrands.brands) {
     .replace(`class="home-destination-name">${name}<`, `class="home-destination-name">${moduleLabel}<`)
     .replace(`class="sidebar-section-title">${name.replace("-", "-<wbr />")}<`, `class="sidebar-section-title">${moduleLabel}<`);
 }
+const pagesBaseUrl = "https://timofrank.github.io/mitmachen";
+const rootShareMetadata = {
+  url: `${pagesBaseUrl}/`,
+  siteName: "Versorgungs-Kompass",
+  title: "Versorgungs-Kompass",
+  description: "Entdecke auf der Karte, wer wo an der Versorgung mitwirkt. Finde Ansprechpersonen und plane Hospitationen oder Workshops.",
+  image: `${pagesBaseUrl}/public/media/social/versorgungs-kompass-v1.png`,
+  imageAlt: "Versorgungs-Kompass. Gemeinsam mit der Versorgung arbeiten. Rechts die Deutschlandkarte mit Kontaktorten."
+};
 appHtml = appHtml
-  .replace("<title>#Mitmachen</title>", "<title>Versorgungs-Kompass</title>")
+  .replace("<title>#Mitmachen</title>", `<title>${rootShareMetadata.title}</title>`)
+  .replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/>/u,
+    `<meta name="description" content="${escapeAttribute(rootShareMetadata.description)}" />`)
+  .replace('name="apple-mobile-web-app-title" content="#Mitmachen"', `name="apple-mobile-web-app-title" content="${rootShareMetadata.title}"`)
+  .replace('type="image/svg+xml" href="./public/brand/mitmachen/flechtwerk-mark.svg"',
+    'type="image/svg+xml" sizes="any" href="./public/brand/versorgungs-kompass/mark.svg"')
   .replace('aria-label="#Mitmachen, Versorgungsübersicht und Module öffnen"', 'aria-label="Versorgungs-Kompass, Versorgungsübersicht und Module öffnen"')
   .replace('class="brand-mark" src="./public/brand/mitmachen/flechtwerk-mark-on-dark.svg"',
     'class="brand-mark" src="./public/brand/versorgungs-kompass/mark-on-dark.svg"')
@@ -520,14 +539,6 @@ appHtml = appHtml.replace(
     + '    <script src="./demo-consent/script.js"></script>\n    '
     + dataServiceScript
 );
-const pagesBaseUrl = "https://timofrank.github.io/mitmachen";
-const rootShareMetadata = {
-  url: `${pagesBaseUrl}/`,
-  title: "#Mitmachen",
-  description: "Deine Plattform für Austausch, Wissen und Vernetzung.",
-  image: `${pagesBaseUrl}/public/media/social/mitmachen-share-v3.png`,
-  imageAlt: "#Mitmachen Demo: Zusammenarbeit in der Versorgung auf einen Blick – zentriertes Banner auf dunkelblauem Hintergrund."
-};
 appHtml = injectShareMetadata(appHtml, rootShareMetadata);
 fs.writeFileSync(appPath, appHtml);
 fs.writeFileSync(path.join(root, "index.html"), appHtml);
@@ -535,6 +546,7 @@ fs.writeFileSync(path.join(root, "index.html"), appHtml);
 const registrationPath = path.join(root, "mitmachen", "versorgungs-netzwerk.html");
 const registrationHtml = injectShareMetadata(fs.readFileSync(registrationPath, "utf8"), {
   url: `${pagesBaseUrl}/mitmachen/versorgungs-netzwerk.html`,
+  siteName: "#Mitmachen",
   title: "Ihre Erfahrung zählt: Digitale Versorgung besser machen",
   description: "Entdecken Sie die Idee des Versorgungs-Netzwerks – als Konzeptdemo mit fiktiven Angaben, ohne echte Anmeldung, Übermittlung oder Speicherung.",
   image: `${pagesBaseUrl}/public/media/social/versorgungs-netzwerk-share-v1.png`,
@@ -549,7 +561,10 @@ function redirectDocument(target) {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="refresh" content="0; url=${target}">
-    <title>Versorgungs-Kompass Demo</title>
+    <title>${escapeAttribute(rootShareMetadata.title)}</title>
+    <meta name="description" content="${escapeAttribute(rootShareMetadata.description)}" />
+    <link rel="icon" type="image/png" sizes="32x32" href="../public/brand/versorgungs-kompass/icons/rundkompass-32.png" />
+    <link rel="icon" type="image/svg+xml" sizes="any" href="../public/brand/versorgungs-kompass/mark.svg" />
   </head>
   <body><p><a href="${target}">Oeffentliche Demo oeffnen</a></p></body>
 </html>

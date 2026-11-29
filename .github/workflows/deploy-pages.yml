@@ -254,18 +254,19 @@ jobs:
           public_politics_path="${RUNNER_TEMP}/pages-public-politics-directory.js"
           runtime_config_path="${RUNNER_TEMP}/pages-runtime-config.js"
           root_app_path="${RUNNER_TEMP}/pages-index.html"
+          demo_entry_path="${RUNNER_TEMP}/pages-demo-index.html"
           manifest_path="${RUNNER_TEMP}/pages-manifest.webmanifest"
           no_script_style_path="${RUNNER_TEMP}/pages-no-script.css"
           app_path="${RUNNER_TEMP}/pages-versorgungs-kompass.html"
           offline_politics_path="${RUNNER_TEMP}/pages-politik-offline.html"
           registration_path="${RUNNER_TEMP}/pages-versorgungs-netzwerk.html"
-          root_share_image_path="${RUNNER_TEMP}/mitmachen-share-v3.png"
+          root_share_image_path="${RUNNER_TEMP}/versorgungs-kompass-v1.png"
           network_share_image_path="${RUNNER_TEMP}/versorgungs-netzwerk-share-v1.png"
 
           curl --fail "${curl_retry_args[@]}" \
             "${page_root}/?${cache_buster}" --output "$root_app_path"
           curl --fail "${curl_retry_args[@]}" \
-            "${page_root}/demo/?${cache_buster}" >/dev/null
+            "${page_root}/demo/?${cache_buster}" --output "$demo_entry_path"
           curl --fail "${curl_retry_args[@]}" \
             "${page_root}/manifest.webmanifest?${cache_buster}" --output "$manifest_path"
           curl --fail "${curl_retry_args[@]}" \
@@ -291,7 +292,7 @@ jobs:
           curl --fail "${curl_retry_args[@]}" \
             "${page_root}/data/data-service.js?${cache_buster}" >/dev/null
           root_share_content_type="$(curl --fail "${curl_retry_args[@]}" \
-            "${page_root}/public/media/social/mitmachen-share-v3.png?${cache_buster}" \
+            "${page_root}/public/media/social/versorgungs-kompass-v1.png?${cache_buster}" \
             --output "$root_share_image_path" --write-out '%{content_type}')"
           network_share_content_type="$(curl --fail "${curl_retry_args[@]}" \
             "${page_root}/public/media/social/versorgungs-netzwerk-share-v1.png?${cache_buster}" \
@@ -300,6 +301,18 @@ jobs:
             echo "GitHub Pages does not serve the share previews as image/png." >&2
             exit 1
           fi
+
+          for icon in mark.svg icons/rundkompass-32.png icons/rundkompass-192.png icons/rundkompass-512.png icons/rundkompass-maskable-512.png; do
+            content_type="$(curl --fail "${curl_retry_args[@]}" \
+              "${page_root}/public/brand/versorgungs-kompass/${icon}?${cache_buster}" \
+              --output /dev/null --write-out '%{content_type}')"
+            expected_type=image/png
+            if [[ "$icon" == *.svg ]]; then expected_type=image/svg+xml; fi
+            if [[ "${content_type%%;*}" != "$expected_type" ]]; then
+              echo "Unerwarteter Medientyp für ${icon}: ${content_type}" >&2
+              exit 1
+            fi
+          done
 
           grep --extended-regexp --ignore-case --quiet 'synthetisch|fiktiv' "$demo_data_path"
           grep --extended-regexp --quiet 'dataMode:[[:space:]]*"demo"' "$runtime_config_path"
@@ -335,7 +348,8 @@ jobs:
             "$root_share_image_path" \
             "$network_share_image_path" \
             "$public_politics_path" \
-            "$offline_politics_path" <<'NODE'
+            "$offline_politics_path" \
+            "$demo_entry_path" <<'NODE'
           const fs = require("node:fs");
           const html = fs.readFileSync(process.argv[2], "utf8");
           const positions = [
@@ -451,16 +465,44 @@ jobs:
           ) {
             throw new Error("Das veröffentlichte Politik-Offline-Modul besitzt nicht den freigegebenen Datenumfang.");
           }
+          const rootHtml = fs.readFileSync(process.argv[4], "utf8");
+          const demoEntry = fs.readFileSync(process.argv[11], "utf8");
+          const appPreview = {
+            canonical: "https://timofrank.github.io/mitmachen/",
+            title: "Versorgungs-Kompass",
+            siteName: "Versorgungs-Kompass",
+            description: "Entdecke auf der Karte, wer wo an der Versorgung mitwirkt. Finde Ansprechpersonen und plane Hospitationen oder Workshops.",
+            image: "https://timofrank.github.io/mitmachen/public/media/social/versorgungs-kompass-v1.png"
+          };
+          const appEntries = [
+            ["Startseite", rootHtml, appPreview.canonical],
+            ["HTML-Einstieg", html, appPreview.canonical + "versorgungs-kompass.html"],
+            ["Demo-Einstieg", demoEntry, appPreview.canonical + "demo/"]
+          ];
+          for (const [label, entry, baseUrl] of appEntries) {
+            if (!entry.includes(`<title>${appPreview.title}</title>`)) {
+              throw new Error(`${label} enthält nicht den erwarteten Seitentitel.`);
+            }
+            const icons = [...entry.matchAll(/<link\b([^>]*)>/giu)]
+              .map((match) => match[1])
+              .filter((attrs) => attribute(attrs, "rel") === "icon");
+            for (const [type, file] of [
+              ["image/svg+xml", "mark.svg"],
+              ["image/png", "icons/rundkompass-32.png"]
+            ]) {
+              const expectedUrl = new URL("public/brand/versorgungs-kompass/" + file, appPreview.canonical);
+              if (!icons.some((attrs) => attribute(attrs, "type") === type
+                && new URL(attribute(attrs, "href"), baseUrl).href === expectedUrl.href)) {
+                throw new Error(`${label} verweist nicht auf das Favicon ${file}.`);
+              }
+            }
+          }
           for (const [label, document, expected] of [
-            ["Startseite", html, {
-              canonical: "https://timofrank.github.io/mitmachen/",
-              title: "#Mitmachen",
-              description: "Deine Plattform für Austausch, Wissen und Vernetzung.",
-              image: "https://timofrank.github.io/mitmachen/public/media/social/mitmachen-share-v3.png"
-            }],
+            ...appEntries.map(([label, entry]) => [label, entry, appPreview]),
             ["Versorgungs-Netzwerk", registrationHtml, {
               canonical: "https://timofrank.github.io/mitmachen/mitmachen/versorgungs-netzwerk.html",
               title: "Ihre Erfahrung zählt: Digitale Versorgung besser machen",
+              siteName: "#Mitmachen",
               description: "Entdecken Sie die Idee des Versorgungs-Netzwerks – als Konzeptdemo mit fiktiven Angaben, ohne echte Anmeldung, Übermittlung oder Speicherung.",
               image: "https://timofrank.github.io/mitmachen/public/media/social/versorgungs-netzwerk-share-v1.png"
             }]
@@ -468,11 +510,16 @@ jobs:
             for (const marker of [
               `<link rel="canonical" href="${expected.canonical}" />`,
               `<meta property="og:title" content="${expected.title}" />`,
+              `<meta property="og:site_name" content="${expected.siteName}" />`,
+              `<meta property="og:url" content="${expected.canonical}" />`,
               `<meta property="og:description" content="${expected.description}" />`,
               `<meta property="og:image" content="${expected.image}" />`,
               '<meta property="og:image:width" content="1200" />',
               '<meta property="og:image:height" content="630" />',
-              '<meta name="twitter:card" content="summary_large_image" />'
+              '<meta name="twitter:card" content="summary_large_image" />',
+              `<meta name="twitter:title" content="${expected.title}" />`,
+              `<meta name="twitter:description" content="${expected.description}" />`,
+              `<meta name="twitter:image" content="${expected.image}" />`
             ]) {
               if (!document.includes(marker)) {
                 throw new Error(`${label} enthält nicht den erwarteten Social-Preview-Vertrag: ${marker}`);
@@ -542,7 +589,6 @@ jobs:
               throw new Error(`Share-Vorschau ist kein valides PNG mit 1200 x 630 Pixeln unter 600 KB: ${imagePath}`);
             }
           }
-          const rootHtml = fs.readFileSync(process.argv[4], "utf8");
           const noScriptCss = fs.readFileSync(process.argv[6], "utf8");
           if (
             rootHtml !== html
@@ -615,12 +661,20 @@ jobs:
           }
           const manifest = JSON.parse(fs.readFileSync(process.argv[5], "utf8"));
           if (
-            manifest.name !== "#Mitmachen"
+            manifest.name !== "Versorgungs-Kompass"
+            || manifest.short_name !== "Versorgungs-Kompass"
             || manifest.start_url !== "./#home"
             || manifest.scope !== "./"
             || !["Versorgungs-Kompass", "Stakeholder-Kompass", "Hospitations-Kompass", "Format-Kompass"]
               .every((brand) => manifest.description?.includes(brand))
-            || !manifest.icons?.every((icon) => icon.src?.startsWith("./public/brand/mitmachen/icons/"))
+            || ![
+              ["192x192", "any", "rundkompass-192.png"],
+              ["512x512", "any", "rundkompass-512.png"],
+              ["512x512", "maskable", "rundkompass-maskable-512.png"]
+            ].every(([sizes, purpose, file]) => manifest.icons?.some((icon) =>
+              icon.sizes === sizes && icon.purpose === purpose && icon.type === "image/png"
+              && icon.src === "./public/brand/versorgungs-kompass/icons/" + file
+            ))
           ) {
             throw new Error("Das Pages-Manifest startet nicht direkt in der App-Startseite.");
           }

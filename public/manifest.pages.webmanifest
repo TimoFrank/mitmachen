@@ -1,6 +1,6 @@
 {
-  "name": "#Mitmachen",
-  "short_name": "Mitmachen",
+  "name": "Versorgungs-Kompass",
+  "short_name": "Versorgungs-Kompass",
   "description": "#Mitmachen verbindet Versorgungs-Kompass, Stakeholder-Kompass, Hospitations-Kompass und Format-Kompass.",
   "start_url": "./#home",
   "scope": "./",
@@ -9,16 +9,22 @@
   "theme_color": "#010E52",
   "icons": [
     {
-      "src": "./public/brand/mitmachen/icons/app-icon-192.png",
+      "src": "./public/brand/versorgungs-kompass/icons/rundkompass-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./public/brand/mitmachen/icons/app-icon-512.png",
+      "src": "./public/brand/versorgungs-kompass/icons/rundkompass-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "./public/brand/versorgungs-kompass/icons/rundkompass-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }
