@@ -20,7 +20,9 @@ await build({
   format: 'esm',
   legalComments: 'inline',
 });
-for (const name of ['relief.webp', 'uebersicht.webp']) {
+const moduleImages = ['versorgung', 'stakeholder', 'hospitation', 'formate']
+  .flatMap(module => [`${module}-vorschau.webp`, `${module}-modell.webp`]);
+for (const name of ['relief.webp', 'uebersicht.webp', ...moduleImages]) {
   await copyFile(resolve(source, name), resolve(destination, name));
 }
 await copyFile(resolve(root, 'node_modules/three/LICENSE'), resolve(destination, 'THREE-LICENSE.txt'));

@@ -576,6 +576,9 @@ jobs:
           function attribute(attributes, name) {
             return attributes.match(new RegExp(`(?:^|\\s)${name}\\s*=\\s*(["'])(.*?)\\1`, "iu"))?.[2];
           }
+          function hasClass(attributes, name) {
+            return (attribute(attributes, "class") || "").split(/\s+/u).includes(name);
+          }
           for (const [moduleId, route, shortName, fullName, kit] of homeModules) {
             const markPath = `public/brand/${kit}/mark.svg`;
             if (useFullNames) {
@@ -587,11 +590,25 @@ jobs:
             const link = homeLinks.find(([, attributes]) => attribute(attributes, "data-home-module") === moduleId);
             const [, attributes, body] = link || ["", "", ""];
             const marks = [...body.matchAll(/<img\b([^>]*)>/gu)];
+            const text = body.replace(/<[^>]+>/gu, "").trim();
+            const validContent = hasClass(attributes, "head-link")
+              ? hasClass(attributes, "home-destination-link")
+                && attribute(attributes, "data-workspace") === moduleId
+                && attribute(attributes, "aria-label") === `${shortName} öffnen`
+                && body.includes(`data-preview-for="${moduleId}"`)
+                && body.includes(`class="head-label home-destination-name">${shortName}</strong>`)
+                && body.includes('class="head-action"')
+                && marks.length === 2
+                && hasClass(marks[0][1], "head-preview")
+                && attribute(marks[0][1], "src") === `./atlas/${shortName.toLowerCase()}-vorschau.webp`
+                && hasClass(marks[1][1], "home-destination-link__mark")
+                && attribute(marks[1][1], "src") === `./${markPath}`
+                && text.replace(/\s+/gu, " ") === `${shortName} Modul öffnen ↗`
+              : marks.length === 1 && attribute(marks[0][1], "src") === `./${markPath}` && text === shortName;
             if (
               attribute(attributes, "data-route-link") !== route
               || attribute(attributes, "href") !== `#${route}`
-              || marks.length !== 1 || attribute(marks[0][1], "src") !== `./${markPath}`
-              || body.replace(/<[^>]+>/gu, "").trim() !== shortName
+              || !validContent
             ) {
               throw new Error(`Modulkreis ${moduleId} muss „${shortName}“, das zugehörige Zeichen und das Ziel #${route} enthalten.`);
             }

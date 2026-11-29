@@ -770,6 +770,30 @@
     return "";
   }
 
+  function resolveContactOrganizationWrite(property, payload, previous = {}) {
+    if (!["contacts", "expertContacts"].includes(property)) return null;
+    const idChanged = Object.hasOwn(payload, "organizationId") || Object.hasOwn(payload, "organization_id");
+    if (!idChanged && !Object.hasOwn(payload, "organization")) return null;
+    const id = idChanged ? (payload.organizationId ?? payload.organization_id) : (previous.organizationId || previous.organization_id);
+    if (!id) {
+      if (idChanged) {
+        payload.organizationId = "";
+        payload.organization_id = null;
+        if (!Object.hasOwn(payload, "organization")) payload.organization = "";
+      }
+      return null;
+    }
+    const pool = property === "contacts" ? state.organizations : state.expertOrganizations;
+    const linked = pool.find(item => item.id === id);
+    if (!linked) return error("Die gewählte Organisation wurde nicht gefunden.", 400);
+    if (idChanged) {
+      payload.organizationId = linked.id;
+      if (Object.hasOwn(payload, "organization_id") || Object.hasOwn(previous, "organization_id")) payload.organization_id = linked.id;
+    }
+    payload.organization = linked.name;
+    return null;
+  }
+
   function sanitizeDemoMediaFields(property, payload = {}) {
     const sanitized = { ...payload };
     const fields = property === "contacts"
@@ -1072,7 +1096,13 @@
 
     if (method === "POST" && path === "/api/contact-notes") {
       const noteContact = state.contacts.find((item) => item.id === (body.contactId || body.contact_id));
-      if (noteContact && restrictedEhcContact(noteContact)) {
+      if (!noteContact) return error("Kontakt wurde nicht gefunden.", 404);
+      if (!state.profiles.some((profile) => profile.id === state.currentProfileId && profile.active !== false && ["admin", "editor"].includes(profile.role))) {
+        return error("Für das Schreiben einer Notiz brauchst du ein aktives Profil mit Bearbeitungsrechten.", 403);
+      }
+      if (noteContact.status === "archived") return error("Für archivierte Kontakte können keine Notizen erstellt werden.", 409);
+      if (!String(body.body || body.text || "").trim()) return error("Bitte gib einen Notiztext ein.", 400);
+      if (restrictedEhcContact(noteContact)) {
         return error("Notizen zu EHC-only-Profilen dürfen nur von ihren Contact Ownern erfasst werden.", 403);
       }
       const created = {
@@ -1080,13 +1110,14 @@
         id: body.id || nextId("demo-note"),
         contact_id: body.contactId || body.contact_id,
         body: body.body || body.text || "",
+        createdBy: state.currentProfileId,
         created_by: state.currentProfileId,
         updated_by: state.currentProfileId,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString()
       };
       state.contactNotes.unshift(created);
-      addDemoActivity({ eventKey: "contact.note.created", categoryKey: "note_document", actionKey: "create", objectType: "contact_note", objectId: created.id, contactId: created.contact_id, title: "Gesprächsnotiz ergänzt" });
+      addDemoActivity({ eventKey: "note.created", categoryKey: "note_document", actionKey: "create", objectType: "contact_note", objectId: created.id, contactId: created.contact_id, title: "Gesprächsnotiz ergänzt" });
       return json(created, 201);
     }
     const noteMatch = path.match(/^\/api\/contact-notes\/([^/]+)$/);
@@ -1100,38 +1131,30 @@
       if (noteContact && restrictedEhcContact(noteContact)) {
         return error("Notizen zu EHC-only-Profilen dürfen nur von ihren Contact Ownern geändert werden.", 403);
       }
+      const existing = state.contactNotes[index];
+      const role = state.profiles.find((profile) => profile.id === state.currentProfileId && profile.active !== false)?.role;
+      if (role !== "admin" && (role !== "editor" || (existing.created_by || existing.createdBy) !== state.currentProfileId)) {
+        return error("Nur die erstellende Person oder ein Admin darf die Notiz ändern.", 403);
+      }
       if (method === "DELETE") {
-        state.contactNoteAttachments = state.contactNoteAttachments.filter((attachment) =>
-          (attachment.noteId || attachment.note_id) !== id
-        );
+        if (state.contactNoteAttachments.some((attachment) => (attachment.noteId || attachment.note_id) === id)) {
+          return error("Bitte zuerst die Anhänge dieser Notiz entfernen.", 409);
+        }
         state.contactNotes.splice(index, 1);
         return json({ ok: true });
       }
-      state.contactNotes[index] = { ...state.contactNotes[index], ...body, body: body.body || body.text || state.contactNotes[index].body, updated_at: new Date().toISOString() };
+      const text = String(body.body ?? body.text ?? existing.body ?? "").trim();
+      if (!text) return error("Bitte gib einen Notiztext ein.", 400);
+      const changes = Object.fromEntries(Object.entries(body).filter(([key]) =>
+        ["email_subject", "email_sender", "email_recipients", "email_occurred_at", "content_type",
+          "emailSubject", "emailSender", "emailRecipients", "emailOccurredAt", "contentType"].includes(key)
+      ));
+      state.contactNotes[index] = { ...existing, ...changes, body: text, updated_by: state.currentProfileId, updated_at: new Date().toISOString() };
       return json(state.contactNotes[index]);
     }
 
     if (method === "POST" && path === "/api/contact-note-attachments") {
-      const attachmentContact = state.contacts.find((item) => item.id === (body.contactId || body.contact_id));
-      if (attachmentContact && restrictedEhcContact(attachmentContact)) {
-        return error("Anhänge zu EHC-only-Profilen dürfen nur von ihren Contact Ownern erfasst werden.", 403);
-      }
-      const created = {
-        ...body,
-        id: body.id || nextId("demo-attachment"),
-        contact_id: body.contactId || body.contact_id,
-        note_id: body.noteId || body.note_id,
-        file_name: body.fileName || body.file_name,
-        mime_type: body.mimeType || body.mime_type,
-        file_size: body.fileSize || body.file_size || 0,
-        extracted_text: body.extractedText || body.extracted_text || "",
-        extraction_status: body.extractionStatus || body.extraction_status || "complete",
-        uploaded_at: new Date().toISOString(),
-        uploader_id: state.currentProfileId,
-        _demoData: body.data || ""
-      };
-      state.contactNoteAttachments.push(created);
-      return json(created, 201);
+      return error("Neue Dateianhänge sind für Kontaktnotizen deaktiviert.", 503);
     }
     const attachmentContentMatch = path.match(/^\/api\/contact-note-attachments\/([^/]+)\/content$/);
     if (method === "GET" && attachmentContentMatch) {
@@ -1294,6 +1317,8 @@
             id: formatIdempotencyKey
           }
         : safePayload;
+      const organizationError = resolveContactOrganizationWrite(property, persistedPayload);
+      if (organizationError) return organizationError;
       if (property === "formats") {
         const requestSignature = JSON.stringify(persistedPayload);
         const priorRequest = state.formatCreateRequests.find((entry) =>
@@ -1327,6 +1352,7 @@
         : persistedPayload;
       const created = {
         ...createdPayload,
+        ...(property === "savedViews" ? { ownerId: state.currentProfileId } : {}),
         id: property === "formats" ? formatIdempotencyKey : (createdPayload.id || nextId(prefix)),
         participants: property === "formats" ? (createdPayload.participants || []) : createdPayload.participants,
         createdAt: createdPayload.createdAt || new Date().toISOString(),
@@ -1343,7 +1369,7 @@
       }
       if (property === "organizationPrimarySystems") updateOrganizationPrimarySystems();
       const eventRoot = property === "hospitations" ? "hospitation" : property === "formats" ? "format" : property === "contacts" ? "contact" : "record";
-      addDemoActivity({ eventKey: `${eventRoot}.created`, categoryKey: eventRoot === "record" ? "master_data" : eventRoot, actionKey: "create", objectType: eventRoot, objectId: created.id, contactId: created.contactId || (property === "contacts" ? created.id : ""), title: "Synthetischen Demo-Datensatz angelegt" });
+      addDemoActivity({ eventKey: `${eventRoot}.created`, categoryKey: eventRoot === "record" ? "master_data" : eventRoot, actionKey: "create", objectType: eventRoot, objectId: created.id, contactId: created.contactId || (property === "contacts" ? created.id : ""), title: eventRoot === "contact" ? "Kontakt angelegt" : "Datensatz angelegt" });
       return json(property === "contacts" ? projectContactForCurrentProfile(created) : created, 201);
     }
 
@@ -1389,6 +1415,9 @@
       const id = decodeURIComponent(updateMatch[2]);
       const index = target.findIndex((item) => item.id === id);
       if (index < 0) return error("Synthetischer Datensatz wurde nicht gefunden.", 404);
+      if (property === "savedViews" && target[index].ownerId !== state.currentProfileId && !currentDemoProfileIsAdmin()) {
+        return error("Diese Ansicht gehört einem anderen Profil.", 403);
+      }
       if (property === "formats") {
         if (method === "DELETE" && !currentDemoProfileIsAdmin()) {
           return error("Formate dürfen nur von Admins gelöscht werden.", 403, "FORMAT_ADMIN_REQUIRED");
@@ -1452,6 +1481,8 @@
           ? Object.fromEntries(Object.entries(body).filter(([key]) => !["expectedUpdatedAt", "expected_updated_at"].includes(key)))
           : body
       );
+      const organizationError = resolveContactOrganizationWrite(property, safeBody, before);
+      if (organizationError) return organizationError;
       if (
         property === "contacts"
         && OWNER_ONLY_CONTACT_CHANNELS
@@ -1467,16 +1498,36 @@
       }
       if (property === "organizationPrimarySystems") updateOrganizationPrimarySystems();
       if (property === "contacts") {
-        addDemoActivity({
-          eventKey: "contact.updated",
-          categoryKey: "master_data",
-          actionKey: "update",
-          objectType: "contact",
-          objectId: id,
-          contactId: id,
-          title: "Kontaktdaten aktualisiert",
-          changes: Object.keys(safeBody).map((fieldName) => ({ fieldName, oldValue: before[fieldName] ?? "", newValue: safeBody[fieldName] ?? "" }))
-        });
+        const ownerKeys = ["ownerIds", "owner_ids", "ownerId", "owner_id", "owner"];
+        const changes = Object.entries(safeBody)
+          .filter(([key]) => !ownerKeys.includes(key))
+          .map(([fieldName, value]) => ({ fieldName, oldValue: before[fieldName] ?? "", newValue: value ?? "" }))
+          .filter(change => JSON.stringify(change.oldValue) !== JSON.stringify(change.newValue));
+        let ownershipEvent = "";
+        if (ownerKeys.some(key => Object.hasOwn(body, key))) {
+          const oldIds = contactOwnerIds(before);
+          const newIds = contactOwnerIds(target[index]);
+          const added = newIds.some(value => !oldIds.includes(value));
+          const removed = oldIds.some(value => !newIds.includes(value));
+          if (added || removed) {
+            ownershipEvent = added && removed ? "changed" : added ? "added" : "removed";
+            changes.push({ fieldName: "ownerIds", oldValue: oldIds, newValue: newIds });
+          }
+        }
+        if (changes.length) {
+          const ownersOnly = ownershipEvent && changes.length === 1;
+          const ownerTitles = { added: "Owner hinzugefügt", removed: "Owner entfernt", changed: "Owner geändert" };
+          addDemoActivity({
+            eventKey: ownersOnly ? "contact.owner." + ownershipEvent : "contact.updated",
+            categoryKey: ownersOnly ? "ownership" : "master_data",
+            actionKey: ownersOnly ? ownershipEvent : "update",
+            objectType: "contact",
+            objectId: id,
+            contactId: id,
+            title: ownersOnly ? ownerTitles[ownershipEvent] : "Kontaktdaten aktualisiert",
+            changes
+          });
+        }
       }
       return json(property === "contacts" ? projectContactForCurrentProfile(target[index]) : target[index]);
     }

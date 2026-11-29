@@ -47,6 +47,8 @@
     ["hospitations:dashboard", "hospitationen/dashboard"],
     ["questionnaire", "hospitationen/fragebogen"],
     ["formats", "formate"],
+    ["formats:invitations", "formate/einladungen"],
+    ["formats:archive", "formate/archiv"],
     ["team", "teams"],
     ["userAdmin", "administration/nutzer"],
     ["profile", "profil"],
@@ -197,6 +199,17 @@
     }
 
     const staticToken = routeTokenByPath.get(relativePath);
+    if (staticToken === "stakeholders") {
+      const group = new URLSearchParams(search).get("gruppe");
+      if (group) return `stakeholders?${new URLSearchParams({ gruppe: group })}`;
+    }
+    if (staticToken === "formats" || staticToken === "hospitations") {
+      const source = new URLSearchParams(search);
+      const params = new URLSearchParams();
+      const keys = staticToken === "formats" ? ["contactId", "formatId", "tab", "from"] : ["contactId", "organizationId", "hospitationId"];
+      for (const key of keys) if (source.get(key)) params.set(key, source.get(key));
+      if (params.size) return `${staticToken}?${params}`;
+    }
     if (staticToken) return staticToken;
 
     const importTab = importTabByPath.get(relativePath);

@@ -115,6 +115,24 @@ assert.equal(imported.title, "Kontakt importiert");
 assert.equal(imported.kind, "import");
 assert.equal(imported.contactId, "contact-1");
 
+const ownerWrite = {
+  eventKey: "contact.updated",
+  occurredAt: "2026-11-28T15:51:00.000Z",
+  changedBy: "actor-1",
+  changes: [
+    { fieldName: "owner", oldValue: "Mara", newValue: "Leonie, Mara" },
+    { fieldName: "ownerId", oldValue: "mara", newValue: "leonie" },
+    { fieldName: "ownerIds", oldValue: ["mara"], newValue: ["leonie", "mara"] }
+  ]
+};
+const ownerEntry = model.normalizeActivity(ownerWrite);
+assert.equal(ownerEntry.eventKey, "contact.owner.added");
+assert.equal(ownerEntry.title, "Owner hinzugefügt");
+assert.deepEqual(model.ownershipDifference(ownerEntry.changes), { added: ["leonie"], removed: [] });
+assert.equal(model.groupActivities([{ ...ownerWrite, id: "a" }, { ...ownerWrite, id: "b" }]).length, 2);
+const oldOwnerWrite = { ...base, action: "update", field_name: "owner_ids", old_value: "[]", new_value: '["a"]' };
+assert.equal(model.groupActivities([{ ...oldOwnerWrite, id: 1 }, { ...oldOwnerWrite, id: 2 }]).length, 2);
+
 const created = model.normalizeActivity({
   id: "create-1",
   contactId: "contact-2",
@@ -186,6 +204,10 @@ assert.equal(model.fieldFamily("ehcConsentTextVersion"), "contact_consent");
 
 const imageAdded = model.normalizeActivity({ ...base, id: 8, action: "update", field_name: "image_url", old_value: "", new_value: "https://example.test/ada.jpg" });
 const imageChanged = model.normalizeActivity({ ...base, id: 9, action: "update", fieldName: "imageUrl", oldValue: "old.jpg", newValue: "new.jpg" });
+assert.equal(model.fieldLabel("themes"), "Themen");
+assert.equal(model.fieldLabel("imageStoragePath"), "Bilddatei");
+assert.equal(model.fieldLabel("image_mime_type"), "Bildformat");
+
 const imageRemoved = model.normalizeActivity({ ...base, id: 91, action: "update", field_name: "image_storage_path", old_value: "contact-1/bild.webp", new_value: "" });
 assert.equal(imageAdded.eventKey, "contact.image.added");
 assert.equal(imageChanged.eventKey, "contact.image.updated");

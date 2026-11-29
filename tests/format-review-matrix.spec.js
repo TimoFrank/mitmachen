@@ -103,8 +103,14 @@ test("Format-Liveflow: anlegen, Kandidat auswählen und Beteiligungsstatus pfleg
   expect(initialParticipantCount).toBeGreaterThan(1);
   await expect(participantSearch).toBeFocused();
 
-  await sectorFilter.selectOption({ label: "Reha" });
-  await stateFilter.selectOption({ label: "Baden-Wuerttemberg" });
+  const sectorChoice = quickFilters.getByRole("button", { name: /Nach Sektor filtern/ });
+  const stateChoice = quickFilters.getByRole("button", { name: /Nach Bundesland filtern/ });
+  await sectorChoice.click();
+  await quickFilters.getByRole("option", { name: "Reha", exact: true }).click();
+  await expect(sectorChoice).toContainText("Reha");
+  await stateChoice.click();
+  await quickFilters.getByRole("option", { name: "Baden-Wuerttemberg", exact: true }).click();
+  await expect(stateChoice).toContainText("Baden-Wuerttemberg");
   const candidateRow = page.locator('[data-planner-contact="demo-contact-08"]');
   await expect(candidateRow).toBeVisible();
   await expect(filterStatus).toBeVisible();
@@ -117,6 +123,8 @@ test("Format-Liveflow: anlegen, Kandidat auswählen und Beteiligungsstatus pfleg
   await expect(candidateRow).toBeVisible();
   await expect(candidateRow.locator(".format-participant-match__labels")).toContainText("Rolle");
   await filterReset.click();
+  await expect(sectorChoice).toContainText("Alle Sektoren");
+  await expect(stateChoice).toContainText("Alle Bundesländer");
   await expect(sectorFilter).toHaveValue("");
   await expect(stateFilter).toHaveValue("");
   await expect(participantSearch).toHaveValue("Koordination");

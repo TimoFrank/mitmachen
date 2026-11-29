@@ -11,7 +11,7 @@ async function revealSidebar(page) {
   const expanded = await shell.evaluate((element, isMobile) => isMobile
     ? element.classList.contains("is-mobile-sidebar-expanded")
     : !element.classList.contains("is-sidebar-collapsed"), mobile);
-  if (!expanded) await page.locator(mobile ? "#sidebar-collapse-button" : "#sidebar-resize-handle").click();
+  if (!expanded) await page.locator("#sidebar-collapse-button").click();
   return mobile;
 }
 
@@ -94,18 +94,29 @@ test("Demo-Changelog zeigt den datierten Demo-Stand vor der Produktversion und e
   await expect(page.locator("#profile-tab-profile")).toBeVisible();
   await expect(page.locator('[data-profile-tab="changelog"]')).toHaveCount(0);
   const mobile = await revealSidebar(page);
-  const trigger = page.locator("#sidebar-changelog-button");
-  await expect(page.locator(".sidebar-app-section").locator("#sidebar-changelog-button")).toBeVisible();
-  await trigger.click();
-
-  const overlay = page.locator("#app-changelog");
-  const dialog = overlay.getByRole("dialog");
-  await expect(overlay).toBeVisible();
+  const infoToggle = page.locator("#sidebar-info-toggle");
+  await expect(infoToggle).toHaveAccessibleName("Über die App");
+  const dialog = page.getByRole("dialog", { name: "Über die App", exact: true });
+  const historyTab = dialog.getByRole("tab", { name: "Changelog", exact: true });
+  await expect(infoToggle).toHaveAttribute("aria-expanded", "false");
+  await infoToggle.click();
+  await expect(dialog).toBeVisible();
   await expect(dialog).toHaveAttribute("aria-modal", "true");
-  await expect(dialog).toHaveAccessibleName("Changelog");
+  await expect(dialog.getByRole("tab")).toHaveText(["Module", "Changelog", "App-Tour"]);
+  const aboutTab = dialog.getByRole("tab", { name: "Module", exact: true });
+  await expect(aboutTab).toHaveAttribute("aria-selected", "true");
+  await expect(infoToggle).toHaveAttribute("aria-expanded", "true");
+  await aboutTab.press("ArrowRight");
+  await expect(historyTab).toBeFocused();
+  await expect(historyTab).toHaveAttribute("aria-selected", "true");
+  const changelog = dialog.getByRole("tabpanel", { name: "Changelog", exact: true });
+  await expect(changelog).toBeVisible();
   const history = page.locator("#about-version-list");
   await expect(history).not.toBeEmpty();
   const cards = history.locator(".about-version");
+  await expect(history.locator(".about-version[aria-current=true]")).toHaveCount(1);
+  await expect(cards.first()).toHaveAttribute("aria-current", "true");
+  await expect(cards.first().locator("summary")).toContainText("Neuester Eintrag");
   const demoCard = cards.filter({ has: page.getByText("Übersichtlicher durch die Demo", { exact: true }) });
   await expect(demoCard).toHaveCount(1);
   await expect(demoCard.locator(".about-version__badge")).toHaveText("Demo");
@@ -119,28 +130,41 @@ test("Demo-Changelog zeigt den datierten Demo-Stand vor der Produktversion und e
   await expect(demoCard.locator(".about-version__body")).toBeVisible();
   await expect(demoCard.locator(".about-version__summary")).not.toBeEmpty();
   await expect(demoCard.locator(".about-version__body li").first()).toBeVisible();
-  const dialogLayout = await dialog.evaluate((element) => ({
-    height: element.getBoundingClientRect().height,
-    viewportHeight: window.innerHeight,
-    clientHeight: element.clientHeight,
-    scrollHeight: element.scrollHeight
-  }));
-  expect(dialogLayout.height).toBeLessThanOrEqual(Math.min(680, dialogLayout.viewportHeight * 0.78) + 1);
-  expect(dialogLayout.height).toBeLessThan(dialogLayout.viewportHeight - 100);
-  expect(dialogLayout.scrollHeight).toBeGreaterThan(dialogLayout.clientHeight);
+  const dialogLayout = await dialog.evaluate((element) => {
+    const { top, bottom, height } = element.getBoundingClientRect();
+    return { top, bottom, height, viewportHeight: window.innerHeight };
+  });
+  expect(dialogLayout.top).toBeGreaterThanOrEqual(0);
+  expect(dialogLayout.top).toBeLessThanOrEqual(48);
+  expect(dialogLayout.bottom).toBeLessThanOrEqual(dialogLayout.viewportHeight);
+  expect(dialogLayout.height).toBeGreaterThanOrEqual(Math.min(700, dialogLayout.viewportHeight * 0.84));
+  expect(await changelog.evaluate(panel => panel.scrollHeight > panel.clientHeight)).toBe(true);
   await expect(page.locator(".app-shell")).toHaveAttribute("data-active-view", "profile");
   await expect.poll(() => page.evaluate(() => document.body.style.overflow)).toBe("hidden");
   await page.keyboard.press("Escape");
-  await expect(overlay).toBeHidden();
+  await expect(dialog).toBeHidden();
   await expect(page.locator("#profile-tab-profile")).toBeVisible();
-  await expect(page.locator(mobile ? "#sidebar-collapse-button" : "#sidebar-changelog-button")).toBeFocused();
+  await expect(page.locator(mobile ? "#sidebar-collapse-button" : "#sidebar-info-toggle")).toBeFocused();
   await expect.poll(() => page.evaluate(() => document.body.style.overflow)).toBe("");
 
   await revealSidebar(page);
-  await trigger.click();
-  await expect(overlay).toBeVisible();
-  await page.locator("#app-changelog-close").click();
-  await expect(overlay).toBeHidden();
+  await infoToggle.click();
+  await expect(aboutTab).toHaveAttribute("aria-selected", "true");
+  await dialog.getByRole("tab", { name: "App-Tour", exact: true }).click();
+  const tourPanel = dialog.getByRole("tabpanel", { name: "App-Tour", exact: true });
+  const stops = tourPanel.locator("#app-tour-stops > li");
+  await expect(stops.first()).toBeVisible();
+  expect(await stops.count()).toBeGreaterThan(1);
+  const preview = tourPanel.locator("#app-tour-cover .about-app__tour-preview").filter({ visible: true });
+  await expect(preview).toBeVisible();
+  await expect(preview).toHaveAccessibleName(/.+/);
+  const previewImages = tourPanel.locator("#app-tour-cover img:visible");
+  await expect.poll(() => previewImages.evaluateAll(images => images.length > 0 && images.every(image => image.naturalWidth > 0))).toBe(true);
+  await expect(tourPanel.getByRole("button", { name: "App-Tour starten" })).toBeVisible();
+  await historyTab.click();
+  await expect(changelog).toBeVisible();
+  await page.locator("#about-app-close").click();
+  await expect(dialog).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
@@ -148,8 +172,20 @@ test("Geschützte Viewer können Teams und Changelog ohne Importberechtigung nut
   await gotoAuthenticated(page, `${SOURCE_APP}#profile-team`, { role: "viewer" });
   await expect(page.locator("#profile-tab-team")).toBeVisible();
   await expect(page.locator('[data-profile-tab="imports"]')).toBeHidden();
-  await revealSidebar(page);
-  await page.locator("#sidebar-changelog-button").click();
+  const profileUrl = page.url();
+  const mobile = await revealSidebar(page);
+  await page.getByRole("button", { name: "Alle Module", exact: true }).click();
+  const picker = page.getByRole("group", { name: "Module", exact: true });
+  await expect(picker.getByRole("link").first()).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(picker).toBeHidden();
+  await expect(page).toHaveURL(profileUrl);
+  if (!mobile) await page.locator("#sidebar-collapse-button").click();
+  await page.locator("#sidebar-info-toggle").click();
+  const dialog = page.getByRole("dialog", { name: "Über die App", exact: true });
+  await expect(dialog.getByRole("tab", { name: "Module" })).toHaveAttribute("aria-selected", "true");
+  if (!mobile) await expect(page.locator(".app-shell")).toHaveClass(/is-sidebar-collapsed/);
+  await page.getByRole("tab", { name: "Changelog", exact: true }).click();
   const changelog = page.locator("#app-changelog");
   await expect(changelog).toBeVisible();
   await expect(changelog.locator(".about-version__badge").filter({ hasText: /^Demo$/ })).toHaveCount(0);
@@ -157,6 +193,71 @@ test("Geschützte Viewer können Teams und Changelog ohne Importberechtigung nut
   await expect(changelog.locator(".about-version__badge").filter({ hasText: /^0\.27$/ })).toHaveCount(1);
   await page.keyboard.press("Escape");
   await expect(page.locator("#profile-tab-team")).toBeVisible();
+});
+
+test("Sidebar: Blau und Hell sind direkt im Fuß umschaltbar und bleiben bei weiteren Aufrufen gespeichert", async ({ page }) => {
+  const sidebar = page.locator("#app-sidebar");
+  const theme = sidebar.getByRole("switch", { name: "Dunkle Sidebar", exact: true });
+  const light = sidebar.getByRole("radio", { name: "Hell", exact: true });
+  const dark = sidebar.getByRole("radio", { name: "Dunkel", exact: true });
+  const drawerToggle = page.locator("#sidebar-collapse-button");
+  const brandBlue = "rgb(21, 40, 101)";
+  const lightSurface = "rgb(243, 246, 250)";
+  const active = page.locator('.sidebar-nav [data-view-tab="contacts"]');
+  const profileRow = sidebar.locator(".sidebar-account-row");
+  await page.goto(`${DEMO_APP}#contacts`);
+  await expect(sidebar).toHaveAttribute("data-sidebar-theme", "blau");
+  const mobile = await revealSidebar(page);
+  const themeOptions = sidebar.locator("#sidebar-theme-options").getByRole("radio");
+  await expect(themeOptions).toHaveCount(2);
+  await expect(themeOptions.nth(0)).toHaveAccessibleName("Dunkel");
+  await expect(themeOptions.nth(1)).toHaveAccessibleName("Hell");
+  await expect(dark).toBeChecked();
+  await expect(light).not.toBeChecked();
+  await expect(sidebar.locator("#sidebar-theme-options")).toBeInViewport();
+  await expect(theme).toBeHidden();
+  await expect(page.getByRole("dialog", { name: "Über die App" })).toBeHidden();
+  await expect(sidebar).toHaveCSS("background-color", brandBlue);
+  await expect(active).toHaveCSS("background-color", "rgb(195, 245, 216)");
+  await expect(profileRow).toHaveCSS("border-top-style", "solid");
+  await expect(profileRow).toHaveCSS("border-top-width", "1px");
+
+  await page.goto(`${DEMO_APP}&sidebar=hell#contacts`);
+  await expect(sidebar).toHaveAttribute("data-sidebar-theme", "hell");
+  await expect(page).toHaveURL(`${DEMO_APP}#contacts`);
+  await revealSidebar(page);
+  await expect(sidebar).toHaveCSS("background-color", lightSurface);
+  await expect(active).toHaveCSS("background-color", "rgb(195, 245, 216)");
+  await expect(light).toBeChecked();
+  await page.reload();
+  await expect(sidebar).toHaveAttribute("data-sidebar-theme", "hell");
+  await revealSidebar(page);
+  if (!mobile) {
+    await drawerToggle.click();
+    await expect(drawerToggle).toHaveAttribute("aria-expanded", "false");
+    await expect(theme).toBeInViewport();
+    await expect(theme).not.toBeChecked();
+    await expect(sidebar.locator("#sidebar-theme-options")).toBeHidden();
+    await theme.press("Space");
+    await expect(theme).toBeChecked();
+  } else {
+    await light.press("ArrowRight");
+    await expect(dark).toBeChecked();
+  }
+  await expect(sidebar).toHaveCSS("background-color", brandBlue);
+  await expect(page.getByRole("dialog", { name: "Über die App" })).toBeHidden();
+  await expect(page).toHaveURL(`${DEMO_APP}#contacts`);
+  await page.reload();
+  await expect(sidebar).toHaveAttribute("data-sidebar-theme", "blau");
+  await revealSidebar(page);
+  await page.locator("#sidebar-modules-toggle").click();
+  await light.check();
+  await expect(light).toBeChecked();
+  await expect(page.locator("#sidebar-module-picker")).toBeVisible();
+  await expect(sidebar).toHaveCSS("background-color", lightSurface);
+  await page.goto(`${DEMO_APP}&sidebar=blau#contacts`);
+  await expect(sidebar).toHaveAttribute("data-sidebar-theme", "blau");
+  await expect(page).toHaveURL(`${DEMO_APP}#contacts`);
 });
 
 test("Sidebarbreite lässt sich ziehen und per Tastatur begrenzen und bleibt beim Einklappen erhalten", async ({ page }, testInfo) => {
@@ -168,15 +269,15 @@ test("Sidebarbreite lässt sich ziehen und per Tastatur begrenzen und bleibt bei
   await expect(handle).toBeVisible();
   await expect(handle).toHaveAttribute("role", "separator");
   await expect(handle).toHaveAttribute("aria-orientation", "vertical");
-  await expect(handle).toHaveAttribute("aria-valuemin", "76");
+  await expect(handle).toHaveAttribute("aria-valuemin", "256");
   await expect(handle).toHaveAttribute("aria-valuemax", "360");
-  expect(await sidebarWidth(page)).toBe(248);
+  await expect.poll(() => sidebarWidth(page)).toBe(300);
 
   await handle.focus();
   await page.keyboard.press("ArrowRight");
-  await expect.poll(() => sidebarWidth(page)).toBe(264);
+  await expect.poll(() => sidebarWidth(page)).toBe(316);
   await page.keyboard.press("Home");
-  await expect.poll(() => sidebarWidth(page)).toBe(220);
+  await expect.poll(() => sidebarWidth(page)).toBe(256);
   await page.keyboard.press("End");
   await expect.poll(() => sidebarWidth(page)).toBe(360);
 
@@ -191,23 +292,23 @@ test("Sidebarbreite lässt sich ziehen und per Tastatur begrenzen und bleibt bei
   expect(resizedWidth).toBeLessThan(320);
   expect(await page.evaluate((key) => Number.parseFloat(localStorage.getItem(key)), SIDEBAR_WIDTH_KEY)).toBe(resizedWidth);
 
-  await expect(page.locator(".app-shell")).not.toHaveClass(/is-sidebar-collapsed/);
-  await expect(page.locator("#sidebar-collapse-button")).toBeHidden();
+  const shell = page.locator(".app-shell");
+  const toggle = page.locator("#sidebar-collapse-button");
+  await expect(shell).not.toHaveClass(/is-sidebar-collapsed/);
   await handle.click();
-  await expect(page.locator(".app-shell")).toHaveClass(/is-sidebar-collapsed/);
-  await expect(handle).toBeVisible();
-  await expect(handle).toHaveAttribute("aria-valuenow", "76");
-  await expect(handle).toHaveAttribute("aria-valuetext", /^Eingeklappt\./);
-  await expect.poll(() => sidebarWidth(page)).toBe(76);
-  await handle.click();
-  await expect(page.locator(".app-shell")).not.toHaveClass(/is-sidebar-collapsed/);
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await expect.poll(() => sidebarWidth(page)).toBe(resizedWidth);
-  await handle.focus();
-  await page.keyboard.press("Enter");
-  await expect(page.locator(".app-shell")).toHaveClass(/is-sidebar-collapsed/);
-  await expect(handle).toBeVisible();
-  await page.keyboard.press("Space");
-  await expect(page.locator(".app-shell")).not.toHaveClass(/is-sidebar-collapsed/);
+  await toggle.click();
+  await expect(shell).toHaveClass(/is-sidebar-collapsed/);
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(handle).toBeHidden();
+  await expect.poll(() => sidebarWidth(page)).toBe(76);
+  await toggle.press("Enter");
+  await expect(shell).not.toHaveClass(/is-sidebar-collapsed/);
+  await expect.poll(() => sidebarWidth(page)).toBe(resizedWidth);
+  await toggle.press("Space");
+  await expect(shell).toHaveClass(/is-sidebar-collapsed/);
+  await toggle.click();
   await expect.poll(() => sidebarWidth(page)).toBe(resizedWidth);
   await page.reload();
   await expect(handle).toBeVisible();
@@ -224,19 +325,59 @@ test("Sidebarbreite lässt sich ziehen und per Tastatur begrenzen und bleibt bei
   await expect.poll(() => sidebarWidth(page)).toBe(resizedWidth);
 });
 
-test("Mobile Navigation bleibt ohne seitlichen Ziehgriff nutzbar", async ({ page }, testInfo) => {
+test("Mobile Navigation lässt sich am geöffneten Menü in der Breite anpassen", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium-mobile", "Die kompakte Navigation wird im mobilen Projekt geprüft.");
   await gotoAuthenticated(page, `${SOURCE_APP}#profile-team`, { role: "viewer" });
-  await expect(page.locator("#sidebar-resize-handle")).toBeHidden();
+  const handle = page.locator("#sidebar-resize-handle");
+  const toggle = page.locator("#sidebar-collapse-button");
+  await expect(handle).toBeHidden();
   await expect(page.locator("#profile-tab-team")).toBeVisible();
   await page.locator('[data-profile-tab="profile"]').click();
   await expect(page.locator("#profile-tab-profile")).toBeVisible();
   await revealSidebar(page);
-  await expect(page.locator("#sidebar-changelog-button")).toBeVisible();
+  await expect(handle).toBeVisible();
+  const initialWidth = await sidebarWidth(page);
+  await handle.press("ArrowLeft");
+  await expect.poll(() => sidebarWidth(page)).toBeLessThan(initialWidth);
+  const changedWidth = await sidebarWidth(page);
+  await toggle.click();
+  await expect(handle).toBeHidden();
+  await toggle.click();
+  await expect.poll(() => sidebarWidth(page)).toBe(changedWidth);
+  await expect(page.locator("#sidebar-info-toggle")).toBeVisible();
   await expect(page.locator("#sidebar-account-label")).toHaveText("Konto");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
+
+test("Markenwechsel zur Versorgungsübersicht schützt einen ungespeicherten Profilentwurf", async ({ page }) => {
+  await page.goto(`${DEMO_APP}#profile`);
+  const field = page.locator("#profile-display-name");
+  const brand = page.locator("#brand-home-link");
+  const picker = page.locator("#sidebar-module-picker");
+  await field.fill("Mara Stein Profilentwurf");
+  const profileUrl = page.url();
+  const decisions = [];
+  page.once("dialog", async (dialog) => {
+    decisions.push(dialog.message());
+    await dialog.dismiss();
+  });
+  await brand.click();
+  expect(decisions).toEqual(["Ungespeicherte Profiländerungen verwerfen?"]);
+  await expect(page).toHaveURL(profileUrl);
+  await expect(field).toHaveValue("Mara Stein Profilentwurf");
+  await expect(picker).toBeHidden();
+
+  page.once("dialog", async (dialog) => {
+    decisions.push(dialog.message());
+    await dialog.accept();
+  });
+  await brand.click();
+  expect(decisions).toHaveLength(2);
+  await expect(page).toHaveURL(/#map$/);
+  await expect(page.locator('[data-view-panel="map"]')).toBeVisible();
+  await expect(picker).toBeVisible();
+});
 
 test("Abgelehnter Kontaktwechsel aus Teams erhält einen Profilentwurf ohne doppelte Rückfrage", async ({ page }) => {
   await page.goto(`${DEMO_APP}#profile`);

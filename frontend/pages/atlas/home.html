@@ -1,49 +1,149 @@
 <section class="view-panel home-page" id="view-home" data-view-panel="home" aria-labelledby="home-welcome-title">
-  <div class="atlas-page">
-    <div class="hero" data-pages-atlas>
-      <header class="atlas-mast">
-        <a class="atlas-brand" href="#home" data-route-link="home" aria-label="Versorgungs-Kompass, zur Startseite">
-          <img src="./public/brand/versorgungs-kompass/mark.svg" alt="" />Versorgungs-Kompass
+  <div class="home-scroller" data-home-scroller tabindex="0" aria-label="Startseiteninhalt">
+    <div class="atlas-page" id="atlas-anfang">
+      <div class="hero" data-pages-atlas>
+        <header class="atlas-mast">
+          <a class="atlas-brand" href="#atlas-anfang" aria-label="Versorgungs-Kompass, zur Startseite">
+            <img src="./public/brand/versorgungs-kompass/mark.svg" alt="" />Versorgungs-Kompass
+          </a>
+          <nav class="head-modules" id="home-destinations" aria-label="Module">
+            <ul>
+              <li>
+                <a class="head-link home-destination-link" data-home-module="care" data-workspace="care" data-route-link="map" href="#map" aria-label="Versorgung öffnen">
+                  <strong class="head-label home-destination-name">Versorgung</strong>
+                  <span class="head-bridge" aria-hidden="true"></span>
+                  <span class="head-sheet" data-preview-for="care" aria-hidden="true">
+                    <img class="head-preview" width="820" height="496" src="./atlas/versorgung-vorschau.webp" alt="Deutschlandkarte mit Sektorpunkten und Kontaktliste" draggable="false">
+                    <span class="head-action"><img class="home-destination-link__mark" width="19" height="19" src="./public/brand/versorgungs-kompass/mark.svg" alt=""><span>Modul öffnen <i aria-hidden="true">↗</i></span></span>
+                  </span>
+                </a>
+              </li>
+              <li>
+                <a class="head-link home-destination-link" data-home-module="stakeholders" data-workspace="stakeholders" data-route-link="stakeholders" href="#stakeholders" aria-label="Stakeholder öffnen">
+                  <strong class="head-label home-destination-name">Stakeholder</strong>
+                  <span class="head-bridge" aria-hidden="true"></span>
+                  <span class="head-sheet" data-preview-for="stakeholders" aria-hidden="true">
+                    <img class="head-preview" width="820" height="496" src="./atlas/stakeholder-vorschau.webp" alt="Acht Perspektiven im Stakeholdernetzwerk" draggable="false">
+                    <span class="head-action"><img class="home-destination-link__mark" width="19" height="19" src="./public/brand/modules/stakeholder/mark.svg" alt=""><span>Modul öffnen <i aria-hidden="true">↗</i></span></span>
+                  </span>
+                </a>
+              </li>
+              <li>
+                <a class="head-link home-destination-link" data-home-module="planning" data-workspace="planning" data-route-link="hospitation-overview" href="#hospitation-overview" aria-label="Hospitation öffnen">
+                  <strong class="head-label home-destination-name">Hospitation</strong>
+                  <span class="head-bridge" aria-hidden="true"></span>
+                  <span class="head-sheet" data-preview-for="planning" aria-hidden="true">
+                    <img class="head-preview" width="820" height="496" src="./atlas/hospitation-vorschau.webp" alt="Liste der Hospitationen mit Datum und Einrichtung" draggable="false">
+                    <span class="head-action"><img class="home-destination-link__mark" width="19" height="19" src="./public/brand/modules/hospitation/mark.svg" alt=""><span>Modul öffnen <i aria-hidden="true">↗</i></span></span>
+                  </span>
+                </a>
+              </li>
+              <li>
+                <a class="head-link home-destination-link" data-home-module="formats" data-workspace="formats" data-route-link="formats" href="#formats" aria-label="Formate öffnen">
+                  <strong class="head-label home-destination-name">Formate</strong>
+                  <span class="head-bridge" aria-hidden="true"></span>
+                  <span class="head-sheet" data-preview-for="formats" aria-hidden="true">
+                    <img class="head-preview" width="820" height="496" src="./atlas/formate-vorschau.webp" alt="Veranstaltungsliste mit farbigen Formatkategorien" draggable="false">
+                    <span class="head-action"><img class="home-destination-link__mark" width="19" height="19" src="./public/brand/modules/formate/mark.svg" alt=""><span>Modul öffnen <i aria-hidden="true">↗</i></span></span>
+                  </span>
+                </a>
+              </li>
+            </ul>
+          </nav>
+        </header>
+        <div class="copy">
+          <h1 class="headline" id="home-welcome-title"><span>Wo Versorgung</span> <span>stattfindet.</span></h1>
+          <p class="atlas-intro">Hausarztpraxen, Kliniken, Apotheken und Pflegeheime prägen den Versorgungsalltag in Stadt und Land.</p>
+        </div>
+        <a id="discover" class="discover" href="#atlas-versorgung">
+          <span class="discover-icon" aria-hidden="true">↓</span><span>Module entdecken</span>
         </a>
-      </header>
-      <div class="copy">
-        <h1 class="headline" id="home-welcome-title"><span>Wo Versorgung</span> <span>stattfindet.</span></h1>
-        <p class="atlas-intro">Hausarztpraxen, Kliniken, Apotheken und Pflegeheime prägen den Versorgungsalltag in Stadt und Land.</p>
+        <div class="art-stage" tabindex="-1" role="group" aria-label="Interaktiver Deutschlandatlas" aria-describedby="atlas-guide">
+          <canvas aria-hidden="true"></canvas>
+        </div>
+        <div class="visual">
+          <p class="visually-hidden" id="atlas-guide">Klicke oder tippe nach dem Flug auf ein Symbol, um die Einrichtungsart zu lesen. Ziehen oder die Pfeiltasten links und rechts neigen die Karte leicht. Mit den Tasten 1 bis 6 wählst du die Arten und ihre Standorte aus. Escape schließt die Beschriftung und richtet die Karte wieder aus.</p>
+          <span class="site-tip" hidden aria-hidden="true"></span>
+          <div class="site-keys" role="group" aria-label="Einrichtungen ansehen"></div>
+          <div class="fallback">
+            <img src="./atlas/uebersicht.webp" loading="lazy" decoding="async" width="900" height="850" alt="Deutschlandkarte mit 15 beispielhaften Standorten aus sechs Versorgungsbereichen." />
+          </div>
+        </div>
+        <span class="visually-hidden" data-atlas-status role="status" aria-live="polite"></span>
       </div>
-      <nav class="home-destinations-section" id="home-destinations" aria-labelledby="home-destinations-title">
-        <h2 id="home-destinations-title">Arbeitsbereiche</h2>
-        <ul class="atlas-modules">
-          <li><a class="home-destination-link" data-home-module="care" data-route-link="map" href="#map">
-            <img class="home-destination-link__mark" src="./public/brand/versorgungs-kompass/mark.svg" alt="" />
-            <strong class="home-destination-name">Versorgung</strong>
-          </a></li>
-          <li><a class="home-destination-link" data-home-module="stakeholders" data-route-link="stakeholders" href="#stakeholders">
-            <img class="home-destination-link__mark" src="./public/brand/modules/stakeholder/mark.svg" alt="" />
-            <strong class="home-destination-name">Stakeholder</strong>
-          </a></li>
-          <li><a class="home-destination-link" data-home-module="planning" data-route-link="hospitation-overview" href="#hospitation-overview">
-            <img class="home-destination-link__mark" src="./public/brand/modules/hospitation/mark.svg" alt="" />
-            <strong class="home-destination-name">Hospitation</strong>
-          </a></li>
-          <li><a class="home-destination-link" data-home-module="formats" data-route-link="formats" href="#formats">
-            <img class="home-destination-link__mark" src="./public/brand/modules/formate/mark.svg" alt="" />
-            <strong class="home-destination-name">Formate</strong>
-          </a></li>
-        </ul>
-      </nav>
-      <div class="art-stage" tabindex="-1" role="group" aria-label="Interaktiver Deutschlandatlas" aria-describedby="atlas-guide">
-        <canvas aria-hidden="true"></canvas>
-      </div>
-      <div class="visual">
-        <p class="visually-hidden" id="atlas-guide">Die Leertaste hält den Flug an oder setzt ihn fort. Klicke oder tippe nach dem Flug auf ein Symbol, um die Einrichtungsart zu lesen. Ziehen oder die Pfeiltasten neigen die Karte leicht. Mit den Tasten 1 bis 6 wählst du die Arten und ihre Standorte aus. Escape schließt die Beschriftung und richtet die Karte wieder aus.</p>
-        <span class="site-tip" hidden aria-hidden="true"></span>
-        <div class="site-keys" role="group" aria-label="Einrichtungen ansehen"></div>
-        <div class="fallback">
-          <img src="./atlas/uebersicht.webp" loading="lazy" decoding="async" width="900" height="850" alt="Deutschlandkarte mit 15 beispielhaften Standorten aus sechs Versorgungsbereichen." />
+    </div>
+    <section tabindex="-1" class="chapter" id="atlas-versorgung" data-chapter="care" data-side="forward" aria-labelledby="title-care">
+      <div class="sticky">
+        <div class="spread">
+          <div class="chapter-copy">
+            <h2 id="title-care">Versorgung</h2>
+            <p>Erkunde auf der Deutschlandkarte, wo Praxen, Kliniken, Apotheken und Pflegeeinrichtungen aus dem Netzwerk liegen. Mit den Filtern findest du Einrichtungen in deiner Region. Im Profil siehst du, wen du dort ansprechen kannst.</p>
+            <a class="chapter-link" data-route-link="map" href="#map">Karte öffnen <span aria-hidden="true">↗</span></a>
+          </div>
+          <figure class="chapter-scene" aria-label="Deutschlandkarte mit Einrichtungen und Kontaktliste">
+            <span class="well" aria-hidden="true"></span><span class="ring" aria-hidden="true"></span>
+            <span class="paper"><img loading="lazy" decoding="async" src="./atlas/versorgung-vorschau.webp" alt="Deutschlandkarte mit Einrichtungen und Kontaktliste" width="820" height="496"></span>
+            <img loading="lazy" decoding="async" class="model" src="./atlas/versorgung-modell.webp" alt="">
+            <span class="lid" aria-hidden="true"><img src="./public/brand/versorgungs-kompass/mark.svg" alt=""></span>
+          </figure>
+          <a class="chapter-next" href="#atlas-stakeholder">Weiter zu den Stakeholdern<span aria-hidden="true">↓</span></a>
         </div>
       </div>
-      <span class="visually-hidden" data-atlas-status role="status" aria-live="polite"></span>
-    </div>
+    </section>
+    <section tabindex="-1" class="chapter" id="atlas-stakeholder" data-chapter="stakeholders" data-side="reverse" aria-labelledby="title-stakeholders">
+      <div class="sticky">
+        <div class="spread">
+          <div class="chapter-copy">
+            <h2 id="title-stakeholders">Stakeholder</h2>
+            <p>Für ein Gespräch zur elektronischen Patientenakte bringt eine Patientenvertretung andere Erfahrungen mit als eine Krankenkasse. Im Netzwerk findest du die Organisationen und Ansprechpersonen, deren Perspektive zu deiner Frage passt.</p>
+            <a class="chapter-link" data-route-link="stakeholders" href="#stakeholders">Netzwerk öffnen <span aria-hidden="true">↗</span></a>
+          </div>
+          <figure class="chapter-scene" aria-label="Akteursgruppen im Stakeholdernetzwerk">
+            <span class="well" aria-hidden="true"></span><span class="ring" aria-hidden="true"></span>
+            <span class="paper"><img loading="lazy" decoding="async" src="./atlas/stakeholder-vorschau.webp" alt="Akteursgruppen im Stakeholdernetzwerk" width="820" height="496"></span>
+            <img loading="lazy" decoding="async" class="model" src="./atlas/stakeholder-modell.webp" alt="">
+            <span class="lid" aria-hidden="true"><img src="./public/brand/modules/stakeholder/mark.svg" alt=""></span>
+          </figure>
+          <a class="chapter-next" href="#atlas-hospitation">Weiter zur Hospitation<span aria-hidden="true">↓</span></a>
+        </div>
+      </div>
+    </section>
+    <section tabindex="-1" class="chapter" id="atlas-hospitation" data-chapter="planning" data-side="forward" aria-labelledby="title-planning">
+      <div class="sticky">
+        <div class="spread">
+          <div class="chapter-copy">
+            <h2 id="title-planning">Hospitation</h2>
+            <p>Bei einer Hospitation schaust du den Teams in einer Praxis oder Klinik bei der Arbeit über die Schulter. Hier planst du deinen Besuch und hältst fest, wo digitale Anwendungen helfen und wo sie zusätzliche Arbeit machen.</p>
+            <a class="chapter-link" data-route-link="hospitation-overview" href="#hospitation-overview">Hospitationen öffnen <span aria-hidden="true">↗</span></a>
+          </div>
+          <figure class="chapter-scene" aria-label="Einrichtungen und Termine der letzten Hospitationen">
+            <span class="well" aria-hidden="true"></span><span class="ring" aria-hidden="true"></span>
+            <span class="paper"><img loading="lazy" decoding="async" src="./atlas/hospitation-vorschau.webp" alt="Einrichtungen und Termine der letzten Hospitationen" width="820" height="496"></span>
+            <img loading="lazy" decoding="async" class="model" src="./atlas/hospitation-modell.webp" alt="">
+            <span class="lid" aria-hidden="true"><img src="./public/brand/modules/hospitation/mark.svg" alt=""></span>
+          </figure>
+          <a class="chapter-next" href="#atlas-formate">Weiter zu den Formaten<span aria-hidden="true">↓</span></a>
+        </div>
+      </div>
+    </section>
+    <section tabindex="-1" class="chapter" id="atlas-formate" data-chapter="formats" data-side="reverse" aria-labelledby="title-formats">
+      <div class="sticky">
+        <div class="spread">
+          <div class="chapter-copy">
+            <h2 id="title-formats">Formate</h2>
+            <p>Für einen Workshop oder ein Fachgespräch stellst du Menschen mit unterschiedlichen Erfahrungen zusammen. Du siehst, wer zugesagt hat und welche Regionen und Versorgungsbereiche vertreten sind. So erkennst du, welche Perspektive der Runde noch fehlt.</p>
+            <a class="chapter-link" data-route-link="formats" href="#formats">Formate öffnen <span aria-hidden="true">↗</span></a>
+          </div>
+          <figure class="chapter-scene" aria-label="Veranstaltungsliste mit farbig markierten Formaten">
+            <span class="well" aria-hidden="true"></span><span class="ring" aria-hidden="true"></span>
+            <span class="paper"><img loading="lazy" decoding="async" src="./atlas/formate-vorschau.webp" alt="Veranstaltungsliste mit farbig markierten Formaten" width="820" height="496"></span>
+            <img loading="lazy" decoding="async" class="model" src="./atlas/formate-modell.webp" alt="">
+            <span class="lid" aria-hidden="true"><img src="./public/brand/modules/formate/mark.svg" alt=""></span>
+          </figure>
+          <a class="chapter-next" href="#atlas-anfang">Zum Start<span aria-hidden="true">↑</span></a>
+        </div>
+      </div>
+    </section>
   </div>
 </section>
 <dialog class="module-entry-loader" id="module-entry-loader" aria-labelledby="module-entry-title">

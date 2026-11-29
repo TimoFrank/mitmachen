@@ -289,23 +289,26 @@ test("Experten- und Patientenmodi erscheinen als kompakte Switcher im Inhaltsber
 
 });
 
-test("Auswertungsmodi behalten Position und Tastaturfokus beim Wechsel", async ({ page }) => {
+test("Auswertungsmodi schließen beide Seiten ab und behalten beim Wechsel den Tastaturfokus", async ({ page }) => {
   await gotoAuthenticated(page, appPath("analytics"), { role: "admin" });
   const analyticsTab = page.locator('[data-analytics-mode="analytics"]');
   const qualityTab = page.locator('[data-analytics-mode="quality"]');
   const switcher = page.locator("#analytics-view-mode-toolbar > #analytics-mode-actions");
   await expect(analyticsTab).toHaveAttribute("aria-selected", "true");
   await expect(switcher).toBeVisible();
-  const initialPosition = await switcher.boundingBox();
+  async function expectBelowContent(panelId) {
+    const footer = page.locator(`#view-${panelId} .care-analytics > :last-child`);
+    await expect(footer).toHaveId("analytics-view-mode-toolbar");
+    const preceding = await footer.evaluate((node) => node.previousElementSibling.getBoundingClientRect().bottom);
+    expect((await footer.boundingBox()).y).toBeGreaterThanOrEqual(Math.floor(preceding));
+  }
+  await expectBelowContent("analytics");
   await qualityTab.click();
   await expect(page).toHaveURL(/#quality$/);
   await expect(switcher).toBeVisible();
   await expect(qualityTab).toHaveAttribute("aria-selected", "true");
   await expect(qualityTab).toBeFocused();
-  const qualityPosition = await switcher.boundingBox();
-  expect(qualityPosition.x).toBeCloseTo(initialPosition.x, 0);
-  expect(qualityPosition.y).toBeCloseTo(initialPosition.y, 0);
-
+  await expectBelowContent("quality");
   await qualityTab.press("ArrowLeft");
   await expect(page).toHaveURL(/#analytics$/);
   await expect(analyticsTab).toBeFocused();

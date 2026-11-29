@@ -272,3 +272,25 @@ test("Experten-, alle Patientenmodi und Stakeholderlisten haben eine dynamische 
   await expect(page.locator('[data-view-panel="stakeholders"]')).toBeVisible();
   await assertSemanticTable("Stakeholder-Organisationen");
 });
+
+test("Teamverzeichnis zeigt weitere betreute Kontakte an derselben Stelle", async ({ page }) => {
+  await page.goto("/dist/pages/versorgungs-kompass.html#team");
+  const person = page.locator("#team-account-list details").filter({ hasText: "Mara Stein" });
+  await person.locator("summary").click();
+  const list = person.locator("[data-team-owner-list]");
+  const links = list.locator("[data-team-owner-contact]");
+  const total = Number(await person.locator(".profile-owner-count").innerText());
+  expect(total).toBeGreaterThan(24);
+  await expect(links).toHaveCount(12);
+  const more = list.locator("[data-owner-list-more]");
+  await more.focus();
+  await more.press("Enter");
+  await expect(links).toHaveCount(24);
+  await expect(links.nth(12)).toBeFocused();
+  while (await more.count()) await more.click();
+  await expect(links).toHaveCount(total);
+  const ids = await links.evaluateAll(buttons => buttons.map(button => button.dataset.teamOwnerContact));
+  expect(new Set(ids).size).toBe(total);
+  await links.last().click();
+  await expect(page).toHaveURL(new RegExp("#person/contact/" + ids.at(-1) + "$"));
+});

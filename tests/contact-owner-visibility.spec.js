@@ -279,8 +279,9 @@ test.describe("GitHub-Pages-Demo: Owner-Sichtbarkeit der Kontaktkanäle", () => 
     test.skip(testInfo.project.name !== "chromium-desktop", "Der Excel-Export wird einmal am Desktop geprüft.");
 
     await page.goto(pagesUrl(PROFILE_ADMIN, "#formats"));
-    const format = page.locator('[data-format-detail="demo-format-krankenhausentlassbrief"]');
-    await format.locator('[data-toggle-format-detail="demo-format-krankenhausentlassbrief"]').click();
+    const formatId = "demo-format-krankenhausentlassbrief";
+    await page.locator(`#format-detail-panel [data-open-format-page="${formatId}"]`).click();
+    const format = page.locator(`.format-page[data-format-detail="${formatId}"]`);
     await format.getByRole("tab", { name: "Einstellungen" }).click();
 
     const [download] = await Promise.all([

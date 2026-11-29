@@ -17,20 +17,24 @@ Der Versorgungs-Kompass ist eine operative CRM-App. Das Designsystem priorisiert
 - Status: `--success: #16a34a`, `--warning: #b7791f`, `--danger: #dc2626`, `--info: #2563eb`.
 - Die gemeinsame Karten-Dichteskala nutzt `--care-map-density-empty`, `--care-map-density-low`, `--care-map-density-mid`, `--care-map-density-cobalt` und `--care-map-density-high` in dieser Reihenfolge. Ihre entsättigte, dunkelblaue Abstufung orientiert sich am Navy-Verlauf der TI-Pflegekarte.
 
-### Stakeholder-Gruppen
+### Module, Personen und Organisationen
 
-Die Stakeholder-Übersicht nutzt eine feste, kontrastgeprüfte Kategoriepalette aus jeweils einem hellen Hintergrund-, einem Rand- und einem starken Iconfarbton:
+Die Farbe der Sidebar lässt sich zwischen Dunkelblau und Hell wechseln. Dunkelblau ist die Voreinstellung. Die Inhaltsfläche und ihre Kopfzeile bleiben hell. Das Grün der Navigation kennzeichnet die aktuelle Auswahl. Ein farbiges Label braucht eine erkennbare Aufgabe. Sektor, Priorität und Formattyp sind in Datentabellen lesbare Werte. Warnfarben sind Hinweisen vorbehalten, bei denen jemand handeln muss. Bei Verteilungen dürfen Farben Größen und Kategorien mit einer beschrifteten Legende erklären.
 
-- Patienten: `--stakeholder-patients-*`
-- Politik: `--stakeholder-politics-*`
-- Presse: `--stakeholder-press-*`
-- Kassenärztliche Vereinigungen: `--stakeholder-kv-*`
-- Krankenkassen: `--stakeholder-insurance-*`
-- Krankenhausgesellschaften: `--stakeholder-hospitals-*`
-- Ärztliche Berufsverbände: `--stakeholder-physicians-*`
-- Expertenkreis: `--stakeholder-experts-*`
+Ein gepflegtes Foto oder Logo hat Vorrang. Ohne Bild zeigen Personen ihre Namenskürzel auf einer ruhigen Fläche. Titel zählen bei der Bildung der Kürzel nicht mit. Das gilt auch für Owner-Auswahl, Filter, Listen, Karten und Profilköpfe. Organisationen erhalten ein organisationsbezogenes Kürzel. Ein Bildfehler führt zur gleichen Darstellung wie ein fehlendes Bild. Eine Person und der Name daneben bilden eine lesbare Einheit. Favoriten stehen an einer festen Position in der Namensspalte.
 
-Diese Farben kennzeichnen ausschließlich die fachliche Gruppe. Größe, Abstand und Anordnung dürfen daraus keine Priorität, Nähe oder Einflussstärke ableiten. Icon und Text bleiben immer zusätzlich sichtbar, damit Farbe nie allein Information trägt.
+Das Organigramm der Stakeholder zeigt die fachlichen Gruppen mit direktem Einstieg. Innerhalb einer Gruppe lassen sich Personen und Organisationen mit ihren vorhandenen Verknüpfungen ansehen. Art und Name der Person oder Organisation erklären den Eintrag. Im Verlauf stehen die tatsächlichen Modulzeichen für Ereignisse aus einem Modul. Eine gelbe Sprechblase kennzeichnet eine Gesprächsnotiz, ein Etikett eine Themenänderung und ein Schild mit Häkchen eine Einwilligung. Beschriftungen bleiben neben den Symbolen lesbar.
+
+### Listen und Detailansichten
+
+- Filter, Owner, Spalten und Ergebniszahl sitzen in einer ruhigen Werkzeugleiste. Beim Öffnen eines Drawers oder bei Mehrfachauswahl bleiben Tabellenanfang und die Position der bedienten Spalte stabil, soweit die vorhandene Breite es zulässt.
+- Listen mit vielen Optionen unterstützen Suche und eigenes Scrollen. Die Auswahl desselben Filters funktioniert in Werkzeugleiste und Spaltenkopf gleich. Der Lesestatus einer Nachricht, das Filtern und das Bearbeiten sind getrennt bedienbar.
+- Den Kontakt-Drawer begrenzt eine drei Pixel breite blaue Kante. 1,5 Pixel Weichzeichnung lassen den Arbeitskontext im Hintergrund erkennen. Die Stammdaten beider Profile haben auf dem Laptop mindestens 46 Pixel Zeilenhöhe. Diese Maße gehören zur Umsetzung des Versorgungskompasses.
+- Lesen, Bearbeiten, Speichern und Abbrechen finden am gleichen Abschnitt statt. Die Reihenfolge der Felder und die Typografie bleiben vertraut. Weitere Bereiche bleiben sichtbar. Änderungen erhalten fachliche Bezeichnungen. Alte und neue Feldwerte lassen sich zeilenweise vergleichen. Bei einer geänderten Zuordnung genügt der Name der hinzugefügten oder entfernten Person.
+- Beim Öffnen von Details bleibt der Rückweg zur Liste, zum Filter oder zum aufrufenden Modul erkennbar. Ungespeicherte Eingaben erhalten eine verständliche Entscheidung im Arbeitskontext.
+- Kontakt und Organisation verwenden dieselben Bausteine für Profilkopf, Reiter, Stammdaten, Standort, Beteiligung und Verlauf. PLZ, Ort und Bundesland stehen als beschriftete Werte bei der Karte. Primärsysteme gehören zu den Stammdaten der Organisation. Stammdaten lassen sich oben neben der Überschrift bearbeiten. Ansprechpersonen stehen im zweiten Reiter. Das verknüpfte Kontaktprofil öffnet sich in einem eigenen Tab. Einwilligungen gehören zum Personenprofil.
+- Links aus einem Profil in ein anderes Modul öffnen einen neuen Browsertab und benennen das Zielmodul. Der Knopf „Details“ öffnet für jede Aktivität eine gemeinsame Detailfläche über die gesamte Zeilenbreite. Gesprächsnotizen lassen sich dort direkt lesen. Bei einer dokumentierten Beobachtung stehen Beobachtung und Einrichtung, sofern sie im Protokoll vorliegen. Im Kontaktprofil nutzen alle Nachrichten die gleiche Breite. Wer schreibt, steht im Eingabefeld.
+- Die Auswertung zeigt die Kontaktzahl bei den Bundesländern und die Zahl der vertretenen Sektoren im beschrifteten Sektorring. Die Legende nennt Anzahl und Anteil. Der Umschalter zur Datenqualität steht unter der Auswertung. Die Stadtmotive dürfen beim Erscheinen animiert sein. Bei reduzierter Bewegung bleiben sie statisch.
 
 ### Regeln
 
@@ -117,8 +121,16 @@ Die Erfassung verwendet das [Codebuch für Beobachtungen](HOSPITATION_CODEBUCH.m
 
 ### Tabs und Navigation
 
+- Die Atlas-Startseite führt über die Kopfzeile direkt zu Versorgung, Stakeholder, Hospitation und Formaten. Beim Scrollen stellt ein Kapitel nach dem anderen die vier Module vor. Sowohl die Kopfzeile als auch die Kapitel öffnen das gewählte Modul in derselben Anwendung.
+
 - Hauptnavigation bleibt links als Sidebar oder mobile Tabbar.
 - Die Sidebar ist die primäre App-Navigation. Neue Funktionen werden zuerst dort fachlich eingeordnet: Hauptarbeit, Administration/Pflege oder Persönlich/System.
+- Im Fuß der Sidebar gibt es eine eigene Zeile für die Darstellung. „Dunkel“ mit blauem Hintergrund ist die erste Option und die Voreinstellung. „Hell“ ist die zweite Option. Die gespeicherte Auswahl gilt beim nächsten Aufruf wieder. In der kompakten Leiste übernimmt eine einzelne Schaltfläche den Wechsel.
+- „Alle Module“ öffnet die Auswahl in der Sidebar. Sie trägt die statische Überschrift „Module“. Ihre Kopfzeile sitzt an derselben Stelle wie „Alle Module“ und hat dieselbe Höhe. Während der Auswahl bleibt die aktuelle Seite geöffnet. Die Wortmarke der Gesamtanwendung öffnet die Versorgungsübersicht mit der Karte und zeigt links die Module. Die Modulzeilen und der Modulname im geöffneten Bereich sind gleich hoch. Unterseiten haben kompaktere Zeilen, die aktive Seite ist mintgrün hinterlegt.
+- Der Schalter zum Ein- und Ausklappen sitzt im Kopf der Sidebar. In der schmalen Desktop-Leiste steht er allein und mittig auf derselben Höhe. Der Griff am Rand verändert die Breite. Beim Umschalten am Desktop erhält der Arbeitsbereich seine neue Breite in einem Schritt.
+- „Über die App“ öffnet einen Dialog mit dem Kompasszeichen links neben dem Titel. Der Einstieg nennt die Initiative #Mitmachen, das Ziel der Stabsstelle Versorgung und die KI-Unterstützung bei der Entwicklung. Unter „Module“ lassen sich die Aufgaben der vier Kompasse aufklappen. Der Feedbackkontakt steht am Ende der Liste.
+- Im Reiter „App-Tour“ stehen die verfügbaren Rundgänge als Schnellfilter direkt über der Vorschau. Das geöffnete Modul ist vorausgewählt. Wer einen anderen Filter wählt, sieht dessen Vorschau und Stationen in der Reihenfolge des Rundgangs. Die Versorgungskarte und die Stakeholder-Landkarte sind vollständig zu sehen. Nach der Tour kehrt man in die ursprüngliche Ansicht zurück. Der Changelog hebt den jüngsten Eintrag hervor.
+- Unter den Benachrichtigungen trennt eine Linie das persönliche Profil ab. Der Profilbereich zeigt Bild und Namen und lässt Abstand zum unteren Rand. Ungelesene Benachrichtigungen erscheinen ausgeklappt als Zahl und in der schmalen Leiste als Punkt.
 - Tabs sind segmentierte Kontextwechsel, nicht dekorative Pills.
 - Aktiver Zustand ist eindeutig: `--primary` Hintergrund oder linke aktive Kante, nicht beides plus Schatten.
 - Nutzerprofil und Einstellungen sind getrennt: Profil ist persönlich, Einstellungen sind System-/App-Konfiguration.

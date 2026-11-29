@@ -201,7 +201,7 @@ try {
     assert.match(pagesManifest.description, new RegExp(brand));
   }
   for (const name of ["Versorgung", "Stakeholder", "Hospitation", "Formate"]) {
-    assert.match(pagesRootHtml, new RegExp(`<(h3|strong)\\b[^>]*class="home-destination-name"[^>]*>${name}</\\1>`));
+    assert.match(pagesRootHtml, new RegExp(`<(h3|strong)\\b[^>]*class="(?:[^"]*\\s)?home-destination-name(?:\\s[^"]*)?"[^>]*>${name}</\\1>`));
   }
   for (const mark of [
     "public/brand/versorgungs-kompass/mark.svg",

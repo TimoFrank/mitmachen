@@ -89,7 +89,7 @@ async function expandSidebarSectionIfNeeded(page, section) {
   await openMobileSidebarIfNeeded(page);
   const shell = page.locator(".app-shell");
   if (await shell.evaluate((element) => element.classList.contains("is-sidebar-collapsed"))) {
-    await page.locator("#sidebar-resize-handle").click();
+    await page.locator("#sidebar-collapse-button").click();
     await expect(shell).not.toHaveClass(/is-sidebar-collapsed/);
   }
   const toggle = page.locator(`[data-sidebar-section-toggle="${section}"]`);
@@ -1172,14 +1172,16 @@ test("Kontakte: Einwilligungsspalte bewertet, filtert und sortiert nachvollziehb
   await expect(rows).toHaveCount(1);
   await expect(rows.locator('[data-consent-availability="available"]')).toHaveCount(1);
 
-  await filterButton.click();
-  await page.locator('[data-header-filter-menu][data-header-filter-key="consent"]:not([hidden]) [data-header-filter-value="missing"]').click();
+  const menu = page.locator('#header-filter-contacts-consent');
+  await menu.locator('[data-header-filter-value="missing"]').click();
+  await expect(rows).toHaveCount(9);
+  await expect(menu.locator('[aria-pressed="true"]')).toHaveCount(2);
+  await menu.locator('[data-header-filter-value="available"]').click();
   await expect(rows).toHaveCount(8);
   await expect(rows.locator('[data-consent-availability="available"]')).toHaveCount(0);
-
-  await filterButton.click();
-  await page.locator('[data-header-filter-menu][data-header-filter-key="consent"]:not([hidden]) [data-header-filter-value=""]').click();
+  await menu.locator('[data-header-filter-value=""]').click();
   await expect(rows).toHaveCount(9);
+  await filterButton.click();
 
   const sortButton = page.locator('#contacts-table-head [data-contact-sort="consent"]');
   await sortButton.click();
@@ -1214,17 +1216,62 @@ test("Kontakte: Gespeicherte Ansicht stellt Einwilligungsfilter und Sortierung w
   await page.locator("#columns-button").click();
   await page.locator('[data-column-toggle="consent"]').check();
   await page.locator("#columns-button").click();
-  await page.locator("#view-select-button").click();
+  await page.locator("#contact-saved-views-button").click();
   const savedViewButton = page.locator('#view-select-saved-views [data-apply-saved-view="consent-missing-view"]');
   await expect(savedViewButton).toBeVisible();
   await savedViewButton.click();
 
   const rows = page.locator("#contact-list .row");
-  await expect(page.locator("#view-select-label")).toHaveText("Owner: Einwilligung offen");
+  await expect(page.locator("#contact-saved-views-button")).toContainText("Einwilligung offen");
+  await expect(page.locator("#view-select-label")).toHaveText("Owner");
   await expect(rows).toHaveCount(8);
   await expect(rows.locator('[data-consent-availability="available"]')).toHaveCount(0);
   await expect(page.locator('#contacts-table-head [data-contact-sort="consent"]')).toHaveAttribute("aria-sort", "ascending");
   await expect(rows.first()).toHaveAttribute("data-id", "consent-not-requested");
+});
+
+test("Kontaktleiste: Owner lassen sich über beide Filter gemeinsam auswählen", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name.includes("mobile"), "Die Spaltenüberschrift wird am Desktop angezeigt.");
+  await gotoAuthenticated(page, "/frontend/app/versorgungs-kompass.html#contacts");
+  const menu = page.locator("#view-select-menu");
+  const trigger = page.locator("#view-select-button");
+  await trigger.click();
+  const owners = menu.locator("[data-owner-view]");
+  await expect(owners.nth(1)).toBeVisible();
+  const first = await owners.nth(0).getAttribute("data-owner-view");
+  const second = await owners.nth(1).getAttribute("data-owner-view");
+  await owners.nth(0).click();
+  await expect(owners.nth(0)).toHaveAttribute("aria-pressed", "true");
+  await trigger.click();
+  const header = page.locator('#contacts-table-head [data-header-filter-button][data-header-filter-key="owner"]');
+  await header.click();
+  const column = page.locator("#header-filter-contacts-owner");
+  await expect(column.locator(`[data-header-filter-value="${first}"]`)).toHaveAttribute("aria-pressed", "true");
+  await column.locator(`[data-header-filter-value="${second}"]`).click();
+  await expect(column).toBeVisible();
+  await expect(column.locator('[aria-pressed="true"]')).toHaveCount(2);
+  await trigger.click();
+  await expect(menu.locator('[data-owner-view][aria-pressed="true"]')).toHaveCount(2);
+  await menu.locator('[data-standard-view="all"]').click();
+  await expect(menu.locator('[data-owner-view][aria-pressed="true"]')).toHaveCount(0);
+  await expect(page.locator("#view-select-label")).toHaveText("Owner");
+});
+
+test("Kontaktleiste: Filterwerte lassen sich pro Kategorie durchsuchen und anwenden", async ({ page }) => {
+  await gotoAuthenticated(page, "/frontend/app/versorgungs-kompass.html#contacts");
+  await page.locator("#filter-panel-button").click();
+  const panel = page.locator("#filter-panel");
+  await expect(panel.locator('[data-contact-filter-category="owner"]')).toHaveCount(0);
+  await panel.locator('[data-contact-filter-category="state"]').click();
+  const first = panel.locator("#state-filter-select .filter-choice").first();
+  const label = (await first.innerText()).trim();
+  await panel.locator("#contact-filter-query").fill(label);
+  await expect(panel.locator("#state-filter-select .filter-choice:visible")).toHaveCount(1);
+  await first.locator("input").check();
+  await panel.locator('[data-contact-filter-category="specialty"]').click();
+  await expect(panel.locator("#contact-filter-query")).toHaveValue("");
+  await panel.locator("#filter-panel-apply").click();
+  await expect(page.locator("#active-filter-list")).toContainText(label);
 });
 
 test("Kontakte: Einwilligungsbadge bleibt mobil sichtbar", async ({ page }, testInfo) => {
@@ -2809,13 +2856,14 @@ test("Sidebar: Aktiver Bereich startet offen und beim Modulwechsel bleibt nur ei
   const planningSection = page.locator('[data-sidebar-section="planning"]');
   const formatsSection = page.locator('[data-sidebar-section="formats"]');
   const handle = page.locator("#sidebar-resize-handle");
+  const toggle = page.locator("#sidebar-collapse-button");
   await expect(shell).toHaveAttribute("data-active-view", "contacts");
   await expect(careSection).toHaveClass(/is-expanded/);
   await expect(stakeholderSection).toHaveClass(/is-collapsed/);
   await expect(planningSection).toHaveClass(/is-collapsed/);
   await expect(formatsSection).toHaveClass(/is-collapsed/);
   await expect(page.locator('[data-sidebar-section="admin"]')).toHaveCount(0);
-  await expect(page.locator("#sidebar-collapse-button")).toBeHidden();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await expect(handle).toBeVisible();
 
   await page.locator('[data-sidebar-section-toggle="planning"]').click();
@@ -2889,12 +2937,10 @@ test("Sidebar: Aktiver Bereich startet offen und beim Modulwechsel bleibt nur ei
   await expect(formatsSection).toHaveClass(/is-collapsed/);
   await expect(page).toHaveURL(/#analytics$/);
 
-  await handle.click();
+  await toggle.click();
   await expect(shell).toHaveClass(/is-sidebar-collapsed/);
-  await expect(handle).toBeInViewport();
-  await expect(handle).toHaveAttribute("aria-valuenow", "76");
-  await expect(handle).toHaveAttribute("aria-valuetext", /^Eingeklappt\./);
-  await expect(page.locator("#sidebar-collapse-button")).toBeHidden();
+  await expect(handle).toBeHidden();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(page.locator(".sidebar-nav > .sidebar-section:visible")).toHaveCount(1);
   await expect(careSection).toBeVisible();
   await expect(stakeholderSection).toBeHidden();
@@ -2972,7 +3018,7 @@ test("Sidebar: Stakeholder-Personen und -Organisationen sind kompakt und routens
     return;
   }
 
-  await page.locator("#sidebar-resize-handle").click();
+  await page.locator("#sidebar-collapse-button").click();
   await expect(shell).toHaveClass(/is-sidebar-collapsed/);
   await expect(personToggle).toBeHidden();
   await expect(organizationToggle).toBeHidden();
@@ -2981,28 +3027,37 @@ test("Sidebar: Stakeholder-Personen und -Organisationen sind kompakt und routens
   await expect(stakeholderSection.locator(":scope > .sidebar-section-toggle .sidebar-module-icon img")).toBeVisible();
 });
 
-test("Sidebar: Der sichtbare Ziehgriff übernimmt das Einklappen auf Desktop", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name.includes("mobile"), "Die mobile Navigation behält den Kopfbereich.");
+test("Sidebar: Der Schalter rechts neben der Marke öffnet und schließt die Navigation", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name.includes("mobile"), "Die mobile Navigation wird separat geprüft.");
   await gotoAuthenticated(page, "/frontend/app/versorgungs-kompass.html#contacts", { role: "admin" });
   const shell = page.locator(".app-shell");
+  const toggle = page.locator(".sidebar-header #sidebar-collapse-button");
+  const brand = page.locator("#brand-home-link");
   const handle = page.locator("#sidebar-resize-handle");
   for (const viewport of [{ width: 1440, height: 1000 }, { width: 1280, height: 720 }]) {
     await page.setViewportSize(viewport);
-    if (await shell.evaluate(node => node.classList.contains("is-sidebar-collapsed"))) await handle.click();
-    await expect(page.locator("#sidebar-collapse-button")).toBeHidden();
+    await expect(toggle).toBeInViewport();
     await expect(handle).toBeInViewport();
-    const expandedWidth = Number(await handle.getAttribute("aria-valuenow"));
-    expect(expandedWidth).toBeGreaterThanOrEqual(220);
-    expect(expandedWidth).toBeLessThanOrEqual(360);
-    await expect.poll(() => page.locator(".app-sidebar").evaluate(node => Math.round(node.getBoundingClientRect().width))).toBe(expandedWidth);
-    await handle.click();
+    const brandBox = await brand.boundingBox();
+    const toggleBox = await toggle.boundingBox();
+    expect(toggleBox.x).toBeGreaterThanOrEqual(brandBox.x + brandBox.width - 1);
+    await toggle.click();
     await expect(shell).toHaveClass(/is-sidebar-collapsed/);
-    await expect(handle).toBeInViewport();
-    await expect(handle).toHaveAttribute("aria-valuenow", "76");
-    await handle.focus();
-    await page.keyboard.press("Enter");
+    await expect(handle).toBeHidden();
+    await expect(brand).toBeHidden();
+    await expect(toggle).toBeInViewport();
+    const compactBox = await toggle.boundingBox();
+    const sidebarBox = await page.locator("#app-sidebar").boundingBox();
+    expect(compactBox.x + compactBox.width / 2).toBeCloseTo(sidebarBox.x + sidebarBox.width / 2, 0);
+    expect(Math.abs(compactBox.y + compactBox.height / 2 - (toggleBox.y + toggleBox.height / 2))).toBeLessThanOrEqual(1);
+    expect(compactBox.width).toBeGreaterThanOrEqual(44);
+    expect(compactBox.height).toBeGreaterThanOrEqual(44);
+    await toggle.press("Enter");
     await expect(shell).not.toHaveClass(/is-sidebar-collapsed/);
-    await expect(handle).toHaveAttribute("aria-valuenow", String(expandedWidth));
+    await expect(brand).toBeVisible();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(handle).toBeInViewport();
+    await expect(page.locator('[data-view-tab="contacts"]')).toHaveAttribute("aria-current", "page");
   }
 });
 
@@ -3010,8 +3065,24 @@ test("Sidebar: Navigation und Konto bleiben bei kurzer Höhe erreichbar", async 
   test.skip(testInfo.project.name.includes("mobile"), "Die mobile Navigation wird separat geprüft.");
   await page.setViewportSize({ width: 1280, height: 720 });
   await gotoAuthenticated(page, "/frontend/app/versorgungs-kompass.html#contacts", { role: "admin" });
-  const toggle = page.locator("#sidebar-resize-handle");
-  await expect(page.locator("#sidebar-profile-button")).toBeVisible();
+  const toggle = page.locator("#sidebar-collapse-button");
+  const profile = page.locator("#sidebar-profile-button");
+  const avatar = page.locator("#sidebar-user-badge");
+  const profileRow = page.locator(".sidebar-account-row");
+  const contacts = page.locator('.sidebar-nav [data-view-tab="contacts"]');
+  await expect(profile).toBeInViewport({ ratio: 1 });
+  await expect(avatar).toBeInViewport({ ratio: 1 });
+  await expect(contacts).toBeVisible();
+  const avatarBox = await avatar.boundingBox();
+  const rowBox = await profileRow.boundingBox();
+  expect(Math.min(avatarBox.width, avatarBox.height)).toBeGreaterThanOrEqual(40);
+  expect(avatarBox.y - rowBox.y).toBeGreaterThanOrEqual(12);
+  const profileBox = await profile.boundingBox();
+  const sidebarBox = await page.locator("#app-sidebar").boundingBox();
+  expect(sidebarBox.y + sidebarBox.height - profileBox.y - profileBox.height).toBeGreaterThanOrEqual(14);
+  await expect(profile.getByText("Admin", { exact: true })).toBeHidden();
+  expect((await contacts.boundingBox()).height).toBeGreaterThanOrEqual(40);
+  await expect(page.locator("#sidebar-theme-options")).toBeInViewport({ ratio: 1 });
   await expect(toggle).toBeInViewport();
   await page.locator('[data-sidebar-section-toggle="planning"]').click();
   await page.locator('[data-view-tab="hospitations:dashboard"]').click();
@@ -3022,9 +3093,17 @@ test("Sidebar: Navigation und Konto bleiben bei kurzer Höhe erreichbar", async 
     return current.top >= nav.top - 1 && current.bottom <= nav.bottom + 1;
   })).toBe(true);
   await attachScreenshot(page, testInfo, "sidebar-compact-desktop");
+  await profile.click();
+  await expect(profile).toHaveAttribute("aria-current", "page");
+  await toggle.click();
+  await expect(page.locator(".app-shell")).toHaveClass(/is-sidebar-collapsed/);
+  const compactProfileBox = await profile.boundingBox();
+  const compactAvatarBox = await avatar.boundingBox();
+  expect(compactAvatarBox.y - compactProfileBox.y).toBeGreaterThanOrEqual(7);
+  expect(compactProfileBox.y + compactProfileBox.height - compactAvatarBox.y - compactAvatarBox.height).toBeGreaterThanOrEqual(7);
 });
 
-test("Sidebar: Mobiles Profilavatar entspricht der Größe der Kontoaktionen", async ({ page }, testInfo) => {
+test("Sidebar: Mobiler Kopf und geöffnete Navigation halten Marke, Aktionen und aktiven Eintrag sichtbar", async ({ page }, testInfo) => {
   test.skip(!testInfo.project.name.includes("mobile"), "Die mobile Sidebar wird im Mobile-Projekt geprüft.");
   await page.addInitScript(() => window.localStorage.setItem("versorgungs-kompass-sidebar-collapsed", "true"));
   await gotoAuthenticated(page, "/frontend/app/versorgungs-kompass.html#contacts", { role: "admin" });
@@ -3039,12 +3118,7 @@ test("Sidebar: Mobiles Profilavatar entspricht der Größe der Kontoaktionen", a
   await expect(page.locator(".sidebar-brand-word")).toHaveText("Mitmachen");
   await expect(page.locator(".sidebar-brand .brand-mark")).toHaveCount(1);
   await expect(page.locator(".sidebar-brand-copy, .sidebar-brand-kicker, .sidebar-brand strong")).toHaveCount(0);
-  await expect(page.locator(".sidebar-brand")).toHaveAttribute("aria-label", "#Mitmachen – zur Startseite");
-  expect(await page.evaluate(() => {
-    const toggle = document.querySelector("#sidebar-collapse-button");
-    const brand = document.querySelector(".sidebar-brand");
-    return brand?.previousElementSibling === toggle;
-  })).toBe(true);
+  await expect(page.locator(".sidebar-brand")).toHaveAccessibleName("#Mitmachen, Versorgungsübersicht und Module öffnen");
   const closedMobileLayout = await page.evaluate(() => {
     const sidebar = document.querySelector(".app-sidebar")?.getBoundingClientRect();
     const main = document.querySelector(".app-main")?.getBoundingClientRect();
@@ -3066,14 +3140,14 @@ test("Sidebar: Mobiles Profilavatar entspricht der Größe der Kontoaktionen", a
   expect(collapsedControlBox.width).toBe(44);
   expect(expandedControlBox.height).toBe(collapsedControlBox.height);
   expect(expandedControlBox.width).toBe(collapsedControlBox.width);
-  expect(Math.abs(expandedControlBox.x - collapsedControlBox.x)).toBeLessThanOrEqual(1);
-  expect(Math.abs(expandedControlBox.y - collapsedControlBox.y)).toBeLessThanOrEqual(1);
+  expect(expandedControlBox.x).toBeGreaterThan(collapsedControlBox.x);
   await expect(collapseButton.locator(".sidebar-collapse-label")).toBeHidden();
   await expect(collapseButton.locator(".sidebar-collapse-label")).toHaveText("Menü einklappen");
-  await expect(page.locator("#sidebar-user-badge")).toHaveCSS("width", "42px");
-  await expect(page.locator("#sidebar-user-badge")).toHaveCSS("height", "42px");
-  await expect(page.locator("#sidebar-notifications-button")).toHaveCSS("width", "42px");
-  await expect(page.locator("#sidebar-notifications-button")).toHaveCSS("height", "42px");
+  await expect(page.locator("#sidebar-user-badge")).toBeInViewport();
+  const bell = page.locator("#sidebar-notifications-button");
+  await expect(bell).toBeInViewport();
+  await expect(bell).toContainText("Benachrichtigungen");
+  await expect(page.locator("#sidebar-info-toggle")).toBeInViewport();
   await expect(page.locator('[data-sidebar-section="care"]')).toHaveClass(/is-expanded/);
   await expect(page.locator('[data-sidebar-section="stakeholders"]')).toHaveClass(/is-collapsed/);
   await expect(page.locator('[data-sidebar-section="planning"]')).toHaveClass(/is-collapsed/);
@@ -3084,11 +3158,11 @@ test("Sidebar: Mobiles Profilavatar entspricht der Größe der Kontoaktionen", a
   await expect(page.locator("#sidebar-administration-section")).toHaveCount(0);
   await expect(page.locator("#sidebar-import-button")).toHaveCount(0);
 
-  const moduleAccentColors = await page.locator("[data-sidebar-section] > .sidebar-section-toggle").evaluateAll((toggles) =>
-    toggles.map((toggle) => getComputedStyle(toggle).borderLeftColor)
-  );
-  expect(new Set(moduleAccentColors).size).toBe(4);
-  await expect(page.locator('[data-view-tab="contacts"]')).toHaveAttribute("aria-current", "page");
+  const currentPage = page.locator('[data-view-tab="contacts"]');
+  await expect(currentPage).toHaveAttribute("aria-current", "page");
+  const neighboringPage = page.locator('[data-view-tab="map"]');
+  const activeBackground = await currentPage.evaluate(node => getComputedStyle(node).backgroundColor);
+  expect(activeBackground).not.toBe(await neighboringPage.evaluate(node => getComputedStyle(node).backgroundColor));
   await expect(page.locator(".app-sidebar")).toHaveCSS("overflow-y", "hidden");
   await expect(page.locator(".sidebar-nav")).toHaveCSS("overflow-y", "auto");
 
@@ -3118,9 +3192,9 @@ test("Sidebar: Mobiles Profilavatar entspricht der Größe der Kontoaktionen", a
 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await expect(shell).toHaveClass(/is-sidebar-collapsed/);
-  await expect(collapseButton).toBeHidden();
-  await expect(page.locator("#sidebar-resize-handle")).toBeVisible();
-  await expect(page.locator("#sidebar-resize-handle")).toHaveAttribute("aria-valuenow", "76");
+  await expect(collapseButton).toBeVisible();
+  await expect(collapseButton).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator("#sidebar-resize-handle")).toBeHidden();
 });
 
 test("Suche: Versorgung filtert Karte und wird beim Modulwechsel geloescht", async ({ page }, testInfo) => {
@@ -3520,8 +3594,8 @@ test("Aktivitäten: globaler Kontaktverlauf rendert aufgeräumt und lädt vollst
   const activityUserSelectShell = page.locator('[data-select-type="activity-user"]');
   const activityRangeSelectShell = page.locator('[data-select-type="activity-range"]');
   await expect(activityKindSelectShell.locator(".custom-select-trigger__label")).toHaveText("Alle Kategorien");
-  await expect(activityUserSelectShell.locator(".custom-select-trigger__label .activity-user-filter-name")).toHaveText("Alle Nutzer");
-  await expect(activityUserSelectShell.locator(".custom-select-trigger__label .activity-user-filter-avatar")).toBeVisible();
+  await expect(activityUserSelectShell.locator(".custom-select-trigger__label .activity-user-filter-name")).toHaveText("Alle Owner");
+  await expect(activityUserSelectShell.locator(".custom-select-trigger__label .activity-user-filter-avatar")).toHaveCount(0);
   await expect(activityRangeSelectShell.locator(".custom-select-trigger__label")).toHaveText("Alle Zeiten");
   await activityKindSelectShell.locator(".custom-select-trigger").click();
   await expect(activityKindSelectShell.locator(".custom-select-panel")).toBeVisible();
@@ -3530,7 +3604,7 @@ test("Aktivitäten: globaler Kontaktverlauf rendert aufgeräumt und lädt vollst
   await activityUserSelectShell.locator(".custom-select-trigger").click();
   await expect(activityUserSelectShell.locator(".custom-select-panel")).toBeVisible();
   await expect(activityUserSelectShell.locator(".custom-select-option .activity-user-filter-avatar").first()).toBeVisible();
-  await activityUserSelectShell.locator(".custom-select-option", { hasText: "Alle Nutzer" }).click();
+  await activityUserSelectShell.locator(".custom-select-option", { hasText: "Alle Owner" }).click();
   await activityRangeSelectShell.locator(".custom-select-trigger").click();
   await expect(activityRangeSelectShell.locator(".custom-select-panel")).toBeVisible();
   await expect(activityRangeSelectShell.locator(".custom-select-option")).toHaveCount(4);
@@ -3542,50 +3616,21 @@ test("Aktivitäten: globaler Kontaktverlauf rendert aufgeräumt und lädt vollst
   await expect(page.locator("#activities-list .activity-category-icon").first()).toBeVisible();
   await expect(page.locator("#activities-list .activity-category-icon").first()).toHaveAttribute("title", "Stammdaten");
   await expect(page.locator("#activities-list .activity-origin")).toHaveCount(0);
-  await expect(page.locator("#activities-list .activity-entry-head time")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Verlauf", exact: true })).toBeVisible();
-  await expect(page.locator("#activities-list .activity-detail-meta time")).toHaveCount(36);
-  await expect(page.locator(".activity-contact-button")).toHaveCount(0);
-  await expect(page.locator("#activities-list .activity-entry-head .activity-actor-cell")).toHaveCount(0);
-  await expect(page.locator("#activities-list .activity-entry-head .activity-category-badge")).toHaveCount(0);
-  await expect(page.locator("#activities-list .activity-entry-head .activity-contact-name").first()).toHaveText("Aktivitätskontakt 1");
-  const firstContactName = page.locator("#activities-list .activity-entry-head .activity-contact-name").first();
-  if (testInfo.project.name.includes("mobile")) {
-    await expect(firstContactName).toBeHidden();
-  } else {
-    await expect(firstContactName).toBeVisible();
-  }
-  await expect(page.locator("#activities-list .activity-row-contact-avatar .avatar").first()).toBeVisible();
-  const eventAndAvatarShareOneLine = await page.locator("#activities-list .activity-entry-head").first().evaluate((row) => {
-    const title = row.querySelector(".activity-title").getBoundingClientRect();
-    const avatar = row.querySelector(".activity-row-contact-avatar").getBoundingClientRect();
-    return title.right <= avatar.left && Math.abs((title.top + title.bottom) / 2 - (avatar.top + avatar.bottom) / 2) <= 2;
-  });
-  expect(eventAndAvatarShareOneLine).toBe(true);
-  const firstDetailsButton = page.locator("#activities-list .activity-details-toggle").first();
-  await expect(firstDetailsButton).toBeVisible();
-  await expect(firstDetailsButton).toHaveAttribute("aria-expanded", "false");
-  await expect(page.locator("#activities-list .activity-detail-panel").first()).toBeHidden();
+  const first = page.locator("#activities-list .activity-item").first();
+  await expect(first.locator(".activity-entry-head time")).toContainText("Uhr");
+  await expect(first.locator(".activity-actor-name")).toBeVisible();
+  await expect(first.locator(".activity-row-contact .avatar")).toBeVisible();
+  await expect(first.locator(".activity-contact-name")).toHaveText("Aktivitätskontakt 1");
+  await expect(first.locator(".activity-contact-name")).toBeVisible();
+  await expect(first.locator(".contact-activity-mark")).toHaveAttribute("src", /versorgungs-kompass\/mark.svg$/);
+  const firstDetailsButton = first.getByRole("button", { name: /Details zu/ });
+  await expect(first.locator(".activity-detail-panel")).toBeHidden();
   await firstDetailsButton.click();
   await expect(firstDetailsButton).toHaveAttribute("aria-expanded", "true");
-  await expect(page.locator("#activities-list .activity-detail-panel").first()).toBeVisible();
-  await expect(page.locator("#activities-list .activity-detail-meta time").first()).toBeVisible();
-  await expect(page.locator("#activities-list .activity-detail-time").first()).toBeVisible();
-  await expect(page.locator("#activities-list .activity-detail-date").first()).toContainText("2026");
-  await expect(page.locator("#activities-list .activity-detail-clock").first()).toContainText("Uhr");
-  await expect(page.locator("#activities-list .activity-detail-panel .activity-contact-name")).toHaveCount(0);
-  await expect(page.locator("#activities-list .activity-detail-meta[aria-label='Zum Vorgang']").first()).toBeVisible();
-  const mobileContact = page.locator("#activities-list .activity-row-mobile-contact").first();
-  if (testInfo.project.name.includes("mobile")) {
-    await expect(mobileContact).toBeVisible();
-    await expect(mobileContact).toHaveText("Aktivitätskontakt 1");
-  } else {
-    await expect(mobileContact).toBeHidden();
-  }
-  await expect(page.locator("#activities-list .activity-actor-team").first()).toBeVisible();
-  await expect(page.locator("#activities-list .activity-actor-team").first()).toHaveText("Versorgung");
-  await expect(page.locator("#activities-list .activity-change-heading").first()).toHaveText("Geänderte Felder");
-  await expect(page.locator("#activities-list .history-change").first()).toBeVisible();
+  await expect(first.locator(".activity-detail-panel")).toBeVisible();
+  await expect(first.locator(".activity-field-comparison thead th")).toHaveText(["Angabe", "Vorher", "Nachher"]);
+  await expect(first.locator(".activity-detail-panel time, .activity-actor-team")).toHaveCount(0);
   await page.locator("#activities-list .activity-item").first().click();
   await expect(page.locator(".app-shell")).toHaveAttribute("data-active-view", "activities");
   await expect(page).toHaveURL(/#activities$/);
@@ -3616,7 +3661,10 @@ test("Aktivitäten: kanonischer Read-Pfad speist globalen und kontaktbezogenen V
         actor_id: "11111111-1111-4111-8111-111111111111",
         occurred_at: "2026-06-09T10:05:00.000Z",
         origin_type: "manual",
-        references: [{ type: "contact", id: "activity-contact-01", label: "Aktivitätskontakt 1" }],
+        references: [
+          { type: "contact", id: "activity-contact-01", label: "Aktivitätskontakt 1" },
+          { type: "organization", id: "test-praxis", label: "Testpraxis" }
+        ],
         changes: { status: { before: "", after: "Geplant" } },
         metadata: { entityLabel: "Test-Hospitation" },
         created_at: "2026-06-09T10:05:00.000Z"
@@ -3713,7 +3761,11 @@ test("Aktivitäten: kanonischer Read-Pfad speist globalen und kontaktbezogenen V
         occurred_at: "2026-06-09T09:59:00.000Z",
         origin_type: "manual",
         references: [{ type: "contact", id: "activity-contact-01", label: "Aktivitätskontakt 1" }],
-        changes: { city: { before: "Beispielstadt", after: "Musterstadt" } },
+        changes: {
+          city: { before: "Beispielstadt", after: "Musterstadt" },
+          specialty: { before: "", after: "Allgemeinmedizin" },
+          role: { before: "Praxisleitung", after: "" }
+        },
         metadata: { entityLabel: "Aktivitätskontakt 1" },
         created_at: "2026-06-09T09:59:00.000Z"
       }
@@ -3772,11 +3824,8 @@ test("Aktivitäten: kanonischer Read-Pfad speist globalen und kontaktbezogenen V
   await expect(withoutChangesItem.locator(".activity-details-toggle")).toBeEnabled();
   await expect(withoutChangesItem.locator(".history-change")).toHaveCount(0);
   await withoutChangesItem.locator(".activity-details-toggle").click();
-  await expect(withoutChangesItem.locator(".activity-detail-meta time")).toBeVisible();
-  const globalHospitationVisual = await page.locator('#activities-list .activity-row[data-activity-event-key="hospitation.created"]').evaluate((node) => ({
-    accent: getComputedStyle(node.querySelector(".activity-category-icon")).color,
-    icon: node.querySelector(".activity-category-icon svg")?.innerHTML || ""
-  }));
+  await expect(withoutChangesItem.locator(".activity-entry-head time")).toBeVisible();
+  await expect(withoutChangesItem.locator(".contact-activity-facts")).toContainText("Test-Einladung");
   const categoryVisuals = await page.locator("#activities-list .activity-row").evaluateAll((nodes) => {
     const byCategory = new Map();
     nodes.forEach((node) => {
@@ -3784,15 +3833,16 @@ test("Aktivitäten: kanonischer Read-Pfad speist globalen und kontaktbezogenen V
       if (!byCategory.has(key)) {
         byCategory.set(key, {
           label: node.querySelector(".activity-category-icon")?.title || "",
-          accent: getComputedStyle(node.querySelector(".activity-category-icon")).color,
-          hasIcon: Boolean(node.querySelector(".activity-category-icon svg"))
+          mark: node.querySelector(".contact-activity-mark")?.getAttribute("src") || "",
+          hasIcon: Boolean(node.querySelector(".activity-category-icon :is(svg, img)"))
         });
       }
     });
     return Object.fromEntries(byCategory);
   });
   expect(Object.keys(categoryVisuals).sort()).toEqual(["consent", "format", "hospitation", "master_data", "note_document", "ownership", "unknown"]);
-  expect(new Set(Object.values(categoryVisuals).map(({ accent }) => accent)).size).toBeGreaterThanOrEqual(5);
+  expect(categoryVisuals.hospitation.mark).toMatch(/hospitation\/mark.svg$/);
+  expect(categoryVisuals.format.mark).toMatch(/formate\/mark.svg$/);
   expect(Object.values(categoryVisuals).every(({ label, hasIcon }) => Boolean(label && hasIcon))).toBe(true);
 
   const categoryFilter = page.locator("#activity-kind-filter");
@@ -3812,16 +3862,54 @@ test("Aktivitäten: kanonischer Read-Pfad speist globalen und kontaktbezogenen V
   await expect(profileHospitation).toBeVisible();
   await expect(profileHospitation).toHaveClass(/history-item/);
   await expect(profileHospitation.locator(".activity-title")).toHaveText("Hospitation angelegt");
-  await expect(profileHospitation.locator(".activity-category-badge")).toHaveText("Hospitation");
-  await expect(profileHospitation.locator(".activity-category-icon")).toBeVisible();
-  const profileHospitationVisual = await profileHospitation.evaluate((node) => ({
-    accent: getComputedStyle(node.querySelector(".activity-category-icon")).color,
-    icon: node.querySelector(".activity-category-icon svg")?.innerHTML || ""
-  }));
-  expect(profileHospitationVisual).toEqual(globalHospitationVisual);
+  await expect(profileHospitation.locator(".contact-activity-mark")).toHaveAttribute("src", /brand\/modules\/hospitation\/mark\.svg$/);
+  await expect(profileHospitation.locator(".activity-actor-name")).toBeVisible();
+  await expect(profileHospitation.locator(".activity-actor-team, .activity-entry-head .activity-object-context")).toHaveCount(0);
   await profileHospitation.locator(".activity-details-toggle").click();
   await expect(profileHospitation.locator(".activity-detail-panel")).toBeVisible();
-  await expect(profileHospitation.locator(".history-value-label")).toHaveText(["Zeitpunkt", "Vorher", "Nachher"]);
+  const visitFacts = profileHospitation.locator(".contact-activity-facts");
+  await expect(visitFacts.getByText("Test-Hospitation", { exact: true })).toHaveCount(1);
+  await expect(visitFacts.locator("div").filter({ hasText: "Einrichtung" })).toContainText("Testpraxis");
+  await expect(profileHospitation.getByRole("row", { name: "Stand der Hospitation Ohne Angabe Geplant" })).toBeVisible();
+  await expect(profileRoot.locator('[data-activity-category="consent"] [data-activity-icon="consent"] svg')).toBeVisible();
+  const noteActivity = profileRoot.locator('[data-activity-event-key="note.created"]');
+  await expect(noteActivity.locator('[data-activity-icon="note"] svg')).toBeVisible();
+  await noteActivity.getByRole("button", { name: /Details zu/ }).click();
+  const noteDocument = noteActivity.getByRole("region", { name: "Notizdokument" });
+  await expect(noteDocument).toHaveAttribute("data-activity-note-id", "note-activity-test");
+  await expect(noteDocument).toContainText("Diese Notiz ist nicht mehr verfügbar.");
+  await expect(noteDocument).not.toContainText("Gespräch dokumentiert");
+  // With a readable reference the audit shows the recorded version, even after later edits.
+  await noteActivity.getByRole("button", { name: /Details zu/ }).click();
+  await page.evaluate(() => { window.dataService.loadContactNotes = async () => [{
+    id: "note-activity-test", contactId: "activity-contact-01", text: "Spätere Fassung",
+    createdAt: "2026-06-09T10:02:00.000Z", updatedAt: "2026-06-12T12:10:00.000Z"
+  }]; });
+  await noteActivity.getByRole("button", { name: /Details zu/ }).click();
+  await expect(noteDocument.getByRole("row", { name: "Notiztext Keine Notiz Gespräch dokumentiert" })).toBeVisible();
+  await expect(noteDocument).not.toContainText("Spätere Fassung");
+  await expect(profileRoot.locator('[data-activity-category="format"] .contact-activity-mark')).toHaveAttribute("src", /modules\/formate\/mark\.svg$/);
+  await expect(profileHospitation.locator(".history-value-label")).toHaveCount(0);
+  await expect(profileRoot.locator("#history-owner-filter option").nth(1)).toBeAttached();
+  const ownerButton = profileRoot.getByRole("button", { name: /Owner im Verlauf filtern/ });
+  await ownerButton.focus();
+  await ownerButton.press("End");
+  const ownerList = profileRoot.getByRole("listbox", { name: "Owner im Verlauf filtern" });
+  await expect(ownerList.getByRole("option").last()).toBeFocused();
+  await ownerList.getByRole("option").last().press("Enter");
+  await expect(ownerButton).toBeFocused();
+  await expect(ownerList).toBeHidden();
+  const update = profileRoot.locator('#history-timeline [data-activity-event-key="contact.updated"]');
+  await update.locator(".activity-details-toggle").click();
+  const comparison = update.getByRole("table", { name: "Geänderte Angaben" });
+  await expect(comparison.getByRole("columnheader")).toHaveText(["Angabe", "Vorher", "Nachher"]);
+  await expect(comparison.getByRole("row", { name: /Ort/ }).getByRole("cell")).toHaveText(["Beispielstadt", "Musterstadt"]);
+  await expect(comparison.getByRole("row", { name: /Fachrichtung/ }).getByRole("cell")).toHaveText(["Ohne Angabe", "Allgemeinmedizin"]);
+  await expect(comparison.getByRole("row", { name: /Rolle/ }).getByRole("cell")).toHaveText(["Praxisleitung", "Ohne Angabe"]);
+  const dimensions = await comparison.evaluate(table => [table.getBoundingClientRect().width, table.parentElement.clientWidth]);
+  expect(dimensions[0]).toBeLessThanOrEqual(dimensions[1] + 1);
+  await expect(profileHospitation.locator(".activity-entry-head time")).toBeVisible();
+  await expect(profileHospitation.locator(".activity-detail-panel time")).toHaveCount(0);
   await expect(profileRoot.locator('#history-filters [data-history-filter="hospitation"]')).toHaveText("Hospitation");
   await profileRoot.locator('#history-filters [data-history-filter="hospitation"]').click();
   await expect(profileRoot.locator('#history-timeline .activity-row:not([data-activity-category="hospitation"])')).toHaveCount(0);
@@ -3891,10 +3979,23 @@ test("Benachrichtigungen: Glocke öffnet Vorschau und Profil-Reiter rendert Inbo
 
   await openMobileSidebarIfNeeded(page);
   await expect(page.locator("#notification-count-care, #notification-count-formats, #notification-count-team")).toHaveCount(0);
-  await expect(page.locator("#notification-count-total")).toBeVisible();
-  await expect(page.locator("#notification-count-total")).toHaveText("2");
-  await expect(page.locator("#sidebar-notifications-button")).toHaveAttribute("aria-label", "Benachrichtigungen öffnen – 2 ungelesene Benachrichtigungen");
-  await page.locator("#sidebar-notifications-button").click();
+  const count = page.locator("#notification-count-total");
+  const bell = page.locator("#sidebar-notifications-button");
+  await expect(count).toBeVisible();
+  await expect(count).toHaveText("2");
+  await expect(bell).toHaveAccessibleName("Benachrichtigungen öffnen – 2 ungelesene Benachrichtigungen");
+  if (await page.evaluate(() => matchMedia("(min-width: 761px)").matches)) {
+    const toggle = page.locator("#sidebar-collapse-button");
+    const expandedBadge = await count.boundingBox();
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(bell).toBeInViewport();
+    await expect(count).toBeVisible();
+    await expect.poll(async () => (await count.boundingBox())?.width).toBeLessThan(expandedBadge.width);
+    await expect(bell).toHaveAccessibleName(/2 ungelesene Benachrichtigungen/);
+    await toggle.click();
+  }
+  await bell.click();
   await expect(page.locator("#notification-popover")).toBeVisible();
   await expect(page.locator("#notification-popover-close")).toBeFocused();
   await expect(page.locator("#notification-popover-title")).toHaveText("Benachrichtigungen");
@@ -3913,16 +4014,14 @@ test("Benachrichtigungen: Glocke öffnet Vorschau und Profil-Reiter rendert Inbo
   const previewContextBackgrounds = await page.locator("#notification-popover-list .notification-preview-item__context").evaluateAll((nodes) =>
     nodes.map((node) => getComputedStyle(node).backgroundColor)
   );
-  expect(previewContextBackgrounds.every((color) => color !== "rgba(0, 0, 0, 0)")).toBe(true);
-  expect(new Set(previewContextBackgrounds).size).toBeGreaterThanOrEqual(2);
+  expect(previewContextBackgrounds.every((color) => color === "rgba(0, 0, 0, 0)")).toBe(true);
+  expect(new Set(previewContextBackgrounds).size).toBe(1);
   await expect(contactPreview.locator(".notification-preview-item__icon--care")).toHaveCount(1);
   await expect(page.locator("#notification-popover-list .notification-preview-item__icon--planning")).toHaveCount(1);
   await expect(page.locator("#notification-popover-list .notification-preview-item__icon--product")).toHaveCount(0);
   await expect(page.locator("#notification-popover")).not.toContainText("Backend-Produktmeldung");
-  const previewIconColors = await page.locator("#notification-popover-list .notification-item__icon").evaluateAll((nodes) =>
-    nodes.map((node) => getComputedStyle(node).color)
-  );
-  expect(new Set(previewIconColors).size).toBeGreaterThanOrEqual(2);
+  await expect(contactPreview.locator(".notification-item__compass-mark")).toHaveAttribute("src", /versorgungs-kompass\/mark.svg$/);
+  await expect(page.locator(".notification-preview-item__icon--planning img")).toHaveAttribute("src", /hospitation\/mark.svg$/);
   const previewDates = await page.locator("#notification-popover-list .notification-preview-item__date").allTextContents();
   expect(previewDates).toHaveLength(2);
   previewDates.forEach((dateLabel) => expect(dateLabel).toMatch(/^\d{2}\.\d{2}\.\d{4}$/));
@@ -3965,11 +4064,10 @@ test("Benachrichtigungen: Glocke öffnet Vorschau und Profil-Reiter rendert Inbo
   await expect(page.locator("#sidebar-notifications-button")).toHaveClass(/is-active/);
   await expect(page.locator("#notifications-list .notification-item").first()).toBeVisible();
   await expect(page.locator("#profile-tab-notifications .profile-setting-toggle")).toBeVisible();
-  await expect(page.locator("#profile-tab-notifications > .profile-section").first()).toHaveAttribute("id", "profile-notification-channels");
+  await expect(page.locator("#profile-tab-notifications > .profile-section").last()).toHaveAttribute("id", "profile-notification-channels");
   await expect(page.locator("#profile-notifications")).toBeDisabled();
-  await expect(page.locator("#notifications-meta [data-notifications-total]")).toHaveText("2");
-  await expect(page.locator("#notifications-meta [data-notifications-unread]")).toHaveText("2");
-  await expect(page.locator("#notifications-heading")).toHaveText("Alle Benachrichtigungen");
+  await expect(page.locator("#notifications-meta")).toBeEmpty();
+  await expect(page.locator("#notifications-heading")).toHaveText("Ungelesene Benachrichtigungen");
   const notificationSelect = page.locator("#notifications-filter-select");
   const notificationSelectTrigger = notificationSelect.locator("..").locator(".custom-select-trigger");
   await expect(notificationSelectTrigger).toBeVisible();
@@ -4029,32 +4127,10 @@ test("Benachrichtigungen: Glocke öffnet Vorschau und Profil-Reiter rendert Inbo
   expect(contactCompassMarkBox.x).toBeLessThan(contactCategoryBox.x);
   expect(Math.abs((contactCompassMarkBox.y + (contactCompassMarkBox.height / 2)) - (contactCategoryBox.y + (contactCategoryBox.height / 2)))).toBeLessThanOrEqual(1);
   expect(contactDateBox.y).toBeLessThan(contactStatusBox.y);
-  if (testInfo.project.name === "chromium-mobile") {
-    const contactChevronBox = await contactItem.locator(".notification-item__chevron").boundingBox();
-    expect(contactChevronBox).not.toBeNull();
-    expect(contactStatusBox.width).toBeGreaterThanOrEqual(128);
-    expect(contactStatusBox.width).toBeLessThanOrEqual(134);
-    expect(Math.abs((contactStatusBox.x + (contactStatusBox.width / 2)) - (contactSummaryBox.x + (contactSummaryBox.width / 2)))).toBeLessThanOrEqual(1);
-    expect(contactTitleBox.y + contactTitleBox.height).toBeLessThanOrEqual(contactStatusBox.y - 6);
-    expect(contactChevronBox.x - (contactStatusBox.x + contactStatusBox.width)).toBeGreaterThanOrEqual(8);
-    expect(Math.abs((contactChevronBox.y + contactChevronBox.height) - (contactStatusBox.y + contactStatusBox.height))).toBeLessThanOrEqual(2);
-    expect(await contactItem.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
-  } else {
-    expect(Math.abs((contactDateBox.x + contactDateBox.width) - (contactStatusBox.x + contactStatusBox.width))).toBeLessThanOrEqual(1);
-  }
-  const contactDateBadgeStyle = await contactItem.locator(".notification-item__summary-date").evaluate((element) => {
-    const style = getComputedStyle(element);
-    return {
-      backgroundColor: style.backgroundColor,
-      borderRadius: Number.parseFloat(style.borderRadius),
-      borderStyle: style.borderStyle,
-      display: style.display
-    };
-  });
-  expect(["flex", "inline-flex"]).toContain(contactDateBadgeStyle.display);
-  expect(contactDateBadgeStyle.borderStyle).not.toBe("none");
-  expect(contactDateBadgeStyle.borderRadius).toBeGreaterThan(10);
-  expect(contactDateBadgeStyle.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+  expect(await contactItem.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+  const dateStyle = await contactItem.locator(".notification-item__summary-date").evaluate(element => getComputedStyle(element).borderStyle);
+  expect(dateStyle).toBe("none");
+  await expect(contactItem.locator(".notification-unread-dot")).toBeVisible();
   await expect(contactItem.locator(".notification-item__details")).toBeHidden();
   await expect(contactItem.locator(".notification-item__text")).toBeHidden();
   await expect(contactItem.locator(".notification-item__actions")).toBeHidden();
@@ -4088,6 +4164,25 @@ test("Benachrichtigungen: Glocke öffnet Vorschau und Profil-Reiter rendert Inbo
   await expect(page.locator("#notifications-meta [data-notifications-total]")).toHaveText("1");
   await expect(page.locator("#notifications-meta [data-notifications-unread]")).toHaveText("1");
   await page.locator("#notifications-filter-select").selectOption("all");
+  let releaseRequest;
+  let notifyRequest;
+  const hold = new Promise(resolve => { releaseRequest = resolve; });
+  const started = new Promise(resolve => { notifyRequest = resolve; });
+  await page.route("**/api/notifications?*", async route => {
+    if (new URL(route.request().url()).searchParams.get("context") === "organizations") {
+      notifyRequest();
+      await hold;
+    }
+    await route.fallback();
+  });
+  await page.locator("#notifications-filter-select").selectOption("organizations");
+  await started;
+  try {
+    await page.locator("#notifications-filter-select").selectOption("all");
+    await expect(page.locator("#notifications-list .notification-item")).toHaveCount(3);
+  } finally {
+    releaseRequest();
+  }
   await expect(page.locator("#notifications-heading")).toHaveText("Alle Benachrichtigungen");
   await expect(page.locator("#notifications-list .notification-item")).toHaveCount(3);
   await expect(page.locator("#notifications-meta [data-notifications-total]")).toHaveText("3");
@@ -4107,7 +4202,11 @@ test("Benachrichtigungen: Glocke öffnet Vorschau und Profil-Reiter rendert Inbo
   await expect(firstProductItem.locator(".notification-item__compass-mark")).toHaveAttribute("src", "../../public/brand/mitmachen/mark.svg");
   await expect(firstProductItem.locator(".notification-item__category")).toHaveText("Produkt");
   await expect(firstProductItem.locator(".notification-item__summary-status")).toHaveText("Information");
-  await expect(firstProductItem.locator(".notification-item__summary-date")).toHaveText(/^\d{2}\.\d{2}\.\d{4}$/);
+  await expect(firstProductItem.locator(".notification-item__summary-date")).toHaveText(/^\d{1,2}\. [^ ]+ 20\d{2}$/);
+  await firstProductItem.locator("[data-notification-details-toggle]").click();
+  await firstProductItem.locator("[data-open-notification]").click();
+  await expect(page.locator('[data-app-info-tab="changelog"]')).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Escape");
   await expect(page.locator("#notifications-list")).not.toContainText("Backend-Produktmeldung");
   await expect(page.locator("#notifications-mark-all-read")).toBeHidden();
   await page.locator("#notifications-filter-select").selectOption("unread");
@@ -4118,8 +4217,7 @@ test("Benachrichtigungen: Glocke öffnet Vorschau und Profil-Reiter rendert Inbo
   expect(backendFixture.notifications.find((item) => item.id === "visual-notification-backend-product")?.readAt).toBe("");
   await expect(page.locator("#notifications-list .notifications-empty")).toBeVisible();
   await expect(page.locator("#notification-count-total")).toBeHidden();
-  await expect(page.locator("#notifications-meta [data-notifications-total]")).toHaveText("0");
-  await expect(page.locator("#notifications-meta [data-notifications-unread]")).toHaveText("0");
+  await expect(page.locator("#notifications-meta")).toBeEmpty();
   await expect(page.locator('#notifications-filter-select option[value="all"]')).toHaveText(/^Alle\s*\(3\)$/);
   await expect(page.locator('#notifications-filter-select option[value="unread"]')).toHaveText(/^Ungelesen\s*\(0\)$/);
   await page.locator("#notifications-filter-select").selectOption("all");
@@ -4838,6 +4936,37 @@ test("Dubletten: Admin-Ansichten bleiben im jeweiligen Tab", async ({ page }, te
   await expect(page.locator("#new-expert-organization-button")).toBeVisible();
 });
 
+test("Kontaktprofil: Der Suchhinweis bleibt auch bei einer verspäteten Antwort geschlossen", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name.includes("mobile"), "Mobil öffnet sich die eigenständige Profilseite.");
+  await gotoAuthenticated(page, "/frontend/app/versorgungs-kompass.html#contacts");
+  const name = (await page.locator("#contact-list .row .contact-name-button").first().innerText()).trim();
+  const pattern = "**/api/contact-content-search?**";
+  let release;
+  const resume = new Promise((resolve) => { release = resolve; });
+  await page.route(pattern, async (route) => {
+    await resume;
+    await route.fulfill({ json: { items: [] } });
+  });
+  const pending = page.waitForRequest(pattern);
+  const results = page.locator("#contact-content-search-results");
+  try {
+    await page.locator("#search").fill(name);
+    await pending;
+    await expect(results).toBeVisible();
+    await page.locator("#contact-list .row").first().click();
+    await expect(page.locator("#detail-drawer.is-open")).toBeVisible();
+    await expect(results).toBeHidden();
+    const completed = page.waitForEvent("requestfinished", req => req.url().includes("/api/contact-content-search?"));
+    release();
+    await completed;
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await expect(results).toBeHidden();
+    await expect(page.locator("#detail-panel")).toHaveCSS("border-left-width", "3px");
+  } finally {
+    release();
+  }
+});
+
 test("Kontaktprofil: Detailpanel oeffnet im Lesemodus", async ({ page }, testInfo) => {
   // Der Roundtable im Testbestand soll als kommendes Format erscheinen.
   await page.clock.setFixedTime(new Date("2026-09-01T12:00:00.000Z"));
@@ -4878,16 +5007,15 @@ test("Kontaktprofil: Detailpanel oeffnet im Lesemodus", async ({ page }, testInf
     await page.keyboard.press("Home");
     await expect(page.locator('#detail-drawer [data-detail-tab="overview"]')).toHaveAttribute("aria-selected", "true");
     await expect(page.locator("#detail-drawer #detail-overview")).toHaveAttribute("role", "tabpanel");
-    await expect(page.locator("#detail-drawer .detail-more")).not.toHaveAttribute("open", "");
-    await expect(page.locator("#detail-drawer .detail-more .detail-mini-map")).toBeHidden();
-    await page.locator("#detail-drawer .detail-more > summary").click();
-    await expect(page.locator("#detail-drawer .detail-more .detail-mini-map")).toBeVisible();
-    await page.locator("#detail-drawer .detail-more > summary").click();
-    await expect(page.locator("#detail-drawer .detail-more .detail-mini-map")).toBeHidden();
+    const mapSection = page.locator("#detail-drawer .contact-location-map");
+    await expect(page.locator("#detail-overview").getByText("Bundesland", { exact: true })).toBeVisible();
+    await expect(mapSection.locator(".detail-mini-map")).toBeVisible();
+    await expect(mapSection.locator("summary")).toHaveCount(0);
     const participationSummary = page.locator("#detail-drawer [data-participation-summary]");
     await expect(participationSummary.locator("[data-participation-summary-item]")).toHaveCount(2);
-    await expect(participationSummary.locator("[data-participation-summary-item='hospitations']")).toContainText("Noch keine Hospitation geplant");
-    await expect(participationSummary.locator("[data-participation-summary-item='formats'] .format-profile__type-badge")).toBeVisible();
+    await expect(participationSummary.locator("[data-participation-summary-item='hospitations']")).toContainText("Keine bisherigen Hospitationen");
+    await expect(participationSummary.locator("[data-participation-summary-item='formats'] img")).toBeVisible();
+    await expect(participationSummary.locator("time")).toHaveCount(0);
     await expect(participationSummary.locator(".detail-line")).toHaveCount(0);
     await expect(page.locator("#detail-drawer [data-hospitation-profile-section]")).toHaveCount(0);
     await expect(page.locator("#detail-drawer [data-format-profile-section]")).toHaveCount(0);
@@ -4905,16 +5033,16 @@ test("Kontaktprofil: Detailpanel oeffnet im Lesemodus", async ({ page }, testInf
     await expect(page.locator("#detail-drawer .hospitation-profile-summary__item")).toHaveCount(0);
     await expect(page.locator("#detail-drawer [data-hospitation-profile-section]")).not.toContainText("Dokumentation");
     await expect(page.locator("#detail-drawer [data-hospitation-profile-section]")).not.toContainText("Follow-ups");
-    await expect(page.locator("#detail-drawer [data-hospitation-profile-action='list']")).toHaveText("Alle Hospitationen anzeigen");
+    await expect(page.locator("#detail-drawer [data-hospitation-profile-action='list']")).toHaveText("Zum Modul Hospitation");
     await attachScreenshot(page, testInfo, "kontaktprofil-beteiligung-drawer-hospitationen", { fullPage: false });
     await page.locator('#detail-drawer [data-detail-tab="formats"]').click();
     await expect(page.locator("#detail-drawer [data-format-profile-section]")).toBeVisible();
     await expect(page.locator("#detail-drawer [data-format-profile-status]")).toHaveCount(0);
     await expect(page.locator("#detail-drawer [data-format-profile-action='edit-status']")).toHaveCount(0);
-    await expect(page.locator("#detail-drawer [data-format-profile-action='list']")).toHaveText("Alle Formate anzeigen");
+    await expect(page.locator("#detail-drawer [data-format-profile-action='list']")).toHaveText("Zum Modul Formate");
     const formatSection = page.locator("#detail-drawer [data-format-profile-section]");
-    await expect(formatSection.locator(".format-profile__type-badge").first()).toBeVisible();
-    await expect(formatSection.locator(".profile-date-badge--format").first()).toBeVisible();
+    await expect(formatSection.locator(".format-profile__type-badge")).toHaveCount(0);
+    await expect(formatSection.locator(".contact-appointment-date").first()).toBeVisible();
     await attachScreenshot(page, testInfo, "kontaktprofil-beteiligung-drawer-formate", { fullPage: false });
     await expect(page.locator("#detail-drawer #detail-edit")).toHaveCount(0);
     await expect(page.locator("#detail-drawer .detail-section-edit[data-detail-edit-section='overview']")).toHaveText("Stammdaten bearbeiten");
@@ -4946,12 +5074,10 @@ test("Kontaktprofil: Detailpanel oeffnet im Lesemodus", async ({ page }, testInf
     await contactOwnerControl.getByRole("button", { name: "Speichern" }).click();
     await expect(contactOwnerControl.locator("[data-detail-owner-picker]")).toBeHidden();
     if (contactOwnerPickerCount > 1) {
-      await expect(contactOwnerControl.locator(".profile-owner-control__badge .owner-badge")).toHaveCount(2);
-      const ownerLabels = await contactOwnerControl.locator(".profile-owner-control__badge .owner-badge__label").allTextContents();
-      expect(ownerLabels.every((label) => label.trim().length > 0)).toBe(true);
-    }
-    if (contactOwnerPickerCount > 2) {
-      await expect(contactOwnerControl.locator(".profile-owner-control__badge .owner-badge-more")).toHaveText("+1");
+      await expect(contactOwnerControl.locator(".profile-owner-control__badge .owner-badge")).toHaveCount(Math.min(3, contactOwnerPickerCount));
+      const labels = await contactOwnerControl.locator(".owner-badge__label").allTextContents();
+      expect(labels.every((label) => label.trim().length > 0)).toBe(true);
+      await expect(contactOwnerControl.locator(".owner-badge-more")).toHaveCount(0);
     }
     await expect(page.locator("#detail-drawer .detail-overflow-actions")).toBeVisible();
     await expect(page.locator("#detail-drawer #detail-delete")).toBeHidden();
@@ -5027,16 +5153,17 @@ test("Kontaktprofil: naechste Hospitation zeigt Datum und Owner kompakt", async 
   const section = page.locator("#detail-drawer [data-hospitation-profile-section]");
 
   await expect(section.locator(".hospitation-profile-record--next")).toHaveClass(/has-entry/);
-  await expect(section.locator(".hospitation-profile-record--next")).toContainText("Nächste Hospitation");
-  await expect(section.locator(".hospitation-profile-next__date")).toHaveText("15.08.2099");
+  await expect(section.getByRole("heading", { name: "Kommende Termine" })).toBeVisible();
+  await expect(section.locator(".hospitation-profile-record--next .contact-appointment-hours")).toHaveText("12:30 bis 14:00 Uhr");
+  await expect(section.locator(".hospitation-profile-next__date")).toHaveText("15. August 2099");
   await expect(section.locator(".hospitation-profile-next__date")).not.toContainText(":");
-  await expect(section.locator(".hospitation-profile-record--next .hospitation-profile-record__copy > .hospitation-profile-next__date")).toBeVisible();
-  await expect(section.locator(".hospitation-profile-record--next .hospitation-profile-record__actions .owner-badge__avatar")).toHaveCount(1);
-  await expect(section.locator(".hospitation-profile-record--next [data-hospitation-profile-action='open']")).toHaveText("Öffnen");
+  await expect(section.locator(".hospitation-profile-record--next .contact-appointment-schedule .hospitation-profile-next__date")).toBeVisible();
+  await expect(section.locator(".hospitation-profile-record--next .contact-appointment-owner .owner-badge__avatar")).toHaveCount(0);
+  await expect(section.locator(".hospitation-profile-record--next [data-hospitation-profile-action='open']")).toHaveText("Details");
   await expect(section.locator("[data-hospitation-profile-action='request']")).toHaveText("Neue Hospitation planen");
-  await expect(section.locator("[data-hospitation-profile-action='list']")).toHaveText("Alle Hospitationen anzeigen");
+  await expect(section.locator("[data-hospitation-profile-action='list']")).toHaveText("Zum Modul Hospitation");
   await expect(section.locator("[data-hospitation-profile-action='booking']")).toHaveCount(0);
-  await expect(section).not.toContainText("Dokumentation");
+  await expect(section).not.toContainText("Dokumentation", { useInnerText: true });
   await expect(section).not.toContainText("Follow-ups");
 
   await attachScreenshot(page, testInfo, "kontaktprofil-naechste-hospitation");
@@ -5055,24 +5182,24 @@ test("Kontaktprofil: bisherige Hospitationen sind statuskorrekt, sortiert und mo
   const section = root.locator("[data-hospitation-profile-section]");
   const history = section.locator("[data-hospitation-profile-history]");
 
-  await expect(section.locator(".hospitation-profile-next__date")).toHaveText("15.08.2099");
-  await expect(history).toContainText("Bisherige Hospitationen");
+  await expect(section.locator(".hospitation-profile-next__date")).toHaveText("15. August 2099");
+  await expect(history).toContainText("Vergangene Termine");
   await expect(history).not.toContainText("Neueste zuerst");
   const primaryHistory = history.locator("[data-hospitation-profile-history-list]").first().locator(":scope > [data-hospitation-profile-history-id]");
   await expect(primaryHistory).toHaveCount(2);
   await expect(primaryHistory.locator(".hospitation-profile-history__date")).toHaveText([
-    "20.06.2026",
-    "12.05.2026"
+    "20. Juni 2026",
+    "12. Mai 2026"
   ]);
-  await expect(primaryHistory.locator(".hospitation-status-badge")).toHaveCount(0);
+  await expect(primaryHistory.locator(".contact-appointment-status")).toHaveCount(0);
   await expect(primaryHistory.first()).toContainText("History Admin");
-  await expect(primaryHistory.first()).not.toContainText("Praxis Verlauf");
-  await expect(primaryHistory.first()).not.toContainText("Praxisablauf verstehen");
+  await expect(primaryHistory.locator(".hospitation-profile-record__copy > strong")).toHaveText(["Praxis Verlauf", "Praxis Verlauf"]);
+  await expect(primaryHistory.first().locator("[data-appointment-details]")).toBeHidden();
   await expect(primaryHistory.first()).not.toContainText("Dokumentation: Dokumentiert");
-  await expect(primaryHistory.locator(".profile-date-badge--hospitation")).toHaveCount(2);
-  await expect(primaryHistory.first().locator(".hospitation-profile-record__copy > .hospitation-profile-history__date")).toBeVisible();
-  await expect(primaryHistory.first().locator(".hospitation-profile-record__actions .owner-badge__avatar")).toHaveCount(1);
-  await expect(primaryHistory.getByRole("button", { name: "Öffnen", exact: true })).toHaveCount(2);
+  await expect(primaryHistory.locator(".contact-appointment-date")).toHaveCount(2);
+  await expect(primaryHistory.first().locator(".contact-appointment-schedule .hospitation-profile-history__date")).toBeVisible();
+  await expect(primaryHistory.first().locator(".contact-appointment-owner .owner-badge__avatar")).toHaveCount(0);
+  await expect(primaryHistory.getByRole("button", { name: "Details", exact: true })).toHaveCount(2);
   await expect(history.locator('[data-hospitation-profile-history-id="history-cancelled"]')).toHaveCount(0);
   await expect(history.locator('[data-hospitation-profile-history-id="history-past-scheduled"]')).toHaveCount(0);
   await expect(history.locator('[data-hospitation-profile-history-id="history-future-documented"]')).toHaveCount(0);
@@ -5084,7 +5211,7 @@ test("Kontaktprofil: bisherige Hospitationen sind statuskorrekt, sortiert und mo
   await expect(more.locator('[data-hospitation-profile-history-id="history-archived"]')).toHaveAttribute("data-hospitation-profile-phase", "archived");
   await expect(more.locator('[data-hospitation-profile-history-id="history-archived"]')).toBeVisible();
   await expect(more.locator('[data-hospitation-profile-history-id="history-older-documented"]')).toBeVisible();
-  const dateBadgeLeftEdges = await section.locator(".hospitation-profile-record:visible .profile-date-badge--hospitation").evaluateAll((badges) => badges.slice(0, 3).map((badge) => Math.round(badge.getBoundingClientRect().left)));
+  const dateBadgeLeftEdges = await section.locator(".hospitation-profile-record:visible .contact-appointment-date").evaluateAll((badges) => badges.slice(0, 3).map((badge) => Math.round(badge.getBoundingClientRect().left)));
   expect(Math.max(...dateBadgeLeftEdges) - Math.min(...dateBadgeLeftEdges)).toBeLessThanOrEqual(2);
 
   await expectNoHorizontalOverflow(page, isMobile ? "#person-profile-body" : "#detail-drawer");
@@ -5106,7 +5233,7 @@ test("Kontaktprofil: Hospitations-Ladefehler ist kein Leerzustand", async ({ pag
   await expect(history).not.toContainText("Noch keine bisherigen Hospitationen");
 });
 
-test("Kontaktprofil: bestehende Hospitation öffnet direkt; Gesamtliste übernimmt Kontaktfilter", async ({ page }, testInfo) => {
+test("Kontaktprofil: Termindetails und Planung öffnen am Kontakt, der Modulwechsel erhält den Kontaktfilter", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name.includes("mobile"), "Direktaktionen einmal im Desktop-Drawer prüfen");
   await gotoAuthenticated(page, "/frontend/app/versorgungs-kompass.html#contacts", {
     role: "admin",
@@ -5119,26 +5246,61 @@ test("Kontaktprofil: bestehende Hospitation öffnet direkt; Gesamtliste übernim
   const documented = root.locator('[data-hospitation-profile-history-id="history-documented"]');
   await expect(root).toHaveClass(/is-open/);
   await expect(documented).toBeVisible();
-  await documented.getByRole("button", { name: "Öffnen", exact: true }).click();
-  const editor = page.locator("#hospitation-editor-drawer");
-  await expect(editor).toHaveClass(/is-open/);
-  await expect(editor).toHaveAttribute("data-hospitation-editor-mode", "documentation");
-  await expect(editor.locator('[data-hospitation-editor-panel="overview"]')).toBeVisible();
-  await editor.locator("#hospitation-editor-close").click();
-  await expect(editor).toHaveAttribute("aria-hidden", "true");
+  await documented.getByRole("button", { name: "Details", exact: true }).click();
+  await expect(documented.locator("[data-appointment-details]")).toBeVisible();
+  await expect(page.locator("#hospitation-editor-drawer")).not.toHaveClass(/is-open/);
+  const recordLink = documented.getByRole("link", { name: /Im Modul Hospitation bearbeiten/ });
+  await expect(recordLink).toHaveAttribute("target", "_blank");
+  const recordUrl = await recordLink.evaluate(anchor => anchor.href);
+  const popupOpened = page.waitForEvent("popup");
+  await recordLink.click();
+  const recordPage = await popupOpened;
+  await expect(root.locator('[data-detail-tab="hospitations"]')).toHaveAttribute("aria-selected", "true");
+  await gotoAuthenticated(recordPage, recordUrl, { role: "admin", backendFixtureScript: hospitationProfileBackendFixtureScript() });
+  const editingRecord = recordPage.locator("#hospitation-editor-drawer");
+  await expect(editingRecord).toHaveClass(/is-open/);
+  await expect(editingRecord).toHaveAttribute("data-hospitation-editor-mode", "documentation");
+  await expect(editingRecord).toContainText("Ablauf und Übergaben dokumentiert.");
+  await recordPage.close();
+  await documented.getByRole("button", { name: "Schließen" }).click();
+  await expect(documented.locator("[data-appointment-details]")).toBeHidden();
+  await root.locator('[data-hospitation-profile-action="request"]').click();
+  const plan = root.locator("[data-contact-visit-plan]");
+  await expect(plan).toBeVisible();
+  await expect(plan).toContainText("Anna Verlauf");
+  await plan.getByRole("button", { name: "Tag im Kalender wählen" }).click();
+  const month = plan.locator("[data-visit-calendar]");
+  await expect(month).toBeVisible();
+  await month.getByRole("button", { name: "Nächster Monat" }).click();
+  const nextDay = month.locator("[data-calendar-day]").first();
+  const nextDate = await nextDay.getAttribute("data-calendar-day");
+  await nextDay.press("Enter");
+  await expect(plan.locator("[name=scheduledOn]")).toHaveValue(nextDate);
+  await expect(month).toBeHidden();
+  await expect(plan.locator(".contact-visit-owner .custom-select-trigger")).toBeVisible();
+  await plan.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(plan).toBeHidden();
   await expect(root).toHaveClass(/is-open/);
-  await expect(root.locator(".profile-action-menu")).toHaveCount(0);
 
-  await root.locator('[data-hospitation-profile-action="list"]').click();
-  await expect(page.locator(".app-shell")).toHaveAttribute("data-active-view", "hospitations");
-  const contextFilter = page.locator("#hospitation-list [data-hospitation-context-filter]");
+  const link = root.locator('[data-hospitation-profile-action="list"]');
+  await expect(link).toHaveAttribute("target", "_blank");
+  const destination = await link.evaluate(anchor => anchor.href);
+  const popupReady = page.waitForEvent("popup");
+  await link.click();
+  const modulePage = await popupReady;
+  await expect(root).toHaveClass(/is-open/);
+  await expect(root.locator('[data-detail-tab="hospitations"]')).toHaveAttribute("aria-selected", "true");
+  await gotoAuthenticated(modulePage, destination, { role: "admin", backendFixtureScript: hospitationProfileBackendFixtureScript() });
+  await expect(modulePage.locator(".app-shell")).toHaveAttribute("data-active-view", "hospitations");
+  const contextFilter = modulePage.locator("#hospitation-list [data-hospitation-context-filter]");
   await expect(contextFilter).toBeVisible();
   await expect(contextFilter).toContainText("Gefiltert nach Kontakt: Anna Verlauf");
-  await expect(page.locator("#hospitation-list")).toContainText("Anna Verlauf");
-  await expect(page.locator("#hospitation-list")).not.toContainText("Berta Andere");
+  await expect(modulePage.locator("#hospitation-list")).toContainText("Anna Verlauf");
+  await expect(modulePage.locator("#hospitation-list")).not.toContainText("Berta Andere");
   await contextFilter.getByRole("button", { name: "Filter aufheben" }).click();
-  await expect(page.locator("#hospitation-list [data-hospitation-context-filter]")).toHaveCount(0);
-  await expect(page.locator("#hospitation-list")).toContainText("Berta Andere");
+  await expect(modulePage.locator("#hospitation-list [data-hospitation-context-filter]")).toHaveCount(0);
+  await expect(modulePage.locator("#hospitation-list")).toContainText("Berta Andere");
+  await modulePage.close();
 });
 
 test("Kontaktprofil: direkter Deeplink rendert Profilseite", async ({ page }) => {
@@ -5153,6 +5315,56 @@ test("Kontaktprofil: direkter Deeplink rendert Profilseite", async ({ page }) =>
   await expect(page.locator("#search")).toBeHidden();
 });
 
+test("Kontaktprofil: Organisation bleibt über ihre ID eindeutig und die Standortkarte passt zum Bildschirm", async ({ page }, testInfo) => {
+  const backendFixture = createProtectedBackendFixture({ role: "admin" });
+  const [original, target] = backendFixture.organizations;
+  const contact = backendFixture.contacts[0];
+  Object.assign(contact, { organizationId: target.id, organization: original.name });
+  const mobile = testInfo.project.name.includes("mobile");
+  if (!mobile) await page.setViewportSize({ width: 1280, height: 800 });
+  await gotoAuthenticated(page, "/frontend/app/versorgungs-kompass.html#contacts", { backendFixture });
+  const row = page.locator(`#contact-list [data-id="${contact.id}"]`);
+  await expect(row.locator(mobile ? ".mobile-contact-organization" : ".cell--organization")).toContainText(target.name);
+  await row.click();
+  const root = page.locator(mobile ? "#person-profile-body" : "#detail-drawer");
+  const link = root.locator("[data-open-linked-organization]");
+  await expect(link).toHaveText(target.name);
+  await expect(link).toHaveAttribute("data-open-linked-organization", target.id);
+  const fields = await root.locator("[data-basic-rows]").boundingBox();
+  const map = await root.locator(".contact-location-map").boundingBox();
+  if (mobile) {
+    expect(map.y).toBeGreaterThanOrEqual(fields.y + fields.height - 1);
+  } else {
+    expect(map.x).toBeGreaterThan(fields.x + fields.width - 1);
+    for (const viewport of [{ width: 1280, height: 800 }, { width: 1366, height: 768 }]) {
+      await page.setViewportSize(viewport);
+      const modules = root.locator("[data-participation-summary] .participation-summary-card");
+      await expect(modules).toHaveCount(3);
+      const rows = root.locator("[data-basic-rows] .detail-line");
+      const firstRow = await rows.first().boundingBox();
+      const lastRow = await rows.last().boundingBox();
+      const firstModule = await modules.first().boundingBox();
+      expect(firstRow.height).toBeGreaterThanOrEqual(40);
+      expect(firstModule.y).toBeGreaterThanOrEqual(lastRow.y + lastRow.height);
+      await expect(root.locator(".contact-location-map figcaption")).toHaveCount(0);
+      await expect(rows.filter({ hasText: "Primärsysteme" })).toHaveCount(0);
+    }
+  }
+  await root.getByRole("button", { name: "Stammdaten bearbeiten" }).click();
+  const options = root.locator('select[data-detail-field="organizationId"]');
+  await expect(options).toHaveValue(target.id);
+  await expect(root.locator('[data-detail-field="organization"]')).toHaveCount(0);
+  await options.selectOption(original.id, { force: true });
+  const written = page.waitForRequest(request => request.method() === "PATCH" && request.url().endsWith(`/api/contacts/${contact.id}`));
+  await root.getByRole("button", { name: "Änderungen speichern" }).click();
+  const patch = (await written).postDataJSON();
+  expect(patch.organizationId).toBe(original.id);
+  expect(patch.organization).toBe(original.name);
+  await expect(link).toHaveText(original.name);
+  await expect(link).toHaveAttribute("data-open-linked-organization", original.id);
+});
+
+
 test("Kontaktprofil: bereichsbezogene Bearbeitung bleibt eindeutig", async ({ page }, testInfo) => {
   await gotoAuthenticated(page, "/frontend/app/versorgungs-kompass.html#contacts", { role: "admin" });
 
@@ -5160,17 +5372,35 @@ test("Kontaktprofil: bereichsbezogene Bearbeitung bleibt eindeutig", async ({ pa
   await page.locator("#contact-list .row, #contact-list .mobile-contact-card").first().click();
   const root = page.locator(isMobile ? "#person-profile-body" : "#detail-drawer");
 
+  const overview = root.locator("#detail-overview");
+  const readLabels = await overview.locator("[data-basic-rows] .detail-line__label").allTextContents();
+  const originalTitle = await root.locator(".detail-profile-copy h3").innerText();
   await root.getByRole("button", { name: "Stammdaten bearbeiten" }).click();
-  await expect(root.locator('.detail-profile-copy [data-detail-field="name"]')).toBeVisible();
+  const fieldLabels = await overview.locator("[data-inline-editor] [data-basic-rows] .detail-line__label").allTextContents();
+  expect(fieldLabels.map(text => text.trim())).toEqual(readLabels.map(text => text.trim()));
+  await overview.locator('[data-detail-field="name"]').fill("Entwurf nicht übernehmen");
+  await expect(root.locator('#detail-overview [data-detail-field="name"]')).toBeVisible();
+  await expect(root.locator('#detail-overview [data-detail-field="owner"]')).toHaveCount(0);
+  await expect(root.locator('#detail-overview [data-participation-summary]')).toBeVisible();
+  await expect(root.locator('#detail-overview .detail-section-head #detail-save-edit')).toBeVisible();
   await expect(root.getByRole("button", { name: "Änderungen speichern" })).toBeVisible();
   await expect(root.locator('[data-detail-tab="contact"]')).toBeDisabled();
   await root.getByRole("button", { name: "Abbrechen" }).click();
+
+  await expect(root.locator(".detail-profile-copy h3")).toHaveText(originalTitle);
+  await expect(overview.locator("[data-inline-editor]")).toHaveCount(0);
 
   await root.locator('[data-detail-tab="contact"]').click();
   await root.getByRole("button", { name: "Kontaktwege bearbeiten" }).click();
   await expect(root.locator('#detail-contactways [data-detail-field="email"]')).toBeVisible();
   await expect(root.locator('.detail-profile-copy [data-detail-field="name"]')).toHaveCount(0);
   await expect(root.locator('[data-detail-tab="overview"]')).toBeDisabled();
+  const channels = root.locator("#detail-contactways");
+  await channels.locator('[data-detail-field="phone"]').fill("+49 30 555 0104");
+  await channels.locator(".detail-section-head #detail-save-edit").click();
+  await expect(channels.locator('[data-inline-editor]')).toHaveCount(0);
+  await expect(channels.locator('a[href="tel:+49 30 555 0104"]')).toHaveText("+49 30 555 0104");
+  await expect(root.locator('[data-detail-tab="overview"]')).toBeEnabled();
 });
 
 test("Kontaktprofil: Einwilligungen sind zweckbezogen und per Tastatur dokumentierbar", async ({ page }, testInfo) => {
@@ -5201,12 +5431,11 @@ test("Kontaktprofil: Einwilligungen sind zweckbezogen und per Tastatur dokumenti
   await expect(root.locator(".consent-overview-editor:visible")).toHaveCount(0);
   const statusGeometry = await statusRows.evaluateAll((rows) => rows.map((row) => {
     const box = row.getBoundingClientRect();
-    const icon = row.querySelector(".consent-status-row__icon")?.getBoundingClientRect();
-    return { top: box.top, bottom: box.bottom, iconLeft: icon?.left || 0 };
+    return { top: box.top, bottom: box.bottom };
   }));
   expect(statusGeometry[1].top).toBeGreaterThanOrEqual(statusGeometry[0].bottom - 1);
   expect(statusGeometry[2].top).toBeGreaterThanOrEqual(statusGeometry[1].bottom - 1);
-  expect(Math.max(...statusGeometry.map((item) => item.iconLeft)) - Math.min(...statusGeometry.map((item) => item.iconLeft))).toBeLessThanOrEqual(1);
+  await expect(root.locator(".consent-scope-summary")).toBeHidden();
   await attachScreenshot(page, testInfo, "kontaktprofil-einwilligungen-ampel", { fullPage: false });
 
   const editButton = root.getByRole("button", { name: "Einwilligungen bearbeiten" });
@@ -5261,8 +5490,8 @@ test("Kontaktprofil: Einwilligungen sind zweckbezogen und per Tastatur dokumenti
   await expect(grantedActivity.locator(".activity-title")).toContainText("Einwilligung erteilt");
   await grantedActivity.locator(".activity-details-toggle").click();
   await expect(grantedActivity.locator(".activity-detail-panel")).toBeVisible();
-  await expect(grantedActivity.locator(".history-field")).toContainText("#Mitmachen-Einwilligungsstatus");
-  await expect(grantedActivity.locator(".history-value--new")).toContainText("Erteilt");
+  await expect(grantedActivity.locator(".activity-detail-panel")).toContainText("#Mitmachen-Einwilligungsstatus");
+  await expect(grantedActivity.locator(".activity-detail-panel")).toContainText("Erteilt");
 
   await root.locator('[data-detail-tab="consent"]').click();
   await root.getByRole("button", { name: "Einwilligungen bearbeiten" }).click();
@@ -5422,6 +5651,8 @@ test("Kontaktprofil-Drawer: Notizen erscheinen als Chat", async ({ page }, testI
   const notesPanel = page.locator("#detail-drawer #detail-notes");
   await expect(notesPanel.locator(".contact-notes-thread")).toBeVisible();
   await expect(notesPanel.locator(".format-chat-list")).toBeVisible();
+  await expect(notesPanel.locator(".contact-note-archive > summary")).toBeVisible();
+  await expect(notesPanel.locator(".format-chat-list .empty")).toHaveText("Noch keine persönliche Notiz.");
   await expect(notesPanel.locator("#contact-notes-composer")).toBeVisible();
   await expect(notesPanel.locator("#contact-notes-message")).toBeVisible();
   await expect(notesPanel.locator(".detail-note-block")).toHaveCount(0);
@@ -5500,14 +5731,18 @@ test("Kontaktprofil: Notizen als Chat pflegen", async ({ page }, testInfo) => {
 
   await attachScreenshot(page, testInfo, "kontaktprofil-notizen-chat", { fullPage: false });
 
-  await profile.locator("[data-edit-contact-note]").last().click();
+  await profile.locator("[data-contact-note]").filter({ hasText: "Testnotiz aus dem Kontakt-Visualtest" }).getByRole("button", { name: "Bearbeiten" }).click();
   await profile.locator("[data-contact-note-edit-form] textarea").fill("Bearbeitete Testnotiz aus dem Kontakt-Visualtest");
   await profile.locator("[data-contact-note-edit-form]").getByRole("button", { name: "Speichern" }).click();
   await expect(profile.locator("#detail-notes .format-chat-message").filter({ hasText: "Bearbeitete Testnotiz aus dem Kontakt-Visualtest" })).toBeVisible();
   await expect(profile.locator("#detail-notes .format-chat-message").filter({ hasText: "bearbeitet" })).toBeVisible();
 
-  page.once("dialog", (dialog) => dialog.accept());
-  await profile.locator("[data-delete-contact-note]").last().click();
+  const note = profile.locator("[data-contact-note]").filter({ hasText: "Bearbeitete Testnotiz aus dem Kontakt-Visualtest" });
+  await note.getByRole("button", { name: "Löschen", exact: true }).click();
+  await note.getByRole("button", { name: "Behalten" }).click();
+  await expect(note).toBeVisible();
+  await note.getByRole("button", { name: "Löschen", exact: true }).click();
+  await note.getByRole("button", { name: "Notiz löschen", exact: true }).click();
   await expect(profile.locator("#detail-notes .format-chat-message").filter({ hasText: "Bearbeitete Testnotiz aus dem Kontakt-Visualtest" })).toHaveCount(0);
 });
 
@@ -5524,8 +5759,8 @@ test("Kontaktprofil: Viewer lesen Notizen-Chat ohne Composer", async ({ page }, 
   await profile.locator(".detail-tab").filter({ hasText: "Notizen" }).click();
   await expect(profile.locator("#detail-overview")).toBeHidden();
 
-  await expect(profile.locator("#detail-notes .format-chat-message").first()).toBeVisible();
-  await expect(profile.locator("#detail-notes .format-chat-message").first()).toContainText("Bisherige Notiz");
+  await expect(profile.locator("#detail-notes .contact-notes-thread")).toBeVisible();
+  await expect(profile.locator("#detail-notes .format-chat-meta").filter({ hasText: "Bisherige Notiz" })).toHaveCount(0);
   await expect(profile.locator("#contact-notes-composer")).toHaveCount(0);
   await expect(profile.locator("#detail-notes .detail-permission-note")).toBeVisible();
   await profile.locator('[data-detail-tab="consent"]').click();
@@ -6982,7 +7217,7 @@ test("Sidebar: Konto und Profilreiter Teams bleiben bei kurzer Höhe erreichbar"
   const sidebar = page.locator(".app-sidebar");
   const sidebarNav = page.locator(".sidebar-nav");
   const accountSection = page.locator(".sidebar-account-section");
-  const collapseButton = page.locator(isMobile ? "#sidebar-collapse-button" : "#sidebar-resize-handle");
+  const collapseButton = page.locator("#sidebar-collapse-button");
   await expect(sidebar).toBeVisible();
 
   if (isMobile) {
@@ -7071,7 +7306,7 @@ test("Mein Profil: Einstellungen sind als Profil-Reiter erreichbar", async ({ pa
 
   await expect(page.locator('[data-view-panel="profile"]')).toBeVisible();
   await expect(page.locator("#sidebar-settings-button")).toHaveCount(0);
-  await expect(page.locator("#sidebar-about-button")).not.toHaveAttribute("aria-current", "page");
+  await expect(page.locator("#sidebar-info-toggle")).not.toHaveAttribute("aria-current", "page");
   await expect(page.locator('[data-profile-tab="settings"]')).toHaveAttribute("aria-selected", "true");
   await expect(page.locator("#profile-tab-settings")).toBeVisible();
   await expect(page.locator("#profile-tab-settings .settings-wip-note")).toBeVisible();
@@ -7084,59 +7319,118 @@ test("Sidebar: Über die App ist über den App-Bereich und die bestehende URL er
 
   const overlay = page.locator("#about-app");
   const dialog = overlay.getByRole("dialog", { name: "Über die App", exact: true });
-  const closeButton = page.getByRole("button", { name: "Über die App schließen" });
-  const modules = overlay.locator(".about-app__module");
-  const appGroup = page.getByRole("group", { name: "App", exact: true });
+  const aboutTab = dialog.getByRole("tab", { name: "Module", exact: true });
+  const closeButton = page.locator("#about-app-close");
+  const aboutPanel = dialog.getByRole("tabpanel", { name: "Module", exact: true });
+  const modules = aboutPanel.locator(".about-app__module");
+  const infoToggle = page.locator("#sidebar-info-toggle");
   const profileButton = page.locator("#sidebar-profile-button");
-  const aboutButton = page.locator("#sidebar-about-button");
 
   await expect(dialog).toBeVisible();
   await expect(page.locator(".app-shell")).toHaveAttribute("data-active-view", "home");
   await expect(page.locator('[data-profile-tab="about"]')).toHaveCount(0);
-  await expect(overlay.getByRole("img", { name: "#Mitmachen", exact: true })).toBeVisible();
-  await expect(overlay.locator(".about-app__header #about-app-title")).toBeVisible();
+  const header = dialog.locator(".about-app__header");
+  const initiative = header.locator("#about-app-intro").getByRole("link", { name: "#Mitmachen", exact: true });
+  const contact = aboutPanel.getByRole("link", { name: "versorgung@gematik.de", exact: true });
+  const title = header.getByRole("heading", { name: "Über die App", exact: true });
+  const brand = header.locator('img[src$="brand/versorgungs-kompass/mark.svg"]');
+  await expect(brand).toBeVisible();
+  await expect(title).toBeVisible();
+  const brandBox = await brand.boundingBox();
+  const titleBox = await title.boundingBox();
+  const headerBox = await header.boundingBox();
+  expect(brandBox.x - headerBox.x).toBeLessThan(12);
+  expect(titleBox.x - brandBox.x - brandBox.width).toBeGreaterThanOrEqual(0);
+  expect(titleBox.x - brandBox.x - brandBox.width).toBeLessThan(30);
+  expect(Math.abs(titleBox.y + titleBox.height / 2 - (brandBox.y + brandBox.height / 2))).toBeLessThan(12);
+  await expect(initiative).toHaveAttribute("href", "https://www.gematik.de/mitmachen");
+  await expect(contact).toHaveAttribute("href", "mailto:versorgung@gematik.de");
+  await expect(header).toContainText("Stabsstelle Versorgung");
+  await expect(header).toContainText(/Gesundheitswesen/);
+  await expect(header).toContainText(/KI-Agenten|agentisch\w* künstlich\w* Intelligenz/i);
   await expect(overlay).not.toContainText("Für alle Module");
   await expect(modules).toHaveCount(4);
+  await expect(modules.locator("summary strong")).toHaveText(["Versorgungs-Kompass", "Stakeholder-Kompass", "Hospitations-Kompass", "Format-Kompass"]);
   await expect(modules.locator("summary img")).toHaveCount(4);
-  await expect(overlay.locator("details[open]")).toHaveCount(0);
-  await expect(aboutButton).toHaveAttribute("aria-expanded", "true");
+  await expect(modules.locator("summary .about-app__chevron[aria-hidden=true] svg")).toHaveCount(4);
+  const rowHeights = await modules.locator("summary").evaluateAll(rows => rows.map(row => row.getBoundingClientRect().height));
+  expect(Math.min(...rowHeights)).toBeGreaterThanOrEqual(72);
+  await expect(aboutPanel.locator("details[open]")).toHaveCount(0);
+  await expect(infoToggle).toHaveAttribute("aria-expanded", "true");
+  await expect(aboutTab).toHaveAttribute("aria-selected", "true");
   await expect(closeButton).toBeFocused();
   expect(await page.locator(".app-shell").evaluate((element) => element.inert)).toBe(true);
   expect(await page.evaluate(() => document.body.style.overflow)).toBe("hidden");
   await page.keyboard.press("Shift+Tab");
+  await expect(contact).toBeFocused();
+  const contactBox = await aboutPanel.locator(".about-app__contact").boundingBox();
+  const dialogBox = await dialog.boundingBox();
+  expect(dialogBox.y + dialogBox.height - contactBox.y - contactBox.height).toBeLessThanOrEqual(26);
+  await page.keyboard.press("Shift+Tab");
   await expect(modules.last().locator("summary")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(contact).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(closeButton).toBeFocused();
   await page.keyboard.press("Tab");
+  await expect(initiative).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(aboutTab).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(aboutPanel).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(modules.first().locator("summary")).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(modules.first()).toHaveAttribute("open", "");
-  await expect(modules.first().locator("p")).toContainText("Suche und Filter");
+  const careDetails = modules.first().locator("dl");
+  await expect(careDetails.locator("dt").first()).toContainText("Kontakte");
+  await expect(careDetails.locator("dt")).toHaveCount(2);
+  await expect(careDetails.locator("dd")).toHaveCount(2);
+  const firstDetail = await careDetails.locator("div").first().boundingBox();
+  const secondDetail = await careDetails.locator("div").last().boundingBox();
+  const summaryBox = await modules.first().locator("summary").boundingBox();
+  expect(firstDetail.y - summaryBox.y - summaryBox.height).toBeGreaterThanOrEqual(18);
+  if (testInfo.project.name.includes("mobile")) {
+    expect(secondDetail.y - firstDetail.y - firstDetail.height).toBeGreaterThanOrEqual(12);
+  } else {
+    expect(secondDetail.x - firstDetail.x - firstDetail.width).toBeGreaterThanOrEqual(20);
+  }
   await modules.nth(1).locator("summary").click();
   await expect(modules.first()).not.toHaveAttribute("open");
   await expect(modules.nth(1)).toHaveAttribute("open", "");
-  await expect(overlay.locator("details[open]")).toHaveCount(1);
+  await expect(aboutPanel.locator("details[open]")).toHaveCount(1);
   await attachScreenshot(page, testInfo, "ueber-die-app");
   await page.keyboard.press("Escape");
   await expect(overlay).toBeHidden();
   await expect(page).toHaveURL(/#home$/);
-  await expect(aboutButton).toHaveAttribute("aria-expanded", "false");
+  await expect(infoToggle).toHaveAttribute("aria-expanded", "false");
   expect(await page.locator(".app-shell").evaluate((element) => element.inert)).toBe(false);
   expect(await page.evaluate(() => document.body.style.overflow)).toBe("");
 
   await openMobileSidebarIfNeeded(page);
-  await appGroup.getByRole("button", { name: "Über die App" }).click();
+  await infoToggle.click();
   await expect(dialog).toBeVisible();
   await expect(page).toHaveURL(/#home$/);
   await closeButton.click();
   await expect(overlay).toBeHidden();
-  await expect(page.locator(testInfo.project.name === "chromium-mobile" ? "#sidebar-collapse-button" : "#sidebar-about-button")).toBeFocused();
+  await expect(page.locator(testInfo.project.name === "chromium-mobile" ? "#sidebar-collapse-button" : "#sidebar-info-toggle")).toBeFocused();
 
   await openMobileSidebarIfNeeded(page);
   await profileButton.click();
   await expect(profileButton).toHaveAttribute("aria-current", "page");
   const profileRoute = page.url();
   await openMobileSidebarIfNeeded(page);
-  await aboutButton.click();
+  const shell = page.locator(".app-shell");
+  if (await shell.evaluate(element => element.classList.contains("is-sidebar-collapsed"))) {
+    await page.locator("#sidebar-collapse-button").click();
+  }
+  await expect(shell).not.toHaveClass(/is-sidebar-collapsed/);
+  await expect(profileButton.locator("#sidebar-user-name")).toBeVisible();
+  const activeProfileBox = await profileButton.boundingBox();
+  const avatarBox = await profileButton.locator("#sidebar-user-badge").boundingBox();
+  expect(avatarBox.y - activeProfileBox.y).toBeGreaterThanOrEqual(9);
+  expect(activeProfileBox.y + activeProfileBox.height - avatarBox.y - avatarBox.height).toBeGreaterThanOrEqual(9);
+  await infoToggle.click();
   await expect(dialog).toBeVisible();
   await expect(page).toHaveURL(profileRoute);
   await expect(page.locator(".app-shell")).toHaveAttribute("data-active-view", "profile");
@@ -7148,8 +7442,10 @@ test("Sidebar: Über die App ist über den App-Bereich und die bestehende URL er
 test("App: Changelog bleibt über seinen bisherigen Direktlink als Overlay erreichbar", async ({ page }, testInfo) => {
   await gotoAuthenticated(page, "/frontend/app/versorgungs-kompass.html#profile-changelog", { role: "admin" });
 
-  const overlay = page.locator("#app-changelog");
-  await expect(overlay.getByRole("dialog", { name: "Changelog", exact: true })).toBeVisible();
+  const overlay = page.getByRole("dialog", { name: "Über die App", exact: true });
+  await expect(overlay).toBeVisible();
+  await expect(overlay.getByRole("tab", { name: "Changelog", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(overlay.getByRole("tabpanel", { name: "Changelog", exact: true })).toBeVisible();
   await expect(page.locator('[data-profile-tab="changelog"]')).toHaveCount(0);
   await expect(page.locator("#profile-tab-changelog")).toHaveCount(0);
   await expect(page.locator(".app-shell")).toHaveAttribute("data-active-view", "home");
@@ -7187,8 +7483,12 @@ for (const role of ["admin", "editor", "viewer"]) {
     await expect(page.locator('[data-sidebar-section="planning"]')).toHaveAttribute("aria-label", "Hospitations-Kompass");
     await expect(page.locator('[data-sidebar-section-toggle="planning"]')).toContainText("Hospitation");
     await openMobileSidebarIfNeeded(page);
-    await expect(page.locator("#sidebar-tour-button")).toBeVisible();
-    await expect(page.locator("#sidebar-tour-button")).toHaveAttribute("aria-label", "App-Tour starten");
+    await expect(page.locator("#sidebar-info-toggle")).toBeVisible();
+    await page.locator("#sidebar-info-toggle").click();
+    await page.getByRole("tab", { name: "App-Tour", exact: true }).click();
+    await expect(page.getByRole("button", { name: "App-Tour starten", exact: true })).toBeVisible();
+    await page.locator("#about-app-close").click();
+    await openMobileSidebarIfNeeded(page);
     await page.locator("#sidebar-profile-button").click();
     await expect(page.locator('[data-view-panel="profile"]')).toBeVisible();
     await expect(page.locator("#profile-tab-profile")).toBeVisible();
@@ -7221,6 +7521,9 @@ for (const role of ["admin", "editor", "viewer"]) {
     await expect(page.locator(`#role-matrix-body [data-role-matrix-role="${role}"].is-unavailable`)).toHaveCount(9 - expectedAllowedPermissions);
 
     await openMobileSidebarIfNeeded(page);
+    await page.locator("#sidebar-info-toggle").click();
+    await page.getByRole("tab", { name: "App-Tour", exact: true }).click();
+    await page.getByRole("radio", { name: "Gesamtüberblick", exact: true }).check();
     await page.locator("#sidebar-tour-button").click();
     await expect(page.locator("#product-tour")).toBeVisible();
     await expect(page.locator("#product-tour-meta")).toHaveText("Willkommen · Schritt 1 von 5");
@@ -7235,6 +7538,9 @@ for (const role of ["admin", "editor", "viewer"]) {
 test("Produkttour: Allgemeiner Rundgang stellt alle vier Kompasse einzeln vor", async ({ page }, testInfo) => {
   await gotoAuthenticated(page, "/frontend/app/versorgungs-kompass.html#profile", { role: "viewer" });
   await openMobileSidebarIfNeeded(page);
+  await page.locator("#sidebar-info-toggle").click();
+  await page.getByRole("tab", { name: "App-Tour", exact: true }).click();
+  await expect(page.getByRole("radio", { name: "Gesamtüberblick", exact: true })).toBeChecked();
   await page.locator("#sidebar-tour-button").click();
   const tour = page.locator("#product-tour");
   await expect(tour).toHaveAttribute("data-tour-step-id", "home-welcome");
@@ -7262,24 +7568,42 @@ test("Produkttour: Allgemeiner Rundgang stellt alle vier Kompasse einzeln vor", 
   await page.locator("#product-tour-next").click();
   await expect(tour).toBeHidden();
   await expect(page.locator("#profile-page")).toBeVisible();
-  await expect(page.locator("#sidebar-tour-button")).toBeFocused();
+  await expect(page.locator(testInfo.project.name.includes("mobile") ? "#sidebar-collapse-button" : "#sidebar-info-toggle")).toBeFocused();
 });
 
-for (const { name, route, view, steps } of [
-  { name: "Versorgung", route: "contacts", view: "contacts", steps: ["map", "care-contacts", "organizations"] },
-  { name: "Stakeholder", route: "stakeholders", view: "stakeholderOverview", steps: ["stakeholder-perspectives", "stakeholder-organizations"] },
-  { name: "Hospitation", route: "framework", view: "framework", steps: ["hospitation-overview", "hospitation-dates", "hospitation-method"] },
-  { name: "Formate", route: "formats", view: "formats", steps: ["format-status", "format-workspace"] }
+for (const { name, group, route, view, steps } of [
+  { name: "Versorgung", group: "care", route: "contacts", view: "contacts", steps: ["map", "care-contacts", "organizations"] },
+  { name: "Stakeholder", group: "stakeholders", route: "stakeholders", view: "stakeholderOverview", steps: ["stakeholder-perspectives", "stakeholder-organizations"] },
+  { name: "Hospitation", group: "planning", route: "framework", view: "framework", steps: ["hospitation-overview", "hospitation-dates", "hospitation-method"] },
+  { name: "Formate", group: "formats", route: "formats", view: "formats", steps: ["format-status", "format-workspace"] }
 ]) {
-  test(`Produkttour: ${name} bleibt im gewählten Kompass und stellt den Ausgangspunkt wieder her`, async ({ page }) => {
+  test(`Produkttour: ${name} bleibt im gewählten Kompass und stellt den Ausgangspunkt wieder her`, async ({ page }, testInfo) => {
     await gotoAuthenticated(page, `/frontend/app/versorgungs-kompass.html#${route}`, { role: "viewer" });
+    if (group === "formats") {
+      await page.locator("#format-detail-panel .format-directory-title").first().click();
+      await page.locator('.format-page [data-format-tab="participants"]').click();
+    }
     const initialUrl = page.url();
     const tour = page.locator("#product-tour");
     await openMobileSidebarIfNeeded(page);
+    await page.locator("#sidebar-info-toggle").click();
+    await page.getByRole("tab", { name: "App-Tour", exact: true }).click();
+    await expect(page.getByRole("radio", { name, exact: true })).toBeChecked();
+    await expect(page.locator("#app-tour-cover [data-tour-group]:visible")).toHaveAttribute("data-tour-group", group);
+    const stations = page.locator("#app-tour-stops > li");
+    await expect(stations).toHaveCount(steps.length);
+    expect(await stations.evaluateAll(items => items.map(item => item.dataset.tourStepId))).toEqual(steps);
+    const previewTitles = await stations.allInnerTexts();
     await page.locator("#sidebar-tour-button").click();
 
     for (const [index, step] of steps.entries()) {
       await expect(tour).toHaveAttribute("data-tour-step-id", step);
+      if (step === "format-workspace") {
+        await expect(page.locator("#format-detail-panel .format-directory-title").first()).toHaveAttribute("data-product-tour-active", "true");
+        await attachScreenshot(page, testInfo, "formate-tour-formatseite-oeffnen", { fullPage: false });
+      }
+      const title = await page.locator("#product-tour-title").innerText();
+      expect(previewTitles[index]).toContain(title);
       await expect(page.locator("#product-tour-meta")).toHaveText(`Schritt ${index + 1} von ${steps.length}`);
       await expectTourPanelInsideViewport(page);
       await expect(page).toHaveURL(initialUrl);
@@ -7289,8 +7613,97 @@ for (const { name, route, view, steps } of [
     await expect(tour).toBeHidden();
     await expect(page.locator(`[data-view-panel="${view}"]`)).toBeVisible();
     await expect(page).toHaveURL(initialUrl);
+    if (group === "formats") {
+      await expect(page.locator('.format-page [data-format-tab="participants"]')).toHaveAttribute("aria-selected", "true");
+    }
   });
 }
+
+test("Produkttour: Modulwahl startet die gewählte Tour und führt zum Ausgangsmodul zurück", async ({ page }, testInfo) => {
+  await gotoAuthenticated(page, "/frontend/app/versorgungs-kompass.html#stakeholders", { role: "viewer" });
+  const initialUrl = page.url();
+  const initialView = page.locator('[data-view-panel="stakeholderOverview"]');
+  const infoButton = page.locator("#sidebar-info-toggle");
+  const moduleToggle = page.locator("#sidebar-modules-toggle");
+  const modulePicker = page.locator("#sidebar-module-picker");
+  const tourTab = page.getByRole("tab", { name: "App-Tour", exact: true });
+  const filters = page.getByRole("group", { name: "Rundgang", exact: true });
+  const stakeholder = filters.getByRole("radio", { name: "Stakeholder", exact: true });
+  const care = filters.getByRole("radio", { name: "Versorgung", exact: true });
+  const tour = page.locator("#product-tour");
+  await openMobileSidebarIfNeeded(page);
+  await moduleToggle.click();
+  await expect(modulePicker).toBeVisible();
+  await expect(modulePicker.locator('[data-sidebar-module="stakeholders"]')).toHaveAttribute("aria-current", "true");
+  await infoButton.click();
+  await tourTab.click();
+  await expect(filters.getByRole("radio")).toHaveCount(5);
+  for (const name of ["Versorgung", "Stakeholder", "Hospitation", "Formate", "Gesamtüberblick"]) {
+    await expect(filters.getByRole("radio", { name, exact: true })).toBeInViewport({ ratio: 1 });
+  }
+  await expect(stakeholder).toBeChecked();
+  await stakeholder.focus();
+  await stakeholder.press("ArrowRight");
+  const hospitation = filters.getByRole("radio", { name: "Hospitation", exact: true });
+  await expect(hospitation).toBeFocused();
+  await expect(hospitation).toBeChecked();
+  await expect(page.locator("#app-tour-cover")).toHaveAttribute("data-group", "planning");
+  await care.click();
+  await expect(care).toBeChecked();
+  await page.getByRole("tab", { name: "Module", exact: true }).click();
+  await tourTab.click();
+  await expect(care).toBeChecked();
+  await expect(initialView).toBeVisible();
+  await expect(page).toHaveURL(initialUrl);
+  const mapImage = page.locator("#app-tour-cover [data-tour-group]:visible");
+  await expect(mapImage).toHaveAttribute("data-tour-group", "care");
+  await expect(mapImage).toHaveAttribute("src", /\/assets\/product-tour-preview\.webp$/);
+  await expect(mapImage).toHaveAccessibleName(/Deutschlandkarte/);
+  await expect(mapImage).toHaveCSS("object-fit", "contain");
+  await expect.poll(() => mapImage.evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true);
+  const imageFits = await mapImage.evaluate(image => {
+    const frame = image.parentElement.getBoundingClientRect();
+    const rect = image.getBoundingClientRect();
+    return image.naturalWidth === Number(image.getAttribute("width")) && image.naturalHeight === Number(image.getAttribute("height"))
+      && rect.left >= frame.left - 1 && rect.right <= frame.right + 1
+      && rect.top >= frame.top - 1 && rect.bottom <= frame.bottom + 1;
+  });
+  expect(imageFits).toBe(true);
+  const stations = page.getByRole("list", { name: "Stationen des Rundgangs" }).getByRole("listitem");
+  expect(await stations.evaluateAll(items => items.map(item => item.dataset.tourStepId)))
+    .toEqual(["map", "care-contacts", "organizations"]);
+  const previewTitle = await stations.first().innerText();
+  await page.getByRole("button", { name: "App-Tour starten" }).click();
+  await expect(tour).toHaveAttribute("data-tour-step-id", "map");
+  await expect(page.locator("#product-tour-title")).toHaveText(previewTitle);
+  await expect(page.locator('[data-view-panel="map"]')).toBeVisible();
+  await expect(modulePicker).toBeHidden();
+  await expect(moduleToggle).toHaveAttribute("aria-expanded", "false");
+  await page.keyboard.press("Escape");
+  await expect(tour).toBeHidden();
+  await expect(initialView).toBeVisible();
+  await expect(page).toHaveURL(initialUrl);
+  await expect(page.locator(testInfo.project.name.includes("mobile") ? "#sidebar-collapse-button" : "#sidebar-info-toggle")).toBeFocused();
+  await openMobileSidebarIfNeeded(page);
+  await expect(modulePicker).toBeVisible();
+  await expect(moduleToggle).toHaveAttribute("aria-expanded", "true");
+  await expect(modulePicker.locator('[data-sidebar-module="stakeholders"]')).toHaveAttribute("aria-current", "true");
+  await infoButton.click();
+  await tourTab.click();
+  await expect(stakeholder).toBeChecked();
+});
+
+test("Produkttour: Eigener Hospitations-Einstieg bietet die Tour für Hospitation an", async ({ page }) => {
+  await gotoAuthenticated(page, "/frontend/app/versorgungs-kompass.html?workspace=hospitation#framework", { role: "viewer" });
+  await openMobileSidebarIfNeeded(page);
+  await page.locator("#sidebar-info-toggle").click();
+  await page.getByRole("tab", { name: "App-Tour", exact: true }).click();
+  const filters = page.locator("#app-tour-filters");
+  await expect(filters).toBeHidden();
+  await expect(filters.locator("input[type=radio]")).toHaveCount(1);
+  await expect(filters.locator('input[value="planning"]')).toBeChecked();
+  await expect(page.locator("#app-tour-cover [data-tour-group]:visible")).toHaveAttribute("data-tour-group", "planning");
+});
 
 test("Produkttour: Admin-Schritte bleiben sichtbar und bedienbar", async ({ page }) => {
   test.slow();
@@ -7385,7 +7798,8 @@ test("Produkttour: Admin-Schritte bleiben sichtbar und bedienbar", async ({ page
       if (await page.evaluate(() => matchMedia("(max-width: 760px)").matches)) {
         await expect(page.locator("#contact-list .mobile-contact-card").first()).toHaveClass(/product-tour-highlight/);
       } else {
-        await expect(page.locator("#contacts-table-head [data-contact-sort]")).toHaveCount(7);
+        const sortKeys = await page.locator("#contacts-table-head [data-contact-sort]").evaluateAll(buttons => buttons.map(button => button.dataset.contactSort));
+        expect(sortKeys).toEqual(["name", "organization", "category", "owner", "updated"]);
         await expect(page.locator("#contacts-table-head [data-header-filter-button]")).not.toHaveCount(0);
       }
     }
@@ -7394,7 +7808,8 @@ test("Produkttour: Admin-Schritte bleiben sichtbar und bedienbar", async ({ page
       await expect(page.locator("#view-questionnaire [data-questionnaire-section][open]")).toHaveCount(0);
     }
     if (title === "Versorgungs-Forum Krankenhausentlassbrief öffnen") {
-      const openFormat = page.locator("#format-detail-panel .format-detail.is-open");
+      const openFormat = page.locator("#format-detail-panel .format-page");
+      await expect(openFormat.locator(".format-page-heading, .format-page-title").and(page.locator('[data-product-tour-active="true"]'))).toHaveCount(1);
       await expect(openFormat).toBeVisible();
       await expect(openFormat).toContainText("Versorgungs-Forum Krankenhausentlassbrief");
       await expect(openFormat.locator(".format-tabs")).toBeVisible();
@@ -7791,52 +8206,58 @@ test("Versorgungs-Kompass: bisherige Übersichtsadresse führt zur Kartenübersi
   await expect(page.locator("#workspace-view-title")).toHaveText("Übersicht");
 });
 
-test("Stakeholder-Kompass: Übersicht zeigt acht gleichrangige Bereiche", async ({ page }, testInfo) => {
+test("Stakeholder-Kompass: Organigramm führt direkt in die acht gleichrangigen Bereiche", async ({ page }, testInfo) => {
   await gotoAuthenticated(page, "/frontend/app/versorgungs-kompass.html#stakeholders", { role: "viewer" });
-
   const overview = page.locator('[data-view-panel="stakeholderOverview"]');
-  const nodes = overview.locator(".stakeholder-overview-node");
-  await expect(page.locator(".app-shell")).toHaveAttribute("data-active-view", "stakeholderOverview");
-  await expect(page).toHaveURL(/#stakeholders$/);
-  await expect(page.locator("#workspace-view-title")).toHaveText("Stakeholder-Kompass");
-  await expect(page.locator('[data-view-tab="stakeholderOverview"]')).toHaveAttribute("aria-current", "page");
-  await expect(overview).toBeVisible();
-  await expect(overview.locator(".stakeholder-overview-map")).toBeVisible();
-  await expect(nodes).toHaveCount(8);
-  await expect(nodes.locator("strong")).toHaveText([
-    "Patienten",
-    "Politik",
-    "Presse",
-    "Kassenärztliche Vereinigungen",
-    "Krankenkassen",
-    "Krankenhausgesellschaften",
-    "Ärztliche Berufsverbände",
-    "Expertenkreis"
+  const network = overview.getByRole("navigation", { name: "Stakeholdergruppen" });
+  await expect(network).toBeVisible();
+  await expect(network.locator(".stakeholder-network-hub img")).toHaveAttribute("src", /brand\/modules\/stakeholder\/mark\.svg$/);
+  const groups = network.getByRole("link");
+  await expect(groups.locator("strong")).toHaveText([
+    "Patienten", "Politik", "Presse", "Expertenkreis",
+    "Kassenärztliche Vereinigungen", "Krankenkassen", "Krankenhausgesellschaften", "Ärztliche Berufsverbände"
   ]);
-  await expect(overview.locator(".stakeholder-overview-note")).toContainText("keine Bewertung");
-  await expect(page.locator(".crm-shell > .controls")).toBeHidden();
-
-  const geometry = await nodes.evaluateAll((elements) => {
-    const rectangles = elements.map((element) => element.getBoundingClientRect());
-    return {
-      widths: rectangles.map((rectangle) => rectangle.width),
-      heights: rectangles.map((rectangle) => rectangle.height),
-      colors: elements.map((element) => getComputedStyle(element).backgroundColor),
-      overflow: Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth)
-    };
-  });
-  expect(Math.max(...geometry.widths) - Math.min(...geometry.widths)).toBeLessThanOrEqual(1);
-  expect(Math.max(...geometry.heights) - Math.min(...geometry.heights)).toBeLessThanOrEqual(1);
-  expect(new Set(geometry.colors).size).toBe(8);
-  expect(geometry.overflow).toBeLessThanOrEqual(1);
-
+  await expect(overview.locator(".stakeholder-atlas-detail")).toBeHidden();
+  await expectNoHorizontalOverflow(page);
   await attachScreenshot(page, testInfo, "stakeholder-kompass-uebersicht");
-  await overview.locator('[data-route-link="stakeholders/krankenkassen"]').click();
+  await network.getByRole("link", { name: /Krankenkassen/ }).click();
   await expect(page).toHaveURL(/#stakeholders\/krankenkassen$/);
   await expect(page.locator(".app-shell")).toHaveAttribute("data-active-view", "stakeholders");
+  await expect(page.locator("#stakeholder-organizations-table")).toBeVisible();
   await page.goBack();
-  await expect(page).toHaveURL(/#stakeholders$/);
-  await expect(overview).toBeVisible();
+  await expect(network).toBeVisible();
+  await network.getByRole("link", { name: /Presse/ }).click();
+  await expect(page).toHaveURL(/#press$/);
+});
+
+test("Neue Stakeholdergruppen erhalten eine eigene Gruppenansicht mit ihren verknüpften Profilen", async ({ page }) => {
+  const fixture = createProtectedBackendFixture({ role: "viewer" });
+  const typeId = "forschung";
+  fixture.stakeholderTypes.push({ id: typeId, label: "Forschung", status: "active" });
+  fixture.stakeholderOrganizations.push(
+    { id: "forschung-institut", stakeholderTypeId: typeId, name: "Institut Forschung", status: "active" },
+    { id: "forschung-institut-zwei", stakeholderTypeId: typeId, name: "Institut Forschung", status: "active" }
+  );
+  fixture.stakeholderPeople.push(
+    { id: "forschung-person", name: "Person Forschung", stakeholderTypeId: typeId, organizationId: "forschung-institut", status: "active" },
+    { id: "forschung-ohne", name: "Person ohne Zuordnung", stakeholderTypeId: typeId, status: "active" },
+    { id: "forschung-uneindeutig", name: "Person ohne eindeutige Zuordnung", stakeholderTypeId: typeId, organization: "Institut Forschung", status: "active" }
+  );
+  await gotoAuthenticated(page, "/frontend/app/versorgungs-kompass.html#stakeholders", { role: "viewer", backendFixture: fixture });
+  const directory = page.locator(".stakeholder-directory");
+  const groupLink = directory.getByRole("link", { name: "Forschung" });
+  await expect(groupLink).toHaveAttribute("href", "#stakeholders?gruppe=forschung");
+  await groupLink.click();
+  await expect(directory.getByRole("heading", { name: "Forschung" })).toBeVisible();
+  await expect(directory.locator(".stakeholder-network")).toBeHidden();
+  await expect(directory.locator(".stakeholder-group-links")).toHaveText("Einer Organisation zugeordnet 1 von 3 Personen");
+  await directory.getByRole("button", { name: /Personen/ }).click();
+  await directory.getByRole("link", { name: /Person Forschung/ }).click();
+  await expect(page).toHaveURL(/#person\/stakeholder\/forschung-person$/);
+  await page.goBack();
+  await expect(directory.getByRole("button", { name: /Personen/ })).toHaveAttribute("aria-pressed", "true");
+  await directory.getByRole("link", { name: "Alle Stakeholdergruppen" }).click();
+  await expect(groupLink).toBeVisible();
 });
 
 test("Stakeholder: KVn rendern als Organisationstabelle ohne Listen-Modi", async ({ page }, testInfo) => {
@@ -8116,6 +8537,7 @@ test("Formate: Arbeitsbereich und Editor rendern", async ({ page }, testInfo) =>
 
   await expect(page.locator('[data-view-panel="formats"]')).toBeVisible();
   await expect(page.locator("#new-format-button")).toBeVisible();
+  await page.locator('[data-format-list-mode="favorites"]').click();
   await page.locator("#search").fill("Nichtpassender Suchbegriff vor Neuanlage");
   await page.locator("#new-format-button").click();
   await expect(page.locator("#format-editor-drawer.is-open")).toBeVisible();
@@ -8140,9 +8562,9 @@ test("Formate: Arbeitsbereich und Editor rendern", async ({ page }, testInfo) =>
   await expect(page.locator("#toggle-format-overview")).toHaveCount(0);
   const createdFormat = page.locator('[data-format-detail]', { hasText: "Roundtable Testversorgung" }).first();
   await expect(page.locator("#search")).toHaveValue("");
-  await expect(createdFormat.locator(".format-detail-title")).toContainText("Roundtable Testversorgung");
+  await expect(createdFormat.getByRole("heading", { name: "Roundtable Testversorgung" })).toBeVisible();
   await expect(createdFormat).toHaveClass(/is-open/);
-  await expect(page.locator(".format-overview-hero")).toBeVisible();
+  await expect(createdFormat.locator(".format-page-heading")).toBeVisible();
   await expect(page.locator("#open-participant-planner")).toBeFocused();
   const overviewTab = createdFormat.getByRole("tab", { name: "Überblick" });
   const participantsTab = createdFormat.getByRole("tab", { name: "Teilnehmer" });
@@ -8156,14 +8578,16 @@ test("Formate: Arbeitsbereich und Editor rendern", async ({ page }, testInfo) =>
   await participantsTab.press("ArrowLeft");
   await expect(overviewTab).toBeFocused();
   await expect(overviewTab).toHaveAttribute("aria-selected", "true");
-  await page.locator('[data-format-status-filter="Planung"]').click();
-  await expect(page.locator('[data-format-status-filter="Planung"]')).toHaveAttribute("aria-pressed", "true");
-  await expect(createdFormat.locator(".format-detail-title")).toContainText("Roundtable Testversorgung");
-  await page.locator('[data-format-status-filter="Planung"]').click();
-  await expect(page.locator('[data-format-status-filter="Planung"]')).toHaveAttribute("aria-pressed", "false");
+  await createdFormat.getByRole("link", { name: "Zur Formatliste" }).click();
+  await expect(page.locator("#formats-filter-button")).toBeVisible();
   await expect(createdFormat.locator(".format-type-icon")).toBeVisible();
-  await createdFormat.locator("[data-toggle-format-detail]").click();
-  await expect(page.locator(".format-overview-hero")).toBeVisible();
+  await createdFormat.getByRole("button", { name: /Kurzansicht/ }).click();
+  await expect(createdFormat.locator(".format-preview")).toBeVisible();
+  await expect(createdFormat.getByRole("tab")).toHaveCount(0);
+  await createdFormat.getByRole("button", { name: /Kurzansicht/ }).click();
+  await expect(createdFormat.locator(".format-preview")).toHaveCount(0);
+  await createdFormat.getByRole("link", { name: "Roundtable Testversorgung" }).click();
+  await expect(createdFormat.getByRole("heading", { name: "Roundtable Testversorgung" })).toBeVisible();
   await expect(page.locator(".format-roundtable-illustration, .format-overview-visual")).toHaveCount(0);
   await expect(createdFormat).toBeVisible();
   await expect(page.locator('[data-edit-format]')).toHaveCount(0);
@@ -8173,14 +8597,10 @@ test("Formate: Arbeitsbereich und Editor rendern", async ({ page }, testInfo) =>
   await expect(page.locator(".format-detail-body")).toBeVisible();
   if (testInfo.project.name.includes("mobile")) {
     await expect(page.locator(".format-tabs")).toHaveCSS("overflow-x", "auto");
-    await expect(page.locator(".format-status-legend")).toHaveCSS("overflow-x", "auto");
+    await expect(page.locator("#formats-filter-button")).toBeHidden();
     await expectNoHorizontalOverflow(page);
     await attachScreenshot(page, testInfo, "planung-formate-mobile");
   }
-  await createdFormat.locator("[data-toggle-format-detail]").click();
-  await expect(page.locator(".format-detail-body")).toHaveCount(0);
-  await createdFormat.locator("[data-toggle-format-detail]").click();
-  await expect(page.locator(".format-detail-body")).toBeVisible();
   await page.locator('[data-format-tab="participants"]').click();
   await page.locator("#open-participant-planner").click();
   await expect(page.locator("#format-participant-drawer.is-open")).toBeVisible();
@@ -8299,8 +8719,8 @@ test("Formate: Arbeitsbereich und Editor rendern", async ({ page }, testInfo) =>
   await expect(page.locator(".app-shell")).toHaveAttribute("data-active-view", "personProfile");
   await page.locator('#person-profile-body [data-detail-tab="formats"]').click();
   await expect(page.locator("#person-profile-body [data-format-profile-section]")).toBeVisible();
-  await expect(page.locator("#person-profile-body [data-format-profile-group='upcoming']")).toContainText("Kommende Formate");
-  await expect(page.locator("#person-profile-body [data-format-profile-group='past']")).toContainText("Vergangene Formate");
+  await expect(page.locator("#person-profile-body [data-format-profile-group='upcoming']")).toContainText("Kommende Termine");
+  await expect(page.locator("#person-profile-body [data-format-profile-group='past']")).toContainText("Vergangene Termine");
   const createdFormatProfileItem = page.locator("#person-profile-body [data-format-profile-item]", {
     hasText: "Roundtable Testversorgung"
   });
@@ -8335,8 +8755,8 @@ test("Formate: Arbeitsbereich und Editor rendern", async ({ page }, testInfo) =>
   await page.locator("[data-format-note-edit-form]").getByRole("button", { name: "Speichern" }).click();
   await expect(formatChatMessages).toContainText("Bearbeitete Testnotiz aus dem Formate-Visualtest");
   await expect(formatChatMessages).toContainText("bearbeitet");
-  page.once("dialog", (dialog) => dialog.accept());
   await page.locator("[data-delete-format-note]").first().click();
+  await createdFormat.getByRole("button", { name: "Notiz löschen", exact: true }).click();
   await expect(formatChatMessages).toHaveCount(0);
   await page.locator('[data-format-tab="settings"]').click();
   await expect(page.locator("#export-format-participants")).toBeVisible();

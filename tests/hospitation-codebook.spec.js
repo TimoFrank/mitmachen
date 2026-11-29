@@ -169,7 +169,12 @@ test("Ausfüllhinweise öffnen einzeln, ohne Codierung oder Erfassung auszulöse
 test("Hospitationsauswahl zeigt Kontaktbild und Datum, findet Namen und erhält die gewählte Zuordnung", async ({ page }) => {
   const fixture = observationFixture(() => []);
   const contact = fixture.contacts[0];
-  contact.image = "/public/demo-profile-admin.svg";
+  const imagePath = "/__test__/kontaktbild.svg";
+  await page.route("**" + imagePath, route => route.fulfill({
+    contentType: "image/svg+xml",
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><circle cx="16" cy="16" r="12" fill="navy"/></svg>'
+  }));
+  contact.image = imagePath;
   const parent = fixture.hospitations[0];
   parent.contactId = contact.id;
   parent.organizationId = "";
@@ -191,7 +196,7 @@ test("Hospitationsauswahl zeigt Kontaktbild und Datum, findet Namen und erhält 
   const selected = shell.locator(".custom-select-trigger");
   await expect(selected).toContainText(contact.name);
   await expect(selected).toContainText("22.01.2026");
-  await expect(selected.locator("img")).toHaveAttribute("src", /demo-profile-admin\.svg$/);
+  await expect(selected.locator("img")).toHaveAttribute("src", new RegExp(imagePath.replace(".", "\\.") + "$"));
   await expect.poll(() => selected.locator("img").evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
   expect(await selected.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
   await form.locator('[name="title"]').fill("Fiktiver Eintrag mit ausgewählter Hospitation");

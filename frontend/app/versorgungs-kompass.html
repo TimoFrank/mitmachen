@@ -42,27 +42,36 @@
       <span id="global-status-message"></span>
     </div>
     <div class="app-shell is-initializing" aria-busy="true">
-      <aside class="app-sidebar" id="app-sidebar" aria-label="Hauptnavigation">
-        <button class="sidebar-collapse" type="button" id="sidebar-collapse-button" aria-label="Seitenleiste einklappen" aria-controls="app-sidebar" aria-expanded="true" title="Menü einklappen">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <path d="m15 18-6-6 6-6"></path>
-          </svg>
-          <span class="sidebar-collapse-label">Menü einklappen</span>
-        </button>
-        <a class="sidebar-brand" href="#home" id="brand-home-link" data-route-link="home" aria-label="#Mitmachen – zur Startseite">
-          <img class="brand-mark" src="../../public/brand/mitmachen/flechtwerk-mark-on-dark.svg" alt="" aria-hidden="true" />
-          <span class="sidebar-brand-word">Mitmachen</span>
-        </a>
+      <aside class="app-sidebar" id="app-sidebar" data-sidebar-theme="blau" aria-label="Hauptnavigation">
+        <div class="sidebar-header">
+          <button class="sidebar-brand" type="button" id="brand-home-link" aria-label="#Mitmachen, Versorgungsübersicht und Module öffnen" aria-controls="sidebar-module-picker" aria-expanded="false" title="Versorgungsübersicht und Module öffnen">
+            <img class="brand-mark" src="../../public/brand/mitmachen/flechtwerk-mark-on-dark.svg" alt="" aria-hidden="true" />
+            <span class="sidebar-brand-word">Mitmachen</span>
+          </button>
+          <button class="sidebar-collapse" type="button" id="sidebar-collapse-button" aria-label="Seitenleiste einklappen" aria-controls="app-sidebar" aria-expanded="true" title="Menü einklappen">
+            <svg class="sidebar-toggle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="3"></rect>
+              <path d="M9 4v16"></path>
+              <path class="sidebar-toggle-arrow" d="m16 9-3 3 3 3"></path>
+            </svg>
+            <span class="sidebar-collapse-label">Menü einklappen</span>
+          </button>
+        </div>
         <nav class="primary-nav sidebar-nav" aria-label="Hauptbereiche">
           <div class="sidebar-home-entry">
-            <button class="primary-tab sidebar-home-tab" type="button" data-view-tab="home" title="Startseite">
-              <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="m3 10 9-7 9 7"></path>
-                <path d="M5 9v11h14V9"></path>
-                <path d="M9 20v-6h6v6"></path>
+            <button class="primary-tab sidebar-home-tab" id="sidebar-modules-toggle" type="button" title="Alle Module" aria-label="Alle Module" aria-expanded="false" aria-controls="sidebar-module-picker">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                <rect x="3" y="3" width="7" height="7" rx="1.4"></rect>
+                <rect x="14" y="3" width="7" height="7" rx="1.4"></rect>
+                <rect x="3" y="14" width="7" height="7" rx="1.4"></rect>
+                <rect x="14" y="14" width="7" height="7" rx="1.4"></rect>
               </svg>
-              <span>Startseite</span>
+              <span>Alle Module</span>
             </button>
+            <div class="sidebar-module-shortcuts" role="group" aria-label="Direkter Modulwechsel"></div>
+            <div class="sidebar-module-picker" id="sidebar-module-picker" role="group" aria-labelledby="sidebar-module-heading" hidden>
+              <h2 id="sidebar-module-heading">Module</h2>
+            </div>
           </div>
           <div class="sidebar-section is-collapsed" aria-label="Versorgungs-Kompass" data-sidebar-section="care" data-sidebar-group="care" data-sidebar-collapsible>
             <button class="sidebar-section-toggle" type="button" id="sidebar-section-care-toggle" data-sidebar-section-toggle="care" aria-expanded="false" aria-controls="sidebar-section-care-content">
@@ -354,28 +363,14 @@
                 </svg>
                 <span>Formate</span>
               </button>
+              <a class="primary-tab" data-format-section="invitations" data-route-link="formats:invitations" href="#formats:invitations" title="Einladungen">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg><span>Einladungen</span>
+              </a>
+              <a class="primary-tab" data-format-section="archive" data-route-link="formats:archive" href="#formats:archive" title="Archiv">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><path d="M4 8h16v12H4zM3 4h18v4H3zM9 12h6"/></svg><span>Archiv</span>
+              </a>
+              <div id="sidebar-format-favorites" class="sidebar-format-favorites" hidden></div>
             </div>
-          </div>
-          <div class="sidebar-app-section" role="group" aria-labelledby="sidebar-app-label">
-            <span class="sidebar-section-label" id="sidebar-app-label">App</span>
-            <button class="sidebar-link" type="button" id="sidebar-tour-button" aria-label="App-Tour starten" title="App-Tour starten">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="12" cy="12" r="9"></circle>
-                <path d="m10 8 6 4-6 4Z"></path>
-              </svg>
-              <span>App-Tour</span>
-            </button>
-            <button class="sidebar-link" type="button" id="sidebar-about-button" title="Über die App" aria-haspopup="dialog" aria-controls="about-app" aria-expanded="false">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="12" cy="12" r="9"></circle>
-                <path d="M12 11v5m0-8h.01"></path>
-              </svg>
-              <span>Über die App</span>
-            </button>
-            <button class="sidebar-link" type="button" id="sidebar-changelog-button" title="Changelog" aria-haspopup="dialog" aria-controls="app-changelog" aria-expanded="false">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v5l3 2"></path></svg>
-              <span>Changelog</span>
-            </button>
           </div>
         </nav>
         <div class="sidebar-account-section" role="group" aria-labelledby="sidebar-account-label" data-sidebar-section="account">
@@ -393,20 +388,51 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="7" r="4"></circle><path d="M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2M19 8v6m-3-3h6"></path></svg>
             <span>Nutzerverwaltung</span>
           </button>
+          <fieldset class="sidebar-theme-options" id="sidebar-theme-options" aria-label="Darstellung der Sidebar">
+            <svg class="sidebar-theme-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true">
+              <circle cx="12" cy="12" r="8.5"></circle>
+              <path d="M12 3.5a8.5 8.5 0 0 1 0 17Z" fill="currentColor" stroke="none"></path>
+            </svg>
+            <span class="sidebar-theme-label" aria-hidden="true">Darstellung</span>
+            <div class="sidebar-theme-choices">
+              <label class="sidebar-theme-option">
+                <input type="radio" name="sidebar-theme" value="blau" checked />
+                <span class="sidebar-theme-choice">Dunkel</span>
+              </label>
+              <label class="sidebar-theme-option">
+                <input type="radio" name="sidebar-theme" value="hell" />
+                <span class="sidebar-theme-choice">Hell</span>
+              </label>
+            </div>
+          </fieldset>
+          <button class="sidebar-link sidebar-theme-toggle" id="sidebar-theme-toggle" type="button" role="switch" aria-checked="true" aria-label="Dunkle Sidebar" title="Zur hellen Sidebar wechseln">
+            <svg class="sidebar-theme-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+              <circle cx="12" cy="12" r="8.5"></circle>
+              <path d="M12 3.5a8.5 8.5 0 0 1 0 17Z" fill="currentColor" stroke="none"></path>
+            </svg>
+          </button>
+          <div class="sidebar-app-section">
+            <button class="sidebar-link sidebar-info-toggle" type="button" id="sidebar-info-toggle" title="Über die App" aria-label="Über die App" aria-haspopup="dialog" aria-controls="about-app" aria-expanded="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 6.4C9.5 4.5 6.5 4.2 3 5.2v13.4c3.5-1 6.5-.7 9 1.2 2.5-1.9 5.5-2.2 9-1.2V5.2c-3.5-1-6.5-.7-9 1.2Zm0 0v13.4"></path>
+              </svg>
+              <span class="sidebar-action-label">Über die App</span>
+            </button>
+          </div>
+          <button class="sidebar-notification-button" type="button" id="sidebar-notifications-button" aria-label="Benachrichtigungen öffnen – alles gelesen" aria-controls="notification-popover" aria-expanded="false" aria-haspopup="dialog" title="Benachrichtigungen öffnen – alles gelesen">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"></path>
+              <path d="M13.7 21a2 2 0 0 1-3.4 0"></path>
+            </svg>
+            <span class="sidebar-action-label">Benachrichtigungen</span>
+            <span class="notification-count-indicator" id="notification-count-total" aria-hidden="true" hidden>0</span>
+          </button>
           <div class="sidebar-account-row">
             <button class="sidebar-footer" type="button" id="sidebar-profile-button" aria-label="Mein Profil öffnen" title="Mein Profil">
               <span class="sidebar-footer__badge" id="sidebar-user-badge">VK</span>
               <div>
                 <strong id="sidebar-user-name">Nutzerprofil</strong>
-                <span id="sidebar-user-role">Wird geladen</span>
               </div>
-            </button>
-            <button class="sidebar-notification-button" type="button" id="sidebar-notifications-button" aria-label="Benachrichtigungen öffnen – alles gelesen" aria-controls="notification-popover" aria-expanded="false" aria-haspopup="dialog" title="Benachrichtigungen öffnen – alles gelesen">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"></path>
-                <path d="M13.7 21a2 2 0 0 1-3.4 0"></path>
-              </svg>
-              <span class="notification-count-indicator" id="notification-count-total" aria-hidden="true" hidden>0</span>
             </button>
           </div>
           <div class="notification-popover" id="notification-popover" role="dialog" aria-labelledby="notification-popover-title" aria-describedby="notification-popover-meta" hidden>
@@ -423,7 +449,7 @@
             </div>
           </div>
         </div>
-        <div class="sidebar-resize-handle" id="sidebar-resize-handle" role="separator" aria-label="Seitenleiste ein- oder ausklappen, zum Anpassen der Breite ziehen" aria-orientation="vertical" aria-valuemin="76" aria-valuemax="360" aria-valuenow="248" tabindex="0" title="Klicken zum Ein- oder Ausklappen. Ziehen zum Anpassen der Breite."></div>
+        <div class="sidebar-resize-handle" id="sidebar-resize-handle" role="separator" aria-label="Breite der Seitenleiste" aria-controls="app-sidebar" aria-orientation="vertical" aria-valuemin="256" aria-valuemax="360" aria-valuenow="300" tabindex="0" title="Breite der Seitenleiste anpassen"></div>
       </aside>
 
       <div class="app-main">
@@ -596,6 +622,12 @@
                     </div>
                   </div>
                   <div class="filter-panel-grid">
+                    <div id="contact-filter-categories" role="group" aria-label="Filterkategorie" hidden></div>
+                    <label id="contact-filter-value-search" hidden>
+                      <span class="visually-hidden">Filterwerte durchsuchen</span>
+                      <input type="search" autocomplete="off" id="contact-filter-query" placeholder="Filterwerte suchen">
+                    </label>
+                    <p id="contact-filter-no-match" role="status" hidden>Kein passender Filterwert.</p>
                     <section class="filter-group" data-filter-group="schnellfilter">
                       <div class="filter-group-title">Schnellfilter</div>
                       <details class="filter-field filter-field--accordion" data-filter-field="category" open>
@@ -605,6 +637,18 @@
                       <details class="filter-field filter-field--accordion" data-filter-field="state">
                         <summary>Bundesland</summary>
                         <div class="filter-choice-list" id="state-filter-select" data-draft-filter="state"></div>
+                      </details>
+                      <details class="filter-field filter-field--accordion" data-filter-field="organizationCity" data-organization-filter hidden>
+                        <summary>Ort</summary>
+                        <div class="filter-choice-list" data-draft-filter="organizationCity"></div>
+                      </details>
+                      <details class="filter-field filter-field--accordion" data-filter-field="organizationContacts" data-organization-filter hidden>
+                        <summary>Verknüpfte Kontakte</summary>
+                        <div class="filter-choice-list" data-draft-filter="organizationContacts"></div>
+                      </details>
+                      <details class="filter-field filter-field--accordion" data-filter-field="updated" data-organization-filter hidden>
+                        <summary>Aktualisiert</summary>
+                        <div class="filter-choice-list" data-draft-filter="updated"></div>
                       </details>
                       <details class="filter-field filter-field--accordion" data-filter-field="specialty">
                         <summary>Fachrichtung</summary>
@@ -696,17 +740,22 @@
           </section>
           <section class="view-panel" id="view-contacts" data-view-panel="contacts">
             <div class="view-card">
-              <div class="table-command-row table-command-row--contacts" id="contact-table-toolbar">
+              <div class="table-command-row table-command-row--contacts crm-directory-bar" id="contact-table-toolbar" role="group" aria-label="Kontaktleiste">
                 <div class="bulk-toolbar" id="bulk-toolbar" hidden>
-                  <span class="bulk-toolbar__count" id="bulk-selection-count">0 Kontakte ausgewählt</span>
+                  <span class="bulk-toolbar__count" id="bulk-selection-count" role="status">0 Kontakte ausgewählt</span>
                   <button class="bulk-toolbar__link" type="button" id="bulk-clear-selection">Auswahl aufheben</button>
                   <span class="bulk-toolbar__divider" aria-hidden="true"></span>
                   <button class="action-button action-button--compact" type="button" id="bulk-export">Exportieren</button>
-                  <label class="bulk-owner-select">
-                    <span>Owner</span>
-                    <select id="bulk-owner-select" aria-label="Owner für ausgewählte Kontakte"></select>
-                  </label>
-                  <button class="action-button action-button--compact" type="button" id="bulk-assign-owner">Hinzufügen</button>
+                  <details class="bulk-owner-action" id="bulk-owner-action">
+                    <summary class="action-button action-button--compact">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3"></circle><path d="M3 20v-2a6 6 0 0 1 12 0v2m4-12v6m-3-3h6"></path></svg>
+                      Owner hinzufügen
+                    </summary>
+                    <div class="bulk-owner-menu">
+                      <fieldset id="bulk-owner-options"><legend>Owner auswählen</legend></fieldset>
+                      <button class="action-button action-button--compact action-button--primary" type="button" id="bulk-assign-owner" disabled>Zur Auswahl hinzufügen</button>
+                    </div>
+                  </details>
                   <button class="action-button action-button--compact action-button--danger-soft" type="button" id="bulk-archive">Archivieren</button>
                 </div>
                 <div class="table-command-spacer" aria-hidden="true"></div>
@@ -727,21 +776,22 @@
                 <div class="view-select-shell">
                     <button class="view-select-button" type="button" id="view-select-button" aria-expanded="false" aria-controls="view-select-menu">
                       <svg class="view-select-button__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"></path>
-                        <circle cx="9.5" cy="7" r="4"></circle>
-                        <path d="M19 8v6"></path>
-                        <path d="M22 11h-6"></path>
+                        <circle cx="9" cy="7.5" r="3.25"></circle>
+                        <path d="M2.5 20v-2a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v2M16 4.8a3.25 3.25 0 0 1 0 6.3M18 13.5a4.8 4.8 0 0 1 3.5 4.6V20"></path>
                       </svg>
-                      <span id="view-select-label">Owner: Alle</span>
-                      <span aria-hidden="true">⌄</span>
+                      <span id="view-select-label">Owner</span>
                     </button>
                     <div class="view-select-menu" id="view-select-menu" hidden>
+                      <div class="contact-owner-menu-heading filter-panel-head">
+                        <h3 class="filter-panel-title">Owner</h3>
+                        <button class="filter-panel-close" type="button" id="contact-owner-menu-close" aria-label="Owner-Filter schließen">&times;</button>
+                      </div>
                       <div class="view-select-section">
                         <div class="view-select-title">Standardansichten</div>
                         <button class="view-select-option is-active" type="button" data-standard-view="all">Alle Kontakte</button>
                         <button class="view-select-option" type="button" data-standard-view="unowned">Ohne Owner</button>
                       </div>
-                      <div class="view-select-section">
+                      <div class="view-select-section" id="saved-views-section">
                         <div class="view-select-title">Gespeicherte Ansichten</div>
                         <div class="saved-view-list" id="view-select-saved-views"></div>
                       </div>
@@ -756,6 +806,7 @@
                       <span class="action-button__icon" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                           <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                          <path d="M4 5h5v14H4z" fill="currentColor" opacity=".18" stroke="none"></path>
                           <path d="M9 4v16"></path>
                           <path d="M15 4v16"></path>
                         </svg>
@@ -763,7 +814,10 @@
                       Spalten
                     </button>
                     <div class="column-menu" id="columns-menu" hidden>
-                      <div class="column-menu__title">Sichtbare Spalten</div>
+                      <div class="filter-panel-head contact-columns-heading">
+                        <h3 class="filter-panel-title">Spalten</h3>
+                        <button class="filter-panel-close" id="contact-columns-close" type="button" aria-label="Spaltenmenü schließen">&times;</button>
+                      </div>
                       <div class="column-menu__options" id="column-options"></div>
                     </div>
                 </div>
@@ -794,6 +848,22 @@
               <div class="table-secondary-actions" id="contact-secondary-actions">
                 <button class="action-button" type="button" id="archive-view-button">Archiv</button>
                 <button class="action-button" type="button" id="contact-matching-worklist-button">Dubletten</button>
+                <div class="contact-saved-views-shell">
+                  <button class="action-button" type="button" id="contact-saved-views-button" aria-expanded="false" aria-controls="contact-saved-views-menu">Ansichten</button>
+                  <div class="view-select-menu" id="contact-saved-views-menu" hidden>
+                    <button class="view-select-option" type="button" id="contact-save-current-view">Aktuelle Ansicht speichern</button>
+                    <form id="saved-view-editor" hidden>
+                      <label for="saved-view-name" id="saved-view-name-label">Name der Ansicht</label>
+                      <input class="editor-input" id="saved-view-name" name="name" required maxlength="160" autocomplete="off">
+                      <p id="saved-view-delete-question" hidden></p>
+                      <div class="saved-view-editor-actions">
+                        <button class="action-button" type="button" id="saved-view-cancel">Abbrechen</button>
+                        <button class="action-button action-button--primary" type="submit" id="saved-view-submit">Speichern</button>
+                      </div>
+                    </form>
+                    <p id="saved-view-feedback" class="saved-view-feedback" role="status"></p>
+                  </div>
+                </div>
               </div>
                 <div class="table-footer__meta" id="pagination-meta">0–0 von 0 Kontakten</div>
                 <div class="table-footer__controls">
@@ -814,7 +884,7 @@
 
           <section class="view-panel" id="view-organizations" data-view-panel="organizations">
             <div class="view-card organizations-workspace">
-              <div class="table-command-row table-command-row--organizations" id="organization-table-toolbar">
+              <div class="table-command-row table-command-row--organizations crm-directory-bar" id="organization-table-toolbar" role="group" aria-label="Organisationsleiste">
                 <div class="contact-list-switcher" id="organization-list-switcher" role="group" aria-label="Organisationsliste auswählen">
                   <button class="contact-list-switcher__button is-active" type="button" data-organization-list-mode="all" aria-pressed="true">Alle</button>
                   <button class="contact-list-switcher__button" type="button" data-organization-list-mode="favorites" aria-pressed="false">
@@ -883,9 +953,9 @@
                     </select>
                   </label>
                   <label class="activities-filter-field" data-custom-select data-select-type="activity-user">
-                    <span>Nutzer</span>
-                    <select class="activities-filter" id="activity-user-filter" aria-label="Bearbeiter filtern">
-                      <option value="all">Alle Nutzer</option>
+                    <span>Owner</span>
+                    <select class="activities-filter" id="activity-user-filter" aria-label="Nach ausführender Person filtern">
+                      <option value="all">Alle Owner</option>
                     </select>
                   </label>
                   <label class="activities-filter-field" data-custom-select data-select-type="activity-range">
@@ -1190,135 +1260,27 @@
           </section>
 
           <section class="view-panel" id="view-stakeholder-overview" data-view-panel="stakeholderOverview">
-            <div class="view-card stakeholder-overview-workspace">
-              <div class="stakeholder-overview-intro">
-                <div>
-                  <span class="stakeholder-overview-kicker">Acht Perspektiven</span>
-                  <p>Wähle einen Bereich und öffne die passende Ansicht im Stakeholder-Kompass.</p>
-                </div>
-                <span class="stakeholder-overview-equality">
-                  <span aria-hidden="true"></span>
-                  Gleichrangig angeordnet
-                </span>
-              </div>
-
-              <nav
-                class="stakeholder-overview-map"
-                aria-label="Stakeholder-Landkarte mit acht gleichrangigen Bereichen"
-                aria-describedby="stakeholder-overview-description"
-              >
-                <p class="visually-hidden" id="stakeholder-overview-description">
-                  Die acht Bereiche sind gleich groß und gleichrangig angeordnet. Die konzentrischen Kreise dienen ausschließlich der visuellen Orientierung und stellen keine Bewertung dar.
-                </p>
-                <span class="stakeholder-overview-ring stakeholder-overview-ring--outer" aria-hidden="true"></span>
-                <span class="stakeholder-overview-ring stakeholder-overview-ring--middle" aria-hidden="true"></span>
-                <span class="stakeholder-overview-ring stakeholder-overview-ring--inner" aria-hidden="true"></span>
-
-                <a class="stakeholder-overview-node stakeholder-overview-node--patients" data-route-link="patients?view=people" href="#patients?view=people">
-                  <span class="stakeholder-overview-node__icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8Z"></path>
-                    </svg>
-                  </span>
-                  <strong>Patienten</strong>
-                  <span class="visually-hidden"> öffnen</span>
-                </a>
-
-                <a class="stakeholder-overview-node stakeholder-overview-node--politics" data-route-link="politics" href="#politics">
-                  <span class="stakeholder-overview-node__icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M3 9h18"></path>
-                      <path d="M5 9v9M9.5 9v9M14.5 9v9M19 9v9"></path>
-                      <path d="M2 21h20M12 3 3 7v2h18V7l-9-4Z"></path>
-                    </svg>
-                  </span>
-                  <strong>Politik</strong>
-                  <span class="visually-hidden"> öffnen</span>
-                </a>
-
-                <a class="stakeholder-overview-node stakeholder-overview-node--press" data-route-link="press" href="#press">
-                  <span class="stakeholder-overview-node__icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M4 5h14a2 2 0 0 1 2 2v12H6a2 2 0 0 1-2-2V5Z"></path>
-                      <path d="M8 9h4M8 13h8M8 17h6"></path>
-                      <path d="M20 9h-2v8a2 2 0 0 0 2 2"></path>
-                    </svg>
-                  </span>
-                  <strong>Presse</strong>
-                  <span class="visually-hidden"> öffnen</span>
-                </a>
-
-                <a class="stakeholder-overview-node stakeholder-overview-node--kv" data-route-link="stakeholders/kv" href="#stakeholders/kv">
-                  <span class="stakeholder-overview-node__icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M4 21V7l8-4 8 4v14"></path>
-                      <path d="M8 11h8M8 15h8M10 21v-3h4v3"></path>
-                    </svg>
-                  </span>
-                  <strong>Kassenärztliche <wbr />Vereinigungen</strong>
-                  <span class="visually-hidden"> öffnen</span>
-                </a>
-
-                <a class="stakeholder-overview-node stakeholder-overview-node--insurance" data-route-link="stakeholders/krankenkassen" href="#stakeholders/krankenkassen">
-                  <span class="stakeholder-overview-node__icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M12 3 5 6v5c0 4.6 2.8 8.2 7 10 4.2-1.8 7-5.4 7-10V6l-7-3Z"></path>
-                      <path d="M12 8v6M9 11h6"></path>
-                    </svg>
-                  </span>
-                  <strong>Krankenkassen</strong>
-                  <span class="visually-hidden"> öffnen</span>
-                </a>
-
-                <a class="stakeholder-overview-node stakeholder-overview-node--hospitals" data-route-link="stakeholders/krankenhausgesellschaften" href="#stakeholders/krankenhausgesellschaften">
-                  <span class="stakeholder-overview-node__icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M4 21V5h16v16M2 21h20"></path>
-                      <path d="M12 8v6M9 11h6M7 17h2M15 17h2"></path>
-                    </svg>
-                  </span>
-                  <strong>Krankenhaus&shy;gesellschaften</strong>
-                  <span class="visually-hidden"> öffnen</span>
-                </a>
-
-                <a class="stakeholder-overview-node stakeholder-overview-node--physicians" data-route-link="stakeholders/aerztliche-berufsverbaende" href="#stakeholders/aerztliche-berufsverbaende">
-                  <span class="stakeholder-overview-node__icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M6 3v5a6 6 0 0 0 12 0V3"></path>
-                      <path d="M6 5H4M18 5h2M12 14v2a4 4 0 0 0 4 4h1"></path>
-                      <circle cx="19" cy="20" r="2"></circle>
-                    </svg>
-                  </span>
-                  <strong>Ärztliche <wbr />Berufsverbände</strong>
-                  <span class="visually-hidden"> öffnen</span>
-                </a>
-
-                <a class="stakeholder-overview-node stakeholder-overview-node--experts" data-route-link="experts" href="#experts">
-                  <span class="stakeholder-overview-node__icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <circle cx="12" cy="7" r="3"></circle>
-                      <circle cx="6" cy="17" r="3"></circle>
-                      <circle cx="18" cy="17" r="3"></circle>
-                      <path d="m10.2 9.4-2.4 4.2M13.8 9.4l2.4 4.2M9 17h6"></path>
-                    </svg>
-                  </span>
-                  <strong>Expertenkreis</strong>
-                  <span class="visually-hidden"> öffnen</span>
-                </a>
-
-                <div class="stakeholder-overview-center" aria-hidden="true">
-                  <span class="stakeholder-overview-center__mark">
-                    <img src="../../public/brand/modules/stakeholder/mark.svg" alt="" />
-                  </span>
-                  <strong>Gemeinsame Versorgung</strong>
-                  <span>Acht Perspektiven</span>
-                </div>
+            <div class="stakeholder-directory">
+              <nav class="stakeholder-network" aria-labelledby="stakeholder-groups-title">
+                <div class="stakeholder-network-wing" data-network-wing="first"></div>
+                <header class="stakeholder-network-hub">
+                  <img src="../../public/brand/modules/stakeholder/mark.svg" alt="" width="76" height="76" />
+                  <h2 id="stakeholder-groups-title">Stakeholdergruppen</h2>
+                </header>
+                <div class="stakeholder-network-wing" data-network-wing="second"></div>
               </nav>
-
-              <p class="stakeholder-overview-note">
-                <span aria-hidden="true"></span>
-                Farben kennzeichnen ausschließlich die Stakeholder-Gruppen; Größe und Abstand enthalten keine Bewertung.
-              </p>
+              <section class="stakeholder-atlas-detail" aria-labelledby="stakeholder-group-title" hidden>
+                <header class="stakeholder-atlas-head">
+                  <h2 id="stakeholder-group-title"></h2>
+                  <a class="stakeholder-area-link" data-stakeholder-index-back>Alle Stakeholdergruppen</a>
+                </header>
+                <p class="stakeholder-group-links" hidden></p>
+                <div class="stakeholder-atlas-modes" role="group" aria-label="Einträge der Gruppe">
+                  <button type="button" data-stakeholder-index-mode="people" aria-controls="stakeholder-group-records" aria-pressed="true">Personen</button>
+                  <button type="button" data-stakeholder-index-mode="organizations" aria-controls="stakeholder-group-records" aria-pressed="false">Organisationen</button>
+                </div>
+                <div id="stakeholder-group-records"></div>
+              </section>
             </div>
           </section>
 
@@ -1757,30 +1719,61 @@
 
           <section class="view-panel" id="view-formats" data-view-panel="formats">
             <div class="formats-workspace">
-              <div class="formats-command-row" id="formats-table-toolbar" aria-label="Formataktionen">
-                <div class="formats-command-actions">
-                  <div class="format-contact-filter" id="format-contact-filter" hidden>
-                    <span>Kontakt: <strong id="format-contact-filter-name"></strong></span>
-                    <button type="button" id="format-contact-filter-clear">Filter aufheben</button>
-                  </div>
+              <div class="table-command-row crm-directory-bar" id="formats-table-toolbar" role="group" aria-label="Formatleiste">
+                <div class="contact-list-switcher" data-format-modes role="group" aria-label="Formatliste auswählen">
+                  <button class="contact-list-switcher__button" type="button" data-format-list-mode="all" aria-pressed="true">Alle</button>
+                  <button class="contact-list-switcher__button" type="button" data-format-list-mode="favorites" aria-pressed="false">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9L12 3Z"></path></svg>
+                    <span>Favoriten</span><span class="contact-list-switcher__count" data-format-favorite-count>0</span>
+                  </button>
                 </div>
-                <div class="format-status-legend" aria-label="Status-Legende">
-                  <button class="format-badge format-status-badge format-status-filter format-badge--status-planning" type="button" data-format-status-filter="Planung" aria-pressed="false">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10"></path><path d="M4 12h7"></path><path d="M4 18h5"></path><path d="M17 10v6l4 2"></path></svg>
-                    Planung
-                  </button>
-                  <button class="format-badge format-status-badge format-status-filter format-badge--status-active" type="button" data-format-status-filter="Aktiv" aria-pressed="false">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 12h10"></path><path d="m13 8 4 4-4 4"></path><circle cx="12" cy="12" r="9"></circle></svg>
-                    Aktiv
-                  </button>
-                  <button class="format-badge format-status-badge format-status-filter format-badge--status-done" type="button" data-format-status-filter="Abgeschlossen" aria-pressed="false">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"></path><circle cx="12" cy="12" r="9"></circle></svg>
-                    Abgeschlossen
-                  </button>
-                  <button class="format-badge format-status-badge format-status-filter format-badge--status-archived" type="button" data-format-status-filter="Archiviert" aria-pressed="false">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4z"></path><path d="M3 4h18v3H3z"></path><path d="M9 11h6"></path></svg>
-                    Archiviert
-                  </button>
+                <div class="bulk-toolbar" data-format-bulk role="group" aria-label="Ausgewählte Formate" hidden>
+                  <span class="bulk-toolbar__count" data-format-selected-count role="status"></span>
+                  <button type="button" class="bulk-toolbar__link" data-format-bulk-action="clear">Auswahl aufheben</button>
+                  <span class="bulk-toolbar__divider" aria-hidden="true"></span>
+                  <button type="button" class="action-button action-button--compact" data-format-bulk-action="add">Favorisieren</button>
+                  <button type="button" class="action-button action-button--compact" data-format-bulk-action="remove">Aus Favoriten entfernen</button>
+                </div>
+                <div class="format-contact-filter active-filter-chip" id="format-contact-filter" hidden>
+                  <span>Kontakt <strong id="format-contact-filter-name"></strong></span>
+                  <button type="button" id="format-contact-filter-clear" aria-label="Kontaktfilter aufheben">&times;</button>
+                </div>
+                <div class="format-filter-tools" role="group" aria-label="Listenwerkzeuge">
+                  <div class="filter-shell">
+                    <button class="directory-filter-button" type="button" id="formats-filter-button" data-format-tool="filter" aria-label="Formate filtern" aria-expanded="false" aria-controls="formats-filter-panel">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16m-13 6h10m-7 6h4"/></svg>
+                      Filter <span class="filter-panel-button__badge" id="formats-filter-badge"></span>
+                    </button>
+                    <div class="filter-panel contact-filter-picker" id="formats-filter-panel" data-directory-filter-panel="formats" hidden>
+                      <div class="filter-panel-head"><h3 class="filter-panel-title">Filter</h3><button class="filter-panel-close" type="button" data-format-tool-close aria-label="Formate-Filter schließen">&times;</button></div>
+                      <div class="filter-panel-grid">
+                        <div id="formats-filter-categories" role="group" aria-label="Filterkategorie"></div>
+                        <label id="formats-filter-value-search"><span class="visually-hidden">Filterwerte durchsuchen</span><input type="search" autocomplete="off" id="formats-filter-query" placeholder="Filterwerte suchen"></label>
+                        <div class="filter-field is-current-filter" id="formats-filter-choices"></div>
+                      </div>
+                      <div class="filter-panel-footer"><button class="filter-reset filter-reset--all" type="button" data-format-reset>Alle Filter zurücksetzen</button><button class="action-button action-button--primary" type="button" data-format-apply>Anwenden</button></div>
+                    </div>
+                  </div>
+                  <div class="filter-shell">
+                    <button class="directory-filter-button" type="button" id="formats-owner-button" data-format-tool="owner" aria-expanded="false" aria-controls="formats-owner-panel">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="7.5" r="3.3"/><path d="M3 20v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2m1-15a3.2 3.2 0 0 1 0 6m2 2.5a5 5 0 0 1 3 4.6V20"/></svg>
+                      Owner <span class="filter-panel-button__badge" id="formats-owner-badge"></span>
+                    </button>
+                    <div class="view-select-menu" id="formats-owner-panel" data-directory-filter-panel="format-owners" hidden>
+                      <div class="filter-panel-head"><h3 class="filter-panel-title">Owner</h3><button class="filter-panel-close" type="button" data-format-tool-close aria-label="Owner-Filter schließen">&times;</button></div>
+                      <div class="view-select-owner-list" id="formats-owner-options"></div>
+                    </div>
+                  </div>
+                  <div class="filter-shell">
+                    <button class="directory-filter-button" type="button" id="formats-columns-button" data-format-tool="columns" aria-expanded="false" aria-controls="formats-columns-panel">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m6-16v16"/></svg>
+                      Spalten
+                    </button>
+                    <div class="column-menu" id="formats-columns-panel" data-directory-filter-panel="format-columns" hidden>
+                      <div class="filter-panel-head"><h3 class="filter-panel-title">Spalten</h3><button class="filter-panel-close" type="button" data-format-tool-close aria-label="Spaltenmenü schließen">&times;</button></div>
+                      <div class="column-menu__options" id="formats-column-options"></div>
+                    </div>
+                  </div>
                 </div>
               </div>
               <div class="formats-layout">
@@ -2165,12 +2158,6 @@
           </section>
 
           <div id="analytics-view-mode-toolbar" class="view-mode-command-row care-analytics-header" hidden>
-            <header class="care-analytics-intro" data-analytics-intro="analytics">
-              <h2>Netzwerk im Überblick</h2>
-            </header>
-            <header class="care-analytics-intro" data-analytics-intro="quality" hidden>
-              <h2>Kontakte zur Prüfung</h2>
-            </header>
             <div class="workspace-expert-switcher" id="analytics-mode-actions" hidden>
               <div class="settings-tab-nav experts-mode-nav experts-mode-nav--header" role="tablist" aria-label="Auswertungsansicht">
                 <button class="settings-tab-button is-active" id="analytics-mode-overview" type="button" role="tab" data-analytics-mode="analytics" aria-selected="true" aria-controls="view-analytics">
@@ -2184,36 +2171,11 @@
           </div>
           <section class="view-panel" id="view-analytics" data-view-panel="analytics">
             <div class="view-card analytics-shell care-analytics">
-              <div class="care-analytics-kpis">
-                <dl class="care-analytics-kpi care-analytics-kpi--primary">
-                  <dt>
-                    <svg class="care-analytics-kpi-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-                      <circle cx="12" cy="8" r="4"></circle>
-                      <path d="M4 21a8 8 0 0 1 16 0"></path>
-                    </svg>
-                    Kontakte
-                  </dt>
-                  <dd id="care-kpi-contacts">…</dd>
-                </dl>
-                <dl class="care-analytics-kpi care-analytics-kpi--sector">
-                  <dt>
-                    <svg class="care-analytics-kpi-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                      <rect x="3" y="3" width="7" height="7" rx="1"></rect>
-                      <rect x="14" y="3" width="7" height="7" rx="1"></rect>
-                      <rect x="3" y="14" width="7" height="7" rx="1"></rect>
-                      <rect x="14" y="14" width="7" height="7" rx="1"></rect>
-                    </svg>
-                    Sektoren
-                  </dt>
-                  <dd id="care-kpi-sectors">…</dd>
-                </dl>
-              </div>
               <div class="dashboard-grid care-analytics-grid">
                 <article class="dashboard-card care-analytics-card--regions">
                   <div class="dashboard-card-head">
                     <div>
                       <h3>Kontakte nach Bundesland</h3>
-                      <p>Nach Anzahl der Kontakte sortiert.</p>
                     </div>
                     <span class="dashboard-info" tabindex="0" aria-label="Regionale Verteilung erklären">i<span class="dashboard-info__popup" role="tooltip">Dunklere Flächen zeigen, in welchen Bundesländern ein größerer Anteil der ausgewählten Kontakte liegt.</span></span>
                   </div>
@@ -2226,9 +2188,8 @@
                   <div class="dashboard-card-head">
                     <div>
                       <h3>Kontakte nach Sektor</h3>
-                      <p>Kontakte mit dokumentiertem Sektor.</p>
                     </div>
-                    <span class="dashboard-info" tabindex="0" aria-label="Statistik Kontakte nach Sektor erklären">i<span class="dashboard-info__popup" role="tooltip">Der Prozentwert bezieht sich auf die ausgewählten Kontakte mit dokumentiertem Sektor.</span></span>
+                    <span class="dashboard-info" tabindex="0" aria-label="Statistik Kontakte nach Sektor erklären">i<span class="dashboard-info__popup" role="tooltip">Das Ringdiagramm zeigt die Verteilung der Kontakte mit dokumentiertem Sektor. Die Legende nennt Anzahl und Anteil je Sektor.</span></span>
                   </div>
                   <div id="category-chart"></div>
                 </article>
@@ -2261,7 +2222,6 @@
                 <div class="dashboard-card-head">
                   <div>
                     <h3>Offene Arbeitslisten</h3>
-                    <p>Öffne eine Liste, um die betroffenen Kontakte zu prüfen.</p>
                   </div>
                 </div>
                 <div id="care-queue"></div>
@@ -2759,8 +2719,13 @@
                 </div>
                 <button class="action-button" type="button" id="profile-onboarding-start" aria-describedby="profile-onboarding-status">Onboarding fortsetzen</button>
               </section>
-              <section class="profile-section">
-                <h3>Basisdaten</h3>
+              <section class="profile-section" id="profile-basic-data">
+                <div class="detail-section-head"><h3>Basisdaten</h3>
+                  <div class="profile-inline-actions" id="profile-edit-actions" hidden>
+                    <button class="action-button" type="button" id="profile-cancel">Abbrechen</button>
+                    <button class="action-button action-button--primary" type="submit" id="profile-save">Speichern</button>
+                  </div>
+                </div>
                 <div class="profile-grid">
                   <div class="profile-field">
                     <label for="profile-display-name">Anzeigename</label>
@@ -2839,19 +2804,6 @@
             </div>
             <div class="profile-tab-panel" id="profile-tab-team" role="tabpanel" data-profile-tab-panel="team" hidden></div>
             <div class="profile-tab-panel" id="profile-tab-notifications" role="tabpanel" data-profile-tab-panel="notifications" hidden>
-              <section class="profile-section" id="profile-notification-channels">
-                <h3>Benachrichtigungskanäle</h3>
-                <div class="profile-setting-toggle profile-setting-toggle--disabled">
-                  <label class="profile-switch" for="profile-notifications">
-                    <input id="profile-notifications" name="notificationsEnabled" type="checkbox" disabled />
-                    <span></span>
-                  </label>
-                  <div>
-                    <div class="profile-setting__label">Benachrichtigungen per E-Mail erhalten</div>
-                    <div class="profile-setting__note">Diese Funktion ist noch nicht verfügbar.</div>
-                  </div>
-                </div>
-              </section>
               <section class="profile-section">
                 <h3 id="notifications-heading">Alle Benachrichtigungen</h3>
                 <div class="notifications-workspace profile-notifications-workspace">
@@ -2863,7 +2815,7 @@
                     </label>
                     <div class="notifications-command-actions">
                       <div class="notifications-meta" id="notifications-meta" role="group" aria-live="polite" aria-atomic="true" aria-label="Benachrichtigungen in der aktuellen Auswahl"></div>
-                      <button class="action-button action-button--compact" type="button" id="notifications-mark-all-read">Alle als gelesen</button>
+                      <button class="action-button action-button--compact" type="button" id="notifications-mark-all-read">Angezeigte als gelesen</button>
                     </div>
                   </div>
                   <div class="notifications-feed-shell" id="notifications-filter-panel" role="region" aria-labelledby="notifications-heading" tabindex="0">
@@ -2871,6 +2823,19 @@
                     <div class="notifications-load-more-row" id="notifications-load-more-row" hidden>
                       <button class="action-button notifications-load-more" type="button" id="notifications-load-more">Mehr laden</button>
                     </div>
+                  </div>
+                </div>
+              </section>
+              <section class="profile-section" id="profile-notification-channels">
+                <h3>Benachrichtigungskanäle</h3>
+                <div class="profile-setting-toggle profile-setting-toggle--disabled">
+                  <label class="profile-switch" for="profile-notifications">
+                    <input id="profile-notifications" name="notificationsEnabled" type="checkbox" disabled />
+                    <span></span>
+                  </label>
+                  <div>
+                    <div class="profile-setting__label">Benachrichtigungen per E-Mail erhalten</div>
+                    <div class="profile-setting__note">Diese Funktion ist noch nicht verfügbar.</div>
                   </div>
                 </div>
               </section>
@@ -2931,10 +2896,7 @@
               </section>
             </div>
           </div>
-          <div class="profile-panel__footer" id="profile-edit-actions" hidden>
-            <button class="action-button" type="button" id="profile-cancel">Änderungen verwerfen</button>
-            <button class="action-button action-button--primary" type="submit" id="profile-save">Speichern</button>
-          </div>
+
         </form>
       </section>
     </section>
@@ -2986,52 +2948,114 @@
       </section>
     </aside>
 
-    <aside class="about-app" id="app-changelog" aria-hidden="true" hidden>
-      <div class="about-app__backdrop" id="app-changelog-backdrop"></div>
-      <section class="about-app__panel app-changelog__panel" role="dialog" aria-modal="true" aria-labelledby="app-changelog-title" aria-describedby="app-changelog-intro" tabindex="-1">
-        <header class="about-app__header">
-          <div class="about-app__identity">
-            <img class="about-app__brand" src="../../public/brand/mitmachen/flechtwerk-lockup-horizontal.svg" alt="#Mitmachen" />
-            <h2 id="app-changelog-title">Changelog</h2>
-          </div>
-          <button class="action-button" id="app-changelog-close" type="button" aria-label="Changelog schließen"><span class="about-app__close-label">Schließen</span><span class="about-app__close-icon" aria-hidden="true">×</span></button>
-        </header>
-        <div class="about-app__intro"><p id="app-changelog-intro">Neue Funktionen und Verbesserungen im Überblick.</p></div>
-        <div class="about-version-list" id="about-version-list" aria-label="Versionsverlauf"></div>
-      </section>
-    </aside>
-
     <aside class="about-app" id="about-app" aria-hidden="true" hidden>
       <div class="about-app__backdrop" id="about-app-backdrop"></div>
-      <section class="about-app__panel" role="dialog" aria-modal="true" aria-labelledby="about-app-title" aria-describedby="about-app-intro" tabindex="-1">
+      <section class="about-app__panel" role="dialog" aria-modal="true" aria-labelledby="about-app-title" tabindex="-1">
         <header class="about-app__header">
-          <div class="about-app__identity">
-            <img class="about-app__brand" src="../../public/brand/mitmachen/flechtwerk-lockup-horizontal.svg" alt="#Mitmachen" />
+          <div class="about-app__heading">
+            <img src="../../public/brand/versorgungs-kompass/mark.svg" width="40" height="40" alt="" />
             <h2 id="about-app-title">Über die App</h2>
           </div>
           <button class="action-button" id="about-app-close" type="button" aria-label="Über die App schließen"><span class="about-app__close-label">Schließen</span><span class="about-app__close-icon" aria-hidden="true">×</span></button>
+          <div class="about-app__mission" id="about-app-intro">
+            <p>Der Versorgungs-Kompass ist aus der Initiative <a href="https://www.gematik.de/mitmachen" target="_blank" rel="noopener noreferrer">#Mitmachen</a> entstanden. Die Stabsstelle Versorgung der gematik möchte enger mit Menschen aus dem Gesundheitswesen zusammenarbeiten und sie in die Entwicklung digitaler Anwendungen einbeziehen. KI-Agenten haben die Entwicklung dieser App unterstützt.</p>
+          </div>
         </header>
-        <div class="about-app__intro">
-          <p id="about-app-intro">#Mitmachen bringt Erfahrungen aus der Versorgung in die Gestaltung digitaler Gesundheit ein. Der Versorgungs-Kompass verbindet dazu Kontakte, Organisationen und Beteiligung in einem gemeinsamen Arbeitswerkzeug.</p>
+        <div class="about-app__tabs" role="tablist" aria-label="Über die App">
+          <button id="app-info-tab-about" data-app-info-tab="about" type="button" role="tab" aria-selected="true" aria-controls="app-info-panel-about">Module</button>
+          <button id="app-info-tab-changelog" data-app-info-tab="changelog" type="button" role="tab" aria-selected="false" aria-controls="app-changelog" tabindex="-1">Changelog</button>
+          <button id="app-info-tab-tour" data-app-info-tab="tour" type="button" role="tab" aria-selected="false" aria-controls="app-info-panel-tour" tabindex="-1">App-Tour</button>
         </div>
-        <div class="about-app__modules" aria-label="Die vier Module">
-          <details class="about-app__module" name="about-modules" data-about-module="care">
-            <summary><img src="../../public/brand/versorgungs-kompass/mark.svg" alt="" /><span><strong>Versorgungs-Kompass</strong><small>Kontakte und Versorgung im Blick</small></span><span class="about-app__chevron" aria-hidden="true">⌄</span></summary>
-            <p>Finde Kontakte und Organisationen über Suche und Filter. Profile bündeln Kontaktwege und Hintergründe. Karte und Auswertung zeigen regionale Verteilung und Schwerpunkte.</p>
-          </details>
-          <details class="about-app__module" name="about-modules" data-about-module="stakeholders">
-            <summary><img src="../../public/brand/modules/stakeholder/mark.svg" alt="" /><span><strong>Stakeholder-Kompass</strong><small>Perspektiven und Netzwerke verbinden</small></span><span class="about-app__chevron" aria-hidden="true">⌄</span></summary>
-            <p>Ordne Personen und Organisationen aus Patientenvertretung, Politik, Presse und weiteren Netzwerken ein. Ihre Profile machen Zuständigkeiten und Verbindungen nachvollziehbar.</p>
-          </details>
-          <details class="about-app__module" name="about-modules" data-about-module="planning">
-            <summary><img src="../../public/brand/modules/hospitation/mark.svg" alt="" /><span><strong>Hospitations-Kompass</strong><small>Versorgung erleben und verstehen</small></span><span class="about-app__chevron" aria-hidden="true">⌄</span></summary>
-            <p>Bereite Hospitationen vor, halte Beobachtungen fest und werte sie gemeinsam aus. Das Framework hilft, Erfahrungen zu strukturieren und übergreifende Muster zu erkennen.</p>
-          </details>
-          <details class="about-app__module" name="about-modules" data-about-module="formats">
-            <summary><img src="../../public/brand/modules/formate/mark.svg" alt="" /><span><strong>Format-Kompass</strong><small>Beteiligung gemeinsam gestalten</small></span><span class="about-app__chevron" aria-hidden="true">⌄</span></summary>
-            <p>Plane Formate, verbinde Teilnehmende und halte nächste Schritte fest. Owner und Teams koordinieren die Zusammenarbeit und behalten den Stand im Blick.</p>
-          </details>
-        </div>
+        <section class="about-app__tab-panel" id="app-info-panel-about" data-app-info-panel="about" role="tabpanel" aria-labelledby="app-info-tab-about" tabindex="0">
+          <div class="about-app__modules">
+            <details class="about-app__module" name="about-modules" data-about-module="care">
+              <summary>
+                <img src="../../public/brand/versorgungs-kompass/mark.svg" alt="" />
+                <span><strong>Versorgungs-Kompass</strong><small>Menschen und Organisationen in der Versorgung</small></span>
+                <span class="about-app__chevron" aria-hidden="true">
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 4.5 5.5 5.5-5.5 5.5" /></svg>
+                </span>
+              </summary>
+              <dl class="about-app__module-details">
+                <div><dt>Kontakte finden</dt><dd>Suche nach Personen oder Organisationen. Im Profil siehst du, wie du sie erreichst.</dd></div>
+                <div><dt>Regionen vergleichen</dt><dd>Auf der Karte siehst du, wo es bereits Kontakte gibt. Die Auswertung zeigt regionale Schwerpunkte.</dd></div>
+              </dl>
+            </details>
+            <details class="about-app__module" name="about-modules" data-about-module="stakeholders">
+              <summary>
+                <img src="../../public/brand/modules/stakeholder/mark.svg" alt="" />
+                <span><strong>Stakeholder-Kompass</strong><small>Perspektiven und Netzwerke im Gesundheitswesen</small></span>
+                <span class="about-app__chevron" aria-hidden="true">
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 4.5 5.5 5.5-5.5 5.5" /></svg>
+                </span>
+              </summary>
+              <dl class="about-app__module-details">
+                <div><dt>Ansprechpersonen finden</dt><dd>Finde Personen und Organisationen aus Patientenvertretung, Politik, Presse und weiteren Bereichen.</dd></div>
+                <div><dt>Verbindungen verstehen</dt><dd>In den Profilen siehst du, wer welche Rolle übernimmt und wie die Beteiligten verbunden sind.</dd></div>
+              </dl>
+            </details>
+            <details class="about-app__module" name="about-modules" data-about-module="planning">
+              <summary>
+                <img src="../../public/brand/modules/hospitation/mark.svg" alt="" />
+                <span><strong>Hospitations-Kompass</strong><small>Einblicke in den Versorgungsalltag</small></span>
+                <span class="about-app__chevron" aria-hidden="true">
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 4.5 5.5 5.5-5.5 5.5" /></svg>
+                </span>
+              </summary>
+              <dl class="about-app__module-details">
+                <div><dt>Besuche vorbereiten</dt><dd>Plane eine Hospitation und halte fest, was dir vor Ort im Versorgungsalltag auffällt.</dd></div>
+                <div><dt>Beobachtungen auswerten</dt><dd>Ordne deine Beobachtungen mit dem Team ein. Im Framework könnt ihr Erfahrungen aus mehreren Besuchen vergleichen.</dd></div>
+              </dl>
+            </details>
+            <details class="about-app__module" name="about-modules" data-about-module="formats">
+              <summary>
+                <img src="../../public/brand/modules/formate/mark.svg" alt="" />
+                <span><strong>Format-Kompass</strong><small>Gespräche und Beteiligungsformate</small></span>
+                <span class="about-app__chevron" aria-hidden="true">
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 4.5 5.5 5.5-5.5 5.5" /></svg>
+                </span>
+              </summary>
+              <dl class="about-app__module-details">
+                <div><dt>Formate planen</dt><dd>Bereite zum Beispiel ein Fachgespräch oder einen Roundtable vor und wähle die Teilnehmenden aus.</dd></div>
+                <div><dt>Nächste Schritte festhalten</dt><dd>Halte gemeinsam mit dem Team fest, was ansteht und wer sich darum kümmert.</dd></div>
+              </dl>
+            </details>
+          </div>
+          <p class="about-app__contact">Fragen, Hinweise oder Feedback zur App? Schreib uns an <a href="mailto:versorgung@gematik.de">versorgung@gematik.de</a>.</p>
+        </section>
+        <section class="about-app__tab-panel app-changelog__panel" id="app-changelog" data-app-info-panel="changelog" role="tabpanel" aria-labelledby="app-info-tab-changelog" tabindex="0" hidden>
+          <h3 class="visually-hidden" id="app-changelog-intro">Versionsverlauf</h3>
+          <div class="about-version-list" id="about-version-list" role="group" aria-labelledby="app-changelog-intro"></div>
+        </section>
+        <section class="about-app__tab-panel" id="app-info-panel-tour" data-app-info-panel="tour" role="tabpanel" aria-labelledby="app-info-tab-tour" tabindex="0" hidden>
+          <fieldset class="app-tour-filters" id="app-tour-filters">
+            <legend class="visually-hidden">Rundgang</legend>
+            <div class="app-tour-filters__options"></div>
+          </fieldset>
+          <div id="app-tour-cover" class="app-tour-cover">
+            <div class="app-tour-cover__heading">
+              <h3 id="app-tour-name"></h3>
+              <span id="app-tour-length"></span>
+            </div>
+            <div class="app-tour-cover__art">
+              <div class="about-app__tour-preview app-tour-cover__marks" data-tour-group="home" role="img" aria-label="Die vier Modulzeichen" hidden>
+                <img src="../../public/brand/versorgungs-kompass/mark.svg" alt="" width="40" height="40" loading="lazy" />
+                <img src="../../public/brand/modules/stakeholder/mark.svg" alt="" width="40" height="40" loading="lazy" />
+                <img src="../../public/brand/modules/hospitation/mark.svg" alt="" width="40" height="40" loading="lazy" />
+                <img src="../../public/brand/modules/formate/mark.svg" alt="" width="40" height="40" loading="lazy" />
+              </div>
+              <img class="about-app__tour-preview" data-tour-group="care" src="./assets/product-tour-preview.webp" width="1025" height="658" alt="Deutschlandkarte mit allen 16 Bundesländern und den Standorten aus der Demo" loading="lazy" hidden />
+              <img class="about-app__tour-preview" data-tour-group="stakeholders" src="./assets/tour-stakeholder.webp" width="760" height="761" alt="Die acht Perspektiven der Stakeholder-Landkarte" loading="lazy" hidden />
+              <img class="about-app__tour-preview" data-tour-group="planning" src="./assets/tour-hospitation.webp" width="572" height="105" alt="Vom Hospitationstermin über Beobachtungen zu Mustern im Hospitationsframework" loading="lazy" hidden />
+              <img class="about-app__tour-preview" data-tour-group="formats" src="./assets/tour-formate.webp" width="732" height="189" alt="Roundtable und Fachgespräch aus der Formatübersicht der Demo" loading="lazy" hidden />
+            </div>
+          </div>
+          <ol class="app-tour-stops" id="app-tour-stops" role="list" aria-label="Stationen des Rundgangs"></ol>
+          <button class="action-button action-button--primary" id="sidebar-tour-button" type="button">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2.8a.8.8 0 0 1 1.2-.7l8 5.2a.8.8 0 0 1 0 1.4l-8 5.2a.8.8 0 0 1-1.2-.7z"/></svg>
+            App-Tour starten
+          </button>
+        </section>
       </section>
     </aside>
 
@@ -3081,6 +3105,14 @@
           </div>
           <button class="detail-close" type="button" id="editor-close" aria-label="Editor schlie&szlig;en">&times;</button>
         </div>
+        <dialog id="contact-discard-dialog" role="alertdialog" aria-labelledby="contact-discard-title" aria-describedby="contact-discard-copy">
+          <h4 id="contact-discard-title">Eingaben verwerfen?</h4>
+          <p id="contact-discard-copy">Deine bisherigen Eingaben gehen verloren.</p>
+          <div class="contact-discard-actions">
+            <button type="button" class="action-button" id="contact-discard-keep" autofocus>Weiter bearbeiten</button>
+            <button type="button" class="action-button" id="contact-discard-confirm">Eingaben verwerfen</button>
+          </div>
+        </dialog>
         <form class="editor-form contact-quick-form" id="editor-form">
           <input type="hidden" name="id" />
           <input type="hidden" name="themesText" id="field-themes-hidden" class="editor-theme-hidden" />
@@ -3448,14 +3480,18 @@
               <span class="format-participant-quick-filters__label" id="format-participant-quick-filter-label">Schnellfilter</span>
             </div>
             <div class="format-participant-quick-filters__controls">
-              <label class="format-participant-quick-filter" data-participant-quick-filter>
-                <span>Sektor</span>
-                <select id="format-participant-sector" aria-label="Nach Sektor filtern"></select>
-              </label>
-              <label class="format-participant-quick-filter" data-participant-quick-filter>
-                <span>Bundesland</span>
-                <select id="format-participant-state" aria-label="Nach Bundesland filtern"></select>
-              </label>
+              <div class="format-participant-quick-filter" data-participant-quick-filter>
+                <label for="format-participant-sector">Sektor</label>
+                <div class="select-shell" data-custom-select data-select-variant="compact">
+                  <select id="format-participant-sector" aria-label="Nach Sektor filtern"></select>
+                </div>
+              </div>
+              <div class="format-participant-quick-filter" data-participant-quick-filter>
+                <label for="format-participant-state">Bundesland</label>
+                <div class="select-shell" data-custom-select data-select-variant="compact">
+                  <select id="format-participant-state" aria-label="Nach Bundesland filtern"></select>
+                </div>
+              </div>
             </div>
             <div class="format-participant-quick-filters__actions">
               <span class="format-participant-quick-filters__status" id="format-participant-filter-status" hidden>0 aktiv</span>

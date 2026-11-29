@@ -78,13 +78,13 @@ Stand: 2026-08-03. Analysebasis sind die aktuellen HTML-Einstiegspunkte mit ihre
 - Suche und Kartenfilter beziehen sich auf die aktuelle Kontaktauswahl. Auswertung und Aktivitäten bleiben eigene Ziele in der Sidebar und folgen den bestehenden Rollenrechten.
 - Der globale Aktivitätenverlauf gruppiert Einträge nach lokalem Kalendertag. Die anklickbare Zeile zeigt Ereignis und Kontaktavatar, auf breiten Ansichten auch den Namen. Beim Aufklappen wird der Kontaktname auch auf schmalen Ansichten in der Zeile lesbar. Die eingefasste Detailfläche beginnt mit den geänderten Feldern. Darunter stehen Bearbeitung, Zeitpunkt und ein benannter Bezug.
 
-## Stakeholder-Übersicht
+## Stakeholder-Übersicht und Formatnavigation
 
-- Der kanonische Einstieg `#stakeholders` beziehungsweise `/stakeholder` öffnet den eigenen View `stakeholderOverview`; die bestehenden Detailrouten bleiben unverändert.
-- `.stakeholder-overview-workspace` ist eine einzelne flache `.view-card` mit Introzeile, visueller Kreislandschaft und erläuternder Fußzeile.
-- `.stakeholder-overview-map` ist eine semantische Navigation mit acht gleich großen `.stakeholder-overview-node`-Links. Die Ringe sind rein dekorativ; Farben bilden ausschließlich die feste Stakeholder-Gruppe ab.
-- Desktop und Tablet ordnen die acht Links gleichrangig um `.stakeholder-overview-center` an. Mobile nutzt dieselben Kreise in einer zweispaltigen Tapisserie; es gibt keine verkleinerte Canvas- oder horizontale Scrollansicht.
-- Hover und Tastaturfokus verändern keine Größe oder Position im Layout. Reduzierte Bewegung und Forced-Colors werden explizit unterstützt.
+- `/stakeholder` verbindet die Gruppenauswahl mit den zugehörigen Personen und Organisationen. Beide Ansichten verwenden die bestehenden Verzeichnisse und führen zu den vorhandenen Profilen.
+- Im geöffneten Modul bietet die ausgeklappte Desktop-Sidebar vier direkte Modulziele. Im Konto führt „Alle Module“ zur Auswahl. Die Modulmarke der aktuellen Anwendung trägt die aktive Hervorhebung.
+- `/formate` zeigt Titel, Typ, Termin, Owner und Status in einer Tabelle. Alle und Favoriten, Ergebniszahl und Filter folgen der Versorgungsleiste. Die Zeilen lassen mehr Raum für Typ und Termin. Ein Stern speichert das Format in den persönlichen Favoriten. Mehrere ausgewählte Formate können gemeinsam zu den Favoriten hinzugefügt oder daraus entfernt werden. Der Titel öffnet die fachlichen Detailreiter in der Tabelle.
+- In `/formate/einladungen` wählen Nutzer ein geplantes oder aktives Format aus. Die Spalten Person, Organisation und Beteiligungsstatus bieten Sortierung und Filter. Berechtigte können Personen hinzufügen und deren Status direkt in der Liste ändern. Für eine Einladung gelten dieselben Einwilligungsprüfungen wie im Formatdetail.
+- `/formate/archiv` zeigt Berechtigten die archivierten Formate.
 
 ## Detailpanels
 

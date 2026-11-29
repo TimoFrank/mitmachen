@@ -16,7 +16,8 @@ const publicFiles = new Map([
 ]);
 const appRoutes = [
   /^\/administration\/nutzer\/?$/u,
-  /^\/(?:start|onboarding|formate|teams)\/?$/u,
+  /^\/(?:start|onboarding|teams)\/?$/u,
+  /^\/formate(?:\/(?:einladungen|archiv))?\/?$/u,
   /^\/versorgung(?:\/(?:karte|kontakte|organisationen|auswertung|datenqualitaet|aktivitaeten))?\/?$/u,
   /^\/stakeholder(?:\/(?:patienten|politik|presse|expertenkreis|kassenaerztliche-vereinigungen|krankenkassen|patientenverbaende|krankenhausgesellschaften|aerztliche-berufsverbaende))?\/?$/u,
   /^\/hospitationen(?:\/(?:uebersicht|framework|beobachtungen|muster|dashboard|fragebogen))?\/?$/u,

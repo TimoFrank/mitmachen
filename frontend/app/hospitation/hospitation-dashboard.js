@@ -190,6 +190,12 @@
     }
     const page=document.createElement("div");
     page.className="hospitation-dashboard-page";
+    function selectFilter(key, label, placeholder) {
+      const select = `<select id="hdb-${key}" aria-label="${label}"><option value="">${placeholder}</option></select>`;
+      const control = options.refreshCustomSelects
+        ? `<div class="select-shell" data-custom-select data-select-variant="compact">${select}</div>` : select;
+      return `<div class="hdb-select-field"><label for="hdb-${key}">${label}</label>${control}</div>`;
+    }
     page.innerHTML=String.raw`
     <section class="metrics" aria-label="Bestand im Überblick">
       <button type="button" class="metric metric-navy" data-open-visits><div><strong></strong><span>Hospitationen</span></div><span class="metric-art" aria-hidden="true"><svg viewBox="0 0 48 48"><rect x="6" y="10" width="36" height="32" rx="5"></rect><path d="M14 5v10M34 5v10M6 21h36M15 29h4M27 29h4M15 35h4"></path></svg></span></button>
@@ -236,13 +242,13 @@
       <form class="filter-bar" id="hdb-filters" role="search" aria-label="Beobachtungen filtern">
         <label class="search-field"><span class="sr-only">Titel, Situation oder Ort suchen</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m16 16 5 5"></path></svg><input id="hdb-search" type="search" placeholder="Titel, Situation oder Ort suchen" autocomplete="off"></label>
         <details class="hdb-filter-details" id="hdb-filter-details"><summary>Filter <span id="hdb-filter-count"></span></summary><div class="hdb-filter-fields">
-        <label><span>Thema</span><select id="hdb-theme"><option value="">Alle Themen</option></select></label>
-        <label><span>Sektor</span><select id="hdb-context"><option value="">Alle Sektoren</option></select></label>
-        <label><span>Prozessphase</span><select id="hdb-phase"><option value="">Alle vorhandenen Werte</option></select></label>
-        <label><span>Problemtyp</span><select id="hdb-problem"><option value="">Alle Problemtypen</option></select></label>
-        <label><span>Hospitation</span><select id="hdb-visit"><option value="">Alle mit Beschreibung</option></select></label>
-        <label><span>Belegart</span><select id="hdb-evidence"><option value="">Alle Belegarten</option></select></label>
-        <label><span>Bundesland</span><select id="hdb-region"><option value="">Alle Bundesländer</option></select></label>
+        ${selectFilter("theme", "Thema", "Alle Themen")}
+        ${selectFilter("context", "Sektor", "Alle Sektoren")}
+        ${selectFilter("phase", "Prozessphase", "Alle vorhandenen Werte")}
+        ${selectFilter("problem", "Problemtyp", "Alle Problemtypen")}
+        ${selectFilter("visit", "Hospitation", "Alle mit Beschreibung")}
+        ${selectFilter("evidence", "Belegart", "Alle Belegarten")}
+        ${selectFilter("region", "Bundesland", "Alle Bundesländer")}
         </div></details>
       </form>
       <div class="filter-status"><div id="hdb-active-filters" class="active-filters"></div><button class="text-button" id="hdb-reset-filters" hidden>Filter zurücksetzen</button></div>
@@ -710,6 +716,7 @@
   }
   function syncControls() {
     ["search","theme","context","phase","problem","visit","evidence","region"].forEach((key)=>{ $(`#${key}`).value = state[key]; });
+    options.refreshCustomSelects?.($("#filter-details"));
   }
   function reset() { Object.assign(state,{theme:"",search:"",context:"",phase:"",problem:"",visit:"",evidence:"",region:"",page:0}); syncControls(); renderRecords(); }
   function openWorkspace() {

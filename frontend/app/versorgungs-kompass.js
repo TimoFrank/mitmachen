@@ -11,7 +11,7 @@
       let xlsxLoadPromise = null;
 
       function contactChannelsRestricted(contact = {}) {
-        return contact?.contactChannelAccess === "restricted";
+        return contact?.contactChannelAccess === "restricted" || contact?.profileAccess === "ehc_restricted";
       }
 
       function accessibleContactEmail(contact = {}) {
@@ -23,7 +23,7 @@
       }
 
       function contactChannelRestrictedMarkup() {
-        return `<span class="contact-channel-restricted"><span aria-hidden="true">🔒</span> Geschützt · Nur für Owner sichtbar</span>`;
+        return `<span class="contact-channel-restricted"><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="4.5" y="8.5" width="11" height="8" rx="2"/><path d="M7 8.5v-2a3 3 0 1 1 6 0v2"/></svg> Nur für Owner sichtbar</span>`;
       }
 
       function ensureXlsxLoaded() {
@@ -90,7 +90,6 @@
         Hilfsmittel: "role-badge role--methodik",
         "ÖGD": "role-badge role--institution"
       };
-      const categoryChartColors = Object.fromEntries(defaultCategories.map((category) => [category, sectorRegistry.colorFor(category)]));
       const priorityEmoji = {
         Hoch: "H",
         Mittel: "M",
@@ -378,21 +377,21 @@
         ["strategie", "Strategie und Standards"],
         ["analyse", "Strategie und Standards"]
       ]);
-      const defaultContactColumnKeys = ["name", "organization", "category", "specialty", "location", "owner", "updated"];
+      const defaultContactColumnKeys = ["name", "organization", "category", "owner", "updated"];
       const defaultExpertContactColumnKeys = ["name", "organization", "category", "location", "owner", "updated"];
       const contactTableColumns = [
-        { key: "name", label: "Name", template: "minmax(220px, 1.18fr)", required: true },
-        { key: "organization", label: "Organisation", template: "minmax(200px, 1.02fr)" },
-        { key: "category", label: "Sektor", template: "minmax(118px, 0.62fr)" },
-        { key: "specialty", label: "Fachrichtung", template: "minmax(170px, 0.82fr)" },
-        { key: "location", label: "Ort", template: "minmax(135px, 0.64fr)" },
-        { key: "state", label: "Bundesland", template: "minmax(155px, 0.72fr)" },
-        { key: "owner", label: "Owner", template: "minmax(150px, 0.74fr)" },
-        { key: "consent", label: "Einwilligungen", template: "minmax(142px, 0.66fr)" },
-        { key: "priority", label: "Priorität", template: "minmax(108px, 0.52fr)" },
-        { key: "updated", label: "Aktualisiert", template: "minmax(118px, 0.56fr)" }
-      ];
-      const defaultOrganizationColumnKeys = ["organization", "sector", "location", "state", "contacts", "updated"];
+        { key: "name", label: "Name", minWidth: 220, compactWidth: 250, weight: 1.18, required: true },
+        { key: "organization", label: "Organisation", minWidth: 200, compactWidth: 146, weight: 1.02 },
+        { key: "category", label: "Sektor", minWidth: 118, compactWidth: 110, weight: 0.62 },
+        { key: "specialty", label: "Fachrichtung", minWidth: 170, compactWidth: 150, weight: 0.82 },
+        { key: "location", label: "Ort", minWidth: 135, compactWidth: 96, weight: 0.64 },
+        { key: "state", label: "Bundesland", minWidth: 155, compactWidth: 142, weight: 0.72 },
+        { key: "owner", label: "Owner", minWidth: 150, compactWidth: 115, weight: 0.74 },
+        { key: "consent", label: "Einwilligungen", minWidth: 142, compactWidth: 151, weight: 0.66 },
+        { key: "priority", label: "Priorität", minWidth: 108, compactWidth: 116, weight: 0.52 },
+        { key: "updated", label: "Aktualisiert", minWidth: 118, compactWidth: 148, weight: 0.56 }
+      ].map((column) => ({ ...column, template: `minmax(${column.minWidth}px, ${column.weight}fr)` }));
+      const defaultOrganizationColumnKeys = ["organization", "sector", "state", "contacts", "updated"];
       const organizationTableColumns = [
         { key: "organization", label: "Organisation", template: "minmax(260px, 1.35fr)", required: true },
         { key: "sector", label: "Sektor", template: "minmax(150px, 0.72fr)" },
@@ -1256,7 +1255,8 @@
       const bulkSelectionCount = document.getElementById("bulk-selection-count");
       const bulkClearSelection = document.getElementById("bulk-clear-selection");
       const bulkExportButton = document.getElementById("bulk-export");
-      const bulkOwnerSelect = document.getElementById("bulk-owner-select");
+      const bulkOwnerAction = document.getElementById("bulk-owner-action");
+      const bulkOwnerOptions = document.getElementById("bulk-owner-options");
       const bulkAssignOwnerButton = document.getElementById("bulk-assign-owner");
       const bulkArchiveButton = document.getElementById("bulk-archive");
       const contextualBulkToolbar = document.getElementById("contextual-bulk-toolbar");
@@ -1290,6 +1290,19 @@
       const viewSelectButton = document.getElementById("view-select-button");
       const viewSelectMenu = document.getElementById("view-select-menu");
       const viewSelectLabel = document.getElementById("view-select-label");
+      const savedViewsButton = document.getElementById("contact-saved-views-button");
+      const savedViewsMenu = document.getElementById("contact-saved-views-menu");
+      const savedViewsSection = document.getElementById("saved-views-section");
+      const savedViewEditor = document.getElementById("saved-view-editor");
+      const savedViewName = document.getElementById("saved-view-name");
+      const saveCurrentViewButton = document.getElementById("contact-save-current-view");
+      const savedViewSubmit = document.getElementById("saved-view-submit");
+      const savedViewFeedback = document.getElementById("saved-view-feedback");
+      const filterCategories = document.getElementById("contact-filter-categories");
+      const filterValueSearch = document.getElementById("contact-filter-value-search");
+      const filterValueQuery = document.getElementById("contact-filter-query");
+      const filterNoMatch = document.getElementById("contact-filter-no-match");
+      let contactFilterCategory = "category";
       const viewSelectSavedViews = document.getElementById("view-select-saved-views");
       const viewSelectOwnerList = document.getElementById("view-select-owner-list");
       const filterPanelResetButton = document.getElementById("filter-panel-reset");
@@ -1344,9 +1357,14 @@
       const viewShell = document.querySelector(".view-shell");
       const appSidebar = document.getElementById("app-sidebar");
       const sidebarCollapseButton = document.getElementById("sidebar-collapse-button");
-      const sidebarBrandLink = document.getElementById("brand-home-link");
+      const sidebarBrandButton = document.getElementById("brand-home-link");
       if (isHospitationWorkspace) {
         appShell.dataset.workspace = "hospitation";
+        const sidebarBrandLink = document.createElement("a");
+        sidebarBrandLink.id = sidebarBrandButton.id;
+        sidebarBrandLink.className = sidebarBrandButton.className;
+        sidebarBrandLink.append(...sidebarBrandButton.childNodes);
+        sidebarBrandButton.replaceWith(sidebarBrandLink);
         sidebarBrandLink.dataset.routeLink = "hospitation-overview";
         sidebarBrandLink.href = APP_ROUTES.urlForRouteToken("hospitation-overview");
         sidebarBrandLink.setAttribute("aria-label", "Hospitations-Kompass – zur Übersicht");
@@ -1360,7 +1378,6 @@
         appointmentsTab.querySelector("span").textContent = "Termine";
         hospitationOverviewPlanButton.textContent = "Hospitation anlegen";
       }
-      const sidebarAccountSection = document.querySelector(".sidebar-account-section");
       const sidebarLayoutMediaQuery = window.matchMedia("(max-width: 760px)");
       if (USE_INTEGRATED_HOSPITATION) {
         const navigation = document.getElementById("hospitation-demo-navigation");
@@ -1370,6 +1387,38 @@
         }
         document.getElementById("questionnaire-back-to-appointments")?.remove();
       }
+      const sidebarModulesToggle = document.getElementById("sidebar-modules-toggle");
+      const sidebarModulePicker = document.getElementById("sidebar-module-picker");
+      let sidebarModuleOpener = sidebarModulesToggle;
+      const sidebarThemeToggle = document.getElementById("sidebar-theme-toggle");
+      const sidebarThemeOptions = document.getElementById("sidebar-theme-options");
+      const sidebarThemeKey = "versorgungs-kompass-sidebar-theme";
+      const sidebarModuleLinks = [...document.querySelectorAll("#home-destinations [data-home-module][data-route-link]")].map((source) => {
+        const link = document.createElement("a");
+        link.className = "sidebar-module-link";
+        link.dataset.sidebarModule = source.dataset.homeModule;
+        link.dataset.routeLink = source.dataset.routeLink;
+        link.href = source.href;
+        const mark = source.querySelector(".home-destination-link__mark").cloneNode(false);
+        mark.removeAttribute("class");
+        const label = document.createElement("span");
+        label.textContent = source.querySelector(".home-destination-name").textContent;
+        link.append(mark, label);
+        sidebarModulePicker.append(link);
+        return link;
+      });
+      const sidebarQuickLinks = sidebarModuleLinks.map((source) => {
+        const shortcut = source.cloneNode(true);
+        const name = source.textContent.trim();
+        shortcut.className = "sidebar-module-shortcut";
+        shortcut.title = name;
+        shortcut.setAttribute("aria-label", name);
+        shortcut.dataset.quickModule = shortcut.dataset.sidebarModule;
+        delete shortcut.dataset.sidebarModule;
+        document.querySelector(".sidebar-module-shortcuts").append(shortcut);
+        return shortcut;
+      });
+      restoreSidebarTheme();
       const viewTabs = [...document.querySelectorAll("[data-view-tab]")];
       const routeLinks = [...document.querySelectorAll("[data-route-link]")];
       const viewPanels = [...document.querySelectorAll("[data-view-panel]")];
@@ -1406,21 +1455,19 @@
       const workspaceBrandImage = document.getElementById("workspace-brand-image");
       const sidebarUserBadge = document.getElementById("sidebar-user-badge");
       const sidebarUserName = document.getElementById("sidebar-user-name");
-      const sidebarUserRole = document.getElementById("sidebar-user-role");
       const sidebarAnalyticsButton = document.getElementById("sidebar-analytics-button");
       const sidebarActivitiesButton = document.getElementById("sidebar-activities-button");
+      const sidebarInfoToggle = document.getElementById("sidebar-info-toggle");
       const sidebarNotificationsButton = document.getElementById("sidebar-notifications-button");
       const sidebarUserAdminButton = document.getElementById("sidebar-user-admin-button");
       const sidebarSettingsButton = document.getElementById("sidebar-settings-button");
-      const sidebarAboutButton = document.getElementById("sidebar-about-button");
-      const sidebarChangelogButton = document.getElementById("sidebar-changelog-button");
-      const appChangelog = document.getElementById("app-changelog");
-      const appChangelogClose = document.getElementById("app-changelog-close");
-      const appChangelogBackdrop = document.getElementById("app-changelog-backdrop");
       const sidebarResizeHandle = document.getElementById("sidebar-resize-handle");
-      const sidebarWidthLimits = { min: 220, max: 360, default: 248 };
+      const sidebarWidthLimits = { min: 256, max: 360, default: 300 };
       let sidebarResizeSession = null;
       const aboutApp = document.getElementById("about-app");
+      const appTourFilters = document.getElementById("app-tour-filters");
+      const appInfoTabs = [...aboutApp.querySelectorAll("[data-app-info-tab]")];
+      const appInfoPanels = [...aboutApp.querySelectorAll("[data-app-info-panel]")];
       const aboutAppClose = document.getElementById("about-app-close");
       const aboutAppBackdrop = document.getElementById("about-app-backdrop");
       const notificationCountTotal = document.getElementById("notification-count-total");
@@ -1477,7 +1524,6 @@
       const pressTableToolbar = document.getElementById("press-table-toolbar");
       const formatsTableToolbar = document.getElementById("formats-table-toolbar");
       const analyticsViewModeToolbar = document.getElementById("analytics-view-mode-toolbar");
-      const analyticsIntros = [...document.querySelectorAll("[data-analytics-intro]")];
       const stakeholderModeActions = document.getElementById("stakeholder-mode-actions");
       const stakeholderHeaderSearch = document.getElementById("stakeholder-header-search");
       const stakeholderCommandActions = document.getElementById("stakeholder-command-actions");
@@ -1492,8 +1538,6 @@
       const newPatientOrganizationButton = document.getElementById("new-patient-organization-button");
       const expertDuplicatesButton = document.getElementById("expert-duplicates-button");
       const categoryChart = document.getElementById("category-chart");
-      const careKpiContacts = document.getElementById("care-kpi-contacts");
-      const careKpiSectors = document.getElementById("care-kpi-sectors");
       const stateChart = document.getElementById("state-chart");
       const coverageMap = document.getElementById("coverage-map");
       const topRegions = document.getElementById("top-regions");
@@ -1744,6 +1788,7 @@
       let lastRegistrationsRefreshAt = 0;
       let registrationStatusView = "all";
       let activeFormatId = null;
+      let formatPageId = "";
       let editingFormatId = null;
       let formatActiveTab = "overview";
       let formatDetailExpanded = false;
@@ -1755,7 +1800,8 @@
       const contactNoteAttachmentsByContact = new Map();
       const contactNoteLoadState = new Map();
       const contactNoteDrafts = new Map();
-      const pendingContactNoteFiles = new Map();
+      const organizationNoteDrafts = new Map();
+      const pendingOrganizationNotes = new Set();
       const contactNoteSearchQueries = new Map();
       const contactNoteSearchMatches = new Map();
       const contactNoteSearchTimers = new Map();
@@ -1766,7 +1812,23 @@
       let contactContentSearchTimer = null;
       let contactContentSearchToken = 0;
       let stakeholderEditingNoteKey = "";
-      let formatStatusFilter = "";
+      const formatDirectoryColumns = [
+        { key: "title", label: "Format" }, { key: "formatType", label: "Typ" },
+        { key: "startsAt", label: "Termin" }, { key: "ownerId", label: "Owner" },
+        { key: "status", label: "Status" }
+      ];
+      const formatColumnStorageKey = "versorgungs-kompass-visible-format-columns-v1";
+      let visibleFormatColumns = loadFormatDirectoryColumns();
+      let formatDirectorySort = { key: "", direction: "asc" };
+      let formatFilterCategory = "formatType";
+      let formatFilterDraft = {};
+      let formatFilterOrigin = null;
+      let formatListFilters = emptyFormatFilters();
+      let formatSection = "list";
+      let selectedFormatIds = new Set();
+      let favoriteFormatsOnly = false;
+      let invitationFilters = { person: [], organization: [], status: [] };
+      let invitationSort = { key: "person", direction: "asc" };
       let formatContactFilterId = "";
       let formatLoadErrorMessage = "";
       let formatDataState = "loading";
@@ -1818,6 +1880,7 @@
       let hospitationDateFilter = "";
       let hospitationDocumentationFilter = "";
       let hospitationContextFilter = { kind: "", id: "" };
+      let pendingDrawerModuleRoute = null;
       let hospitationDateSortDirection = "desc";
       let hospitationLoadErrorMessage = "";
       let hospitationDataState = "loading";
@@ -1904,6 +1967,7 @@
       let notifications = [];
       let notificationsLoaded = false;
       let notificationsLoading = false;
+      let pendingNotificationRequest = null;
       let notificationsHasMore = false;
       let notificationsNextOffset = 0;
       let notificationsRequestKey = "";
@@ -2399,6 +2463,14 @@
           const visible = actions.some(isSidebarNavActionVisible);
           setRoleElementVisible(section, visible);
         });
+        sidebarModuleLinks.forEach((link) => {
+          const section = sidebarCollapsibleSections.find((item) => item.dataset.sidebarGroup === link.dataset.sidebarModule);
+          link.hidden = !isSidebarNavActionVisible(section);
+        });
+        sidebarQuickLinks.forEach((shortcut, index) => {
+          shortcut.hidden = sidebarModuleLinks[index].hidden;
+        });
+        sidebarModulesToggle.hidden = sidebarModuleLinks.every((link) => link.hidden);
         syncActiveSidebarSection(activeView);
       }
 
@@ -2529,6 +2601,14 @@
 
       function syncActiveSidebarSection(view = activeView) {
         const activeGroup = sidebarGroupForView(view);
+        sidebarModuleLinks.forEach((link) => {
+          if (link.dataset.sidebarModule === activeGroup) link.setAttribute("aria-current", "true");
+          else link.removeAttribute("aria-current");
+        });
+        sidebarQuickLinks.forEach((shortcut) => {
+          if (shortcut.dataset.quickModule === activeGroup) shortcut.setAttribute("aria-current", "true");
+          else shortcut.removeAttribute("aria-current");
+        });
         sidebarCollapsibleSections.forEach((section) => {
           const active = Boolean(activeGroup) && section.dataset.sidebarGroup === activeGroup;
           section.classList.toggle("is-active-section", active);
@@ -2569,12 +2649,14 @@
         setRoleElementVisible(newPatientOrganizationButton, canEditContacts() && !isTestAccess());
         setRoleElementVisible(expertDuplicatesButton, canAdministerData());
         setRoleElementVisible(newFormatButton, canEditContacts() && !isTestAccess());
+        setRoleElementVisible(document.querySelector('[data-format-section="archive"]'), canAdministerData() && canAccessView("formats"));
+        if (currentProfile && formatSection === "archive" && !canAdministerData()) selectFormatSection("list");
         setRoleElementVisible(profileImportsTabButton, canAdministerData());
         if (!canAdministerData() && activeProfileTab === "imports") setProfileTab("profile");
         setRoleElementVisible(sidebarAnalyticsButton, canAdministerData());
         setRoleElementVisible(sidebarActivitiesButton, canAdministerData());
         setRoleElementVisible(sidebarSettingsButton, true);
-        setRoleElementVisible(sidebarAboutButton, canAccessView("profile"));
+        setRoleElementVisible(sidebarInfoToggle, canAccessView("profile"));
         setRoleElementVisible(accountQualityButton, canAdministerData());
         setRoleElementVisible(careQueueCard, true);
         permissionBanner?.classList.remove("is-visible");
@@ -3148,7 +3230,7 @@
           </section>
 
           <section ${registrationPanelAttrs("notes")} id="registration-notes">
-            <h4 class="detail-section-title">Notizen</h4>
+            <h4 class="detail-section-title profile-note-heading">${activityCategoryIcon("note")}Notizen</h4>
             <div class="detail-line-list">
               <textarea class="detail-note-input detail-note-input--direct detail-note-input--readonly" readonly disabled>${escapeHtml(registration.message || "Keine Nachricht")}</textarea>
             </div>
@@ -3651,37 +3733,37 @@
 
       function organizationPrimarySystemsMarkup(organization = {}) {
         const systems = Array.isArray(organization.primarySystems) ? organization.primarySystems : [];
-        if (!systems.length) return `<div class="detail-secondary">Noch kein Primärsystem hinterlegt.</div>`;
-        return `<div class="detail-line-list">${systems.map((system) => detailLineHtml(
-          primarySystemTypeLabel(system.systemType),
-          `${escapeHtml([system.vendorName, system.productName].filter(Boolean).join(" · ") || "Produkt noch nicht konkretisiert")}${system.sourceUrl ? ` · <a href="${escapeHtml(system.sourceUrl)}" target="_blank" rel="noopener noreferrer">Quelle öffnen</a>` : ""}`
-        )).join("")}</div>`;
+        return detailLineHtml(systems.length > 1 ? "Primärsysteme" : "Primärsystem",
+          systems.length ? systems.map(system => {
+            const product = [system.vendorName, system.productName].filter(Boolean).join(" ");
+            return `<span class="profile-system-value">${escapeHtml(product || primarySystemTypeLabel(system.systemType))}${product && system.systemType ? ` <small>${escapeHtml(["PFLEGE", "SONSTIGES"].includes(system.systemType) ? primarySystemTypeLabel(system.systemType) : system.systemType)}</small>` : ""}</span>`;
+          }).join("") : "Nicht hinterlegt", { empty: !systems.length });
       }
 
-      function renderOrganizationPrimarySystemsEditor() {
-        if (!organizationPrimarySystemsEditor) return;
-        organizationPrimarySystemsEditor.innerHTML = organizationEditorPrimarySystems.length
-          ? organizationEditorPrimarySystems.map((system, index) => `
+      function renderOrganizationPrimarySystemsEditor(container = organizationPrimarySystemsEditor, systems = organizationEditorPrimarySystems) {
+        if (!container) return;
+        container.innerHTML = systems.length
+          ? systems.map((system, index) => `
               <div class="editor-section editor-section--compact" data-primary-system-row="${index}">
                 <input type="hidden" data-primary-system-field="id" value="${escapeHtml(system.id || "")}" />
                 <div class="editor-grid">
                   <div class="editor-field">
                     <label class="editor-label">Systemtyp <span class="editor-label__required">*</span></label>
-                    <select class="editor-select" data-primary-system-field="systemType">
+                    <select class="editor-select" aria-label="Systemtyp" data-primary-system-field="systemType">
                       ${["PVS", "KIS", "AVS", "ZPVS", "LIS", "HVS", "PFLEGE", "SONSTIGES"].map((type) => `<option value="${type}" ${type === system.systemType ? "selected" : ""}>${escapeHtml(primarySystemTypeLabel(type))}</option>`).join("")}
                     </select>
                   </div>
                   <div class="editor-field">
                     <label class="editor-label">Hersteller</label>
-                    <input class="editor-input" data-primary-system-field="vendorName" value="${escapeHtml(system.vendorName || "")}" placeholder="z. B. CGM" />
+                    <input class="editor-input" aria-label="Hersteller" data-primary-system-field="vendorName" value="${escapeHtml(system.vendorName || "")}" placeholder="z. B. CGM" />
                   </div>
                   <div class="editor-field">
                     <label class="editor-label">Produkt</label>
-                    <input class="editor-input" data-primary-system-field="productName" value="${escapeHtml(system.productName || "")}" placeholder="Produktname" />
+                    <input class="editor-input" aria-label="Produkt" data-primary-system-field="productName" value="${escapeHtml(system.productName || "")}" placeholder="Produktname" />
                   </div>
                   <div class="editor-field">
                     <label class="editor-label">Öffentliche Quelle</label>
-                    <input class="editor-input" data-primary-system-field="sourceUrl" type="url" value="${escapeHtml(system.sourceUrl || "")}" placeholder="https://..." />
+                    <input class="editor-input" aria-label="Öffentliche Quelle" data-primary-system-field="sourceUrl" type="url" value="${escapeHtml(system.sourceUrl || "")}" placeholder="https://..." />
                   </div>
                 </div>
                 <button class="action-button action-button--compact" type="button" data-remove-primary-system="${index}">Primärsystem entfernen</button>
@@ -3690,8 +3772,8 @@
           : `<div class="empty">Noch kein Primärsystem hinterlegt.</div>`;
       }
 
-      function readOrganizationPrimarySystemsEditor() {
-        return [...(organizationPrimarySystemsEditor?.querySelectorAll("[data-primary-system-row]") || [])].map((row) => ({
+      function readOrganizationPrimarySystemsEditor(container = organizationPrimarySystemsEditor) {
+        return [...(container?.querySelectorAll("[data-primary-system-row]") || [])].map((row) => ({
           id: row.querySelector('[data-primary-system-field="id"]')?.value || "",
           systemType: row.querySelector('[data-primary-system-field="systemType"]')?.value || "SONSTIGES",
           vendorName: String(row.querySelector('[data-primary-system-field="vendorName"]')?.value || "").trim(),
@@ -4668,6 +4750,179 @@
         return String(match?.value || "").trim();
       }
 
+      const stakeholderDirectory = document.querySelector(".stakeholder-directory");
+      const directoryLoadState = new Map();
+      let directoryGroup = "";
+      let directoryMode = "people";
+      let directoryLimit = 8;
+
+      function stakeholderDirectoryGroups() {
+        const groups = new Map();
+        document.querySelectorAll('[data-sidebar-group="stakeholders"] .primary-tab--nested').forEach((tab) => {
+          if (!isSidebarNavActionVisible(tab)) return;
+          const id = tab.dataset.stakeholderTypeRoute || tab.dataset.viewTab;
+          groups.set(id, { id, label: tab.title, icon: tab.querySelector("svg")?.outerHTML || "",
+            type: tab.dataset.stakeholderTypeRoute, route: tab.dataset.stakeholderTypeRoute ? stakeholderRouteForType(id) : id });
+        });
+        for (const type of activeStakeholderTypes()) {
+          if (groups.has(type.id) || type.id === "patient-associations" || stakeholderRouteSegmentByType[type.id]) continue;
+          groups.set(type.id, { id: type.id, label: type.label, icon: "", type: type.id, route: "" });
+        }
+        return [...groups.values()];
+      }
+
+      const stakeholderGroupDescriptions = {
+        patients: "Betroffene und Patientenverbände",
+        politics: "Mitglieder des Gesundheitsausschusses",
+        press: "Pressekontakte und Redaktionen",
+        experts: "Fachleute und ihre Organisationen",
+        kv: "Regionale Selbstverwaltung",
+        "health-insurance": "Gesetzliche Krankenversicherung",
+        "hospital-associations": "Vertretungen der Krankenhäuser",
+        "physician-associations": "Ärztliche Interessenvertretung"
+      };
+
+      function stakeholderGroupToken(id) {
+        return `stakeholders?${new URLSearchParams({ gruppe: id })}`;
+      }
+
+      function renderStakeholderDirectory() {
+        if (activeView !== "stakeholderOverview" || !stakeholderDirectory) return;
+        const groups = stakeholderDirectoryGroups();
+        const groupId = new URLSearchParams(routeTokenFromLocation().split("?")[1]).get("gruppe");
+        const group = groups.find((item) => item.id === groupId && !item.route);
+        const network = stakeholderDirectory.querySelector(".stakeholder-network");
+        const detail = stakeholderDirectory.querySelector(".stakeholder-atlas-detail");
+        network.hidden = Boolean(group);
+        detail.hidden = !group;
+        if (!group) {
+          const signature = JSON.stringify(groups.map(({ id, label, route }) => [id, label, route]));
+          if (signature === network.dataset.groups) return;
+          const split = Math.ceil(groups.length / 2);
+          const wings = [groups.slice(0, split), groups.slice(split)];
+          network.querySelectorAll(".stakeholder-network-wing").forEach((wing, index) => {
+            wing.innerHTML = wings[index].map((item) => {
+              const url = APP_ROUTES.urlForRouteToken(item.route || stakeholderGroupToken(item.id));
+              const context = stakeholderGroupDescriptions[item.id];
+              return `<a class="stakeholder-network-node" data-stakeholder-index-group="${escapeHtml(item.id)}" href="${escapeHtml(url)}">
+                <span class="stakeholder-network-symbol" aria-hidden="true">${item.icon || '<img src="../../public/brand/modules/stakeholder/mark.svg" alt="" />'}</span>
+                <span><strong>${escapeHtml(item.label)}</strong>${context ? `<small>${context}</small>` : ""}</span>
+                <span class="stakeholder-network-arrow" aria-hidden="true">›</span>
+              </a>`;
+            }).join("");
+          });
+          network.dataset.groups = signature;
+          return;
+        }
+
+        if (directoryGroup !== group.id) {
+          directoryGroup = group.id;
+          directoryMode = "organizations";
+          directoryLimit = 8;
+        }
+        stakeholderDirectory.querySelector("[data-stakeholder-index-back]").href = APP_ROUTES.urlForRouteToken("stakeholders");
+        if (!directoryLoadState.has(group.id)) {
+          loadStakeholderGroupRecords(group.id, canAdministerData()).catch(() => {}).finally(renderStakeholderDirectory);
+        }
+        const isOrganizations = directoryMode === "organizations";
+        const data = {
+          people: stakeholderPeople.filter((item) => item.stakeholderTypeId === group.id),
+          organizations: stakeholderOrganizations.filter((item) => item.stakeholderTypeId === group.id),
+          state: directoryLoadState.get(group.id)
+        };
+        const activeRecords = (items) => items.filter((item) => item.status !== "archived" && item.id && item.name);
+        const people = activeRecords(data.people);
+        const organizationsInGroup = activeRecords(data.organizations);
+        const records = (isOrganizations ? organizationsInGroup : people)
+          .sort((left, right) => left.name.localeCompare(right.name, "de", { numeric: true }));
+        const byId = new Map(organizationsInGroup.map((item) => [item.id, item]));
+        const byName = new Map();
+        for (const organization of organizationsInGroup) {
+          const name = normalizeOrganizationName(organization.name);
+          if (name) byName.set(name, byName.has(name) ? null : organization);
+        }
+        const linkedOrganization = (person) => person.organizationId
+          ? byId.get(person.organizationId) : byName.get(normalizeOrganizationName(person.organization));
+        const relation = stakeholderDirectory.querySelector(".stakeholder-group-links");
+        relation.hidden = data.state !== "ready" || !people.length || !organizationsInGroup.length;
+        if (!relation.hidden) {
+          const linked = people.filter(linkedOrganization).length;
+          const total = people.length;
+          relation.innerHTML = `<span>Einer Organisation zugeordnet <strong>${linked.toLocaleString("de-DE")} von ${total.toLocaleString("de-DE")} ${total === 1 ? "Person" : "Personen"}</strong></span>
+            <progress value="${linked}" max="${total}" aria-hidden="true"></progress>`;
+        }
+        const groupTitle = document.getElementById("stakeholder-group-title");
+        groupTitle.textContent = group.label;
+        stakeholderDirectory.querySelectorAll("[data-stakeholder-index-mode]").forEach((button) => {
+          const mode = button.dataset.stakeholderIndexMode;
+          const count = mode === "people" ? people.length : organizationsInGroup.length;
+          const label = mode === "people" ? "Personen" : "Organisationen";
+          button.innerHTML = data.state === "ready" ? `${label} <span>${count.toLocaleString("de-DE")}</span>` : label;
+          button.setAttribute("aria-pressed", String(mode === directoryMode));
+        });
+        const body = document.getElementById("stakeholder-group-records");
+        if (data.state !== "ready" || !records.length) {
+          const unavailable = data.state === "error" || data.state === "unavailable";
+          const emptyLabel = `Für diese Gruppe sind noch keine ${isOrganizations ? "Organisationen" : "Personen"} hinterlegt.`;
+          body.innerHTML = `<p class="stakeholder-group-empty" role="status">${unavailable ? "Die Daten dieser Gruppe sind derzeit nicht verfügbar." : data.state === "ready" ? emptyLabel : "Die Gruppe wird geladen …"}</p>`;
+          return;
+        }
+        const rows = records.slice(0, directoryLimit).map((item) => {
+          const profile = isOrganizations
+            ? organizationProfileRoute("stakeholder", item.id, { returnTo: group.id })
+            : personProfileRoute("stakeholder", item.id, { returnTo: group.id });
+          const context = isOrganizations ? [item.organizationType || item.indication, item.city] :
+            [item.role, linkedOrganization(item)?.name || item.organization || item.faction];
+          const label = [...new Set(context.filter(Boolean))].join(", ");
+          const initials = isOrganizations ? organizationInitials(item.name) : initialsFromLabel(item.name);
+          return `<li><a href="${escapeHtml(APP_ROUTES.urlForRouteToken(profile))}" data-stakeholder-index-profile="${escapeHtml(profile)}">
+            <span class="stakeholder-record-initials" aria-hidden="true">${escapeHtml(initials)}</span>
+            <span><strong>${escapeHtml(item.name)}</strong>${label ? `<small>${escapeHtml(label)}</small>` : ""}</span>
+          </a></li>`;
+        });
+        body.innerHTML = `<ul class="stakeholder-group-list">${rows.join("")}</ul>
+          ${records.length > directoryLimit ? '<button type="button" class="stakeholder-index-more">Weitere anzeigen</button>' : ""}`;
+      }
+
+      stakeholderDirectory?.addEventListener("click", (event) => {
+        const button = event.target.closest("button, a");
+        if (!button || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        const { stakeholderIndexGroup: groupId, stakeholderIndexMode: mode, stakeholderIndexProfile: profile } = button.dataset;
+        if (groupId) {
+          const tab = [...viewTabs].find((item) => isSidebarNavActionVisible(item)
+            && (item.dataset.stakeholderTypeRoute || item.dataset.viewTab) === groupId);
+          if (tab) {
+            event.preventDefault();
+            tab.click();
+          } else if (CLEAN_URLS_ENABLED) {
+            event.preventDefault();
+            updateRouteHash(stakeholderGroupToken(groupId));
+            updateView();
+          }
+          return;
+        }
+        if (profile || button.hasAttribute("data-stakeholder-index-back")) {
+          event.preventDefault();
+          const target = profile ? routeViewFromToken(profile) : "stakeholderOverview";
+          setActiveView(target);
+          updateRouteHash(profile || target);
+          updateView();
+          return;
+        }
+        if (button.matches(".stakeholder-index-more")) {
+          const firstNew = directoryLimit;
+          directoryLimit += 8;
+          renderStakeholderDirectory();
+          stakeholderDirectory.querySelectorAll(".stakeholder-group-list a")[firstNew]?.focus();
+          return;
+        }
+        if (mode === "people" || mode === "organizations") {
+          directoryMode = mode;
+          directoryLimit = 8;
+          renderStakeholderDirectory();
+        }
+      });
+
       function stakeholderTypeStaticConfig(typeId = "kv") {
         const id = String(typeId || "kv").trim() || "kv";
         return {
@@ -5152,13 +5407,10 @@
         const displayName = name || (entry.organization || "").trim() || "Unbenannter Kontakt";
         const specialty = normalizeSpecialty(entry.specialty || entry.title || entry.person_title || entry.Fachrichtung || "");
         const rawRole = String(entry.role || "").trim();
-        const initials = displayName
-          .split(/[\s/]+/)
-          .filter(Boolean)
-          .slice(0, 2)
-          .map((part) => part[0])
-          .join("")
-          .toUpperCase();
+        const parts = displayName.replace(/^(?:(?:Frau|Herr|Prof(?:essor)?|Dr|med|rer|nat|habil)\.?\s+)+/iu, "").split(/[\s/]+/).filter(Boolean);
+        const initials = parts.length > 1
+          ? (parts[0][0] + parts[parts.length - 1][0]).toLocaleUpperCase("de")
+          : parts[0]?.[0]?.toLocaleUpperCase("de");
         const roleSector = sectorRegistry.isKnownSector(rawRole) ? normalizeCategory(rawRole) : "";
         const category = normalizeCategory(entry.category || entry.sector || roleSector || "");
         const contactRole = entry.contactRole || entry.contact_role || entry.functionRole || entry.function_role || entry.jobTitle || entry.job_title || entry.position || (rawRole && !roleSector ? rawRole : "");
@@ -5175,7 +5427,7 @@
           id: entry.id || `contact-${String(index + 1).padStart(2, "0")}`,
           name,
           displayName: buildDisplayName(displayName, ""),
-          initials: entry.initials || initials || "KK",
+          initials: name ? initials : entry.initials || initials || "KK",
           avatarClass: entry.avatarClass || avatarPalette[index % avatarPalette.length],
           category,
           categoryEmoji: categoryEmoji[category] || "•",
@@ -6657,16 +6909,21 @@
         `;
       }
 
+      function linkedStakeholderCards(items, kind) {
+        const mark = appointmentMark("stakeholder");
+        if (!items.length) return `<div class="participation-summary-card participation-summary-card--empty">
+          ${mark}<span class="participation-summary-card__body"><span class="participation-summary-card__title">Stakeholder</span><strong>Kein verknüpftes Profil</strong></span></div>`;
+        return items.map(item => {
+          const route = kind === "organization" ? organizationProfileRoute("expert", item.id) : personProfileRoute("expert", item.id);
+          const name = item.displayName || item.name;
+          const attribute = kind === "organization" ? "data-open-cross-expert-organization" : "data-open-cross-expert-contact";
+          return `<a class="participation-summary-card" ${moduleLinkAttributes(route, name + " im Expertenkreis")} ${attribute}="${escapeHtml(item.id)}">
+            ${mark}<span class="participation-summary-card__body"><span class="participation-summary-card__title">Stakeholder</span>
+              <strong>${escapeHtml(name)}</strong><span class="contact-stakeholder-role">Profil im Expertenkreis</span></span>${moduleLinkIcon()}</a>`;
+        }).join("");
+      }
+
       function contactExpertContextMarkup(contact) {
-        const linkedRows = linkedExpertContactsForContact(contact).map((item) =>
-          expertContextRowMarkup({
-            label: "Verknüpft",
-            item,
-            meta: item.organization || item.category || "",
-            openAttr: "data-open-cross-expert-contact",
-            openId: item.id
-          })
-        );
         const suggestionRows = canAdministerData()
           ? expertContactSuggestionsForContact(contact).map((suggestion) =>
               expertSuggestionRowMarkup({
@@ -6677,7 +6934,8 @@
               })
             )
           : [];
-        return expertContextSectionMarkup("Auch im Expertenkreis", linkedRows, suggestionRows);
+        return `
+          ${suggestionRows.length ? `<details class="detail-more"><summary>Mögliche Verknüpfungen im Expertenkreis</summary><div class="detail-line-list">${suggestionRows.join("")}</div></details>` : ""}`;
       }
 
       function expertContactContextMarkup(contact) {
@@ -6703,16 +6961,7 @@
         return expertContextSectionMarkup("Auch in Versorgungskontakten", linkedRows, suggestionRows);
       }
 
-      function organizationExpertContextMarkup(organization) {
-        const linkedRows = linkedExpertOrganizationsForOrganization(organization).map((item) =>
-          expertContextRowMarkup({
-            label: "Verknüpft",
-            item,
-            meta: item.sector || item.website || "",
-            openAttr: "data-open-cross-expert-organization",
-            openId: item.id
-          })
-        );
+      function organizationExpertLinkSuggestions(organization) {
         const suggestionRows = canAdministerData() && !String(organization.id || "").startsWith("derived-org-")
           ? expertOrganizationSuggestionsForOrganization(organization).map((suggestion) =>
               expertSuggestionRowMarkup({
@@ -6723,7 +6972,9 @@
               })
             )
           : [];
-        return expertContextSectionMarkup("Auch im Expertenkreis", linkedRows, suggestionRows);
+        const suggestions = suggestionRows.length ? `<details class="detail-more"><summary>Mögliche Verknüpfungen</summary>
+          <div class="detail-line-list">${suggestionRows.join("")}</div></details>` : "";
+        return suggestions;
       }
 
       function expertOrganizationContextMarkup(organization) {
@@ -6779,7 +7030,7 @@
       }
 
       function bindExpertEntityLinkControls(refreshCallback, root = detailPanel) {
-        root.querySelectorAll("[data-open-cross-expert-contact]").forEach((button) => {
+        root.querySelectorAll("button[data-open-cross-expert-contact]").forEach((button) => {
           button.addEventListener("click", () => {
             const keepProfile = activeView === "personProfile";
             activeExpertDuplicates = false;
@@ -6802,7 +7053,7 @@
             openPersonEntry("contact", button.dataset.openCrossContact, contacts, { forceProfile: keepProfile });
           });
         });
-        root.querySelectorAll("[data-open-cross-expert-organization]").forEach((button) => {
+        root.querySelectorAll("button[data-open-cross-expert-organization]").forEach((button) => {
           button.addEventListener("click", () => {
             activeExpertDuplicates = false;
             activeCareDuplicateView = "";
@@ -6932,9 +7183,10 @@
         return organizationLogoMap().get(normalizedName) || null;
       }
 
-      function organizationLogoMarkup(organization, size = "sm", className = "", { sectorRing = false } = {}) {
+      function organizationLogoMarkup(organization, size = "sm", className = "", { sectorRing = false, allowGenerated = true } = {}) {
         const isStakeholderLogo = String(className || "").split(/\s+/).includes("organization-logo--stakeholder");
-        const logo = organizationLogoCandidate(organization, { allowGenerated: !isStakeholderLogo }) || (!isStakeholderLogo ? organizationLogoForName(organization?.name) : null);
+        const allowWebsiteLogo = allowGenerated && !isStakeholderLogo;
+        const logo = organizationLogoCandidate(organization, { allowGenerated: allowWebsiteLogo }) || (allowWebsiteLogo ? organizationLogoForName(organization?.name) : null);
         const sizeClass = size === "lg" ? "organization-logo--lg" : "organization-logo--sm";
         const organizationClass = normalizeClassPart(organization?.id || "");
         const classes = `organization-logo ${sizeClass} ${organizationClass ? `organization-logo--${organizationClass}` : ""} ${className} ${sectorRing ? "organization-logo--sector-ring" : ""}`.trim();
@@ -6956,13 +7208,27 @@
         return [organization.postalCode, organization.city].filter(Boolean).join(" ");
       }
 
+      function storedContactOrganization(organization) {
+        return organization?.id && !/^(?:expert-)?derived-org-/.test(organization.id)
+          && !organization.derivedFromContacts;
+      }
+
+      function linkedContactOrganization(contact, pool) {
+        if (contact.organizationId) return pool.find(item => item.id === contact.organizationId && storedContactOrganization(item));
+        const name = normalizeOrganizationName(contact.organization);
+        if (!name) return null;
+        const matches = pool.filter(item => storedContactOrganization(item) && normalizeOrganizationName(item.name) === name);
+        return matches.length === 1 ? matches[0] : null;
+      }
+
       function organizationContacts(organization) {
         const normalized = normalizeOrganizationName(organization.name);
+        const uniqueName = normalized && organizations.filter(item => normalizeOrganizationName(item.name) === normalized).length === 1;
         return contacts
           .filter((contact) => contact.status !== "archived")
           .filter((contact) => {
-            if (organization.id && contact.organizationId && contact.organizationId === organization.id) return true;
-            return normalized && normalizeOrganizationName(contact.organization) === normalized;
+            if (contact.organizationId) return contact.organizationId === organization.id;
+            return uniqueName && normalizeOrganizationName(contact.organization) === normalized;
           });
       }
 
@@ -6989,6 +7255,7 @@
               email: "",
               notes: "",
               source: "Aus Kontakten abgeleitet",
+              derivedFromContacts: true,
               status: "active",
               contactCount: 0,
               updatedAt: contact.updatedAt || contact.createdAt || ""
@@ -7006,16 +7273,17 @@
 
       function mergeOrganizations(remoteOrganizations = [], derivedOrganizations = deriveOrganizationsFromContacts()) {
         const byKey = new Map();
-        derivedOrganizations.forEach((organization) => byKey.set(normalizeOrganizationName(organization.name), organization));
-        remoteOrganizations.forEach((organization) => {
-          const key = normalizeOrganizationName(organization.name);
-          const derived = byKey.get(key);
-          byKey.set(key, {
-            ...(derived || {}),
-            ...organization,
-            contactCount: organization.contactCount || derived?.contactCount || organizationContacts(organization).length
-          });
-        });
+        const stored = remoteOrganizations.filter(storedContactOrganization);
+        const storedIds = new Set(stored.map(item => item.id));
+        const storedNames = new Set(stored.map(item => normalizeOrganizationName(item.name)));
+        for (const item of [...derivedOrganizations, ...remoteOrganizations]) {
+          if (storedContactOrganization(item)) {
+            byKey.set(item.id, { ...item, contactCount: item.contactCount || organizationContacts(item).length });
+          } else {
+            const name = normalizeOrganizationName(item.name);
+            if (name && !storedIds.has(item.id) && !storedNames.has(name)) byKey.set(name, item);
+          }
+        }
         return [...byKey.values()].sort((a, b) => a.name.localeCompare(b.name, "de"));
       }
 
@@ -7216,7 +7484,7 @@
         return expertContacts
           .filter((contact) => contact.status !== "archived")
           .filter((contact) => {
-            if (organization.id && contact.organizationId && contact.organizationId === organization.id) return true;
+            if (contact.organizationId) return contact.organizationId === organization.id;
             return normalized && normalizeOrganizationName(contact.organization) === normalized;
           });
       }
@@ -7244,6 +7512,7 @@
               email: "",
               notes: "",
               source: "Aus Expertenkreis-Kontakten abgeleitet",
+              derivedFromContacts: true,
               status: "active",
               contactCount: 0,
               updatedAt: contact.updatedAt || contact.createdAt || ""
@@ -7271,6 +7540,7 @@
             byKey.set(key, {
               ...(derived || {}),
               ...organization,
+              derivedFromContacts: Boolean(organization.derivedFromContacts),
               contactCount: organization.contactCount || derived?.contactCount || expertOrganizationContacts(organization).length
             });
           });
@@ -7568,7 +7838,7 @@
         if (key === "organization") {
           return `
             <div class="organization-cell">
-              ${organizationLogoMarkup(organization, "sm", "", { sectorRing: true })}
+              ${organizationLogoMarkup(organization, "sm", "organization-list-logo", { allowGenerated: false })}
               <div class="contact-meta">
                 <div class="contact-name__line">
                   <button class="organization-name-button" type="button" data-open-organization="${escapeHtml(organization.id)}">${escapeHtml(organization.name)}</button>
@@ -7631,7 +7901,7 @@
                 <article class="row mobile-contact-card mobile-collection-card ${organization.id === activeOrganizationId ? "is-active" : ""} ${contextualSelectionClass(selectedOrganizationIds, organization.id)}" data-organization-id="${escapeHtml(organization.id)}" tabindex="0">
                   <div class="mobile-contact-top">
                     ${contextualSelectionCellMarkup(organization.id, organization.name, selectedOrganizationIds)}
-                    ${organizationLogoMarkup(organization, "sm", "", { sectorRing: true })}
+                    ${organizationLogoMarkup(organization, "sm", "organization-list-logo", { allowGenerated: false })}
                     <div class="mobile-contact-copy">
                       <h3 class="mobile-contact-name"><button class="mobile-collection-name" type="button" data-open-organization="${escapeHtml(organization.id)}">${escapeHtml(organization.name)}</button></h3>
                       <div class="mobile-contact-organization">${escapeHtml(organizationLocation(organization) || "Standort nicht dokumentiert")}</div>
@@ -7746,9 +8016,12 @@
 
       function renderAnalyticsModeTabs() {
         const active = isAnalyticsView(activeView);
-        if (analyticsViewModeToolbar) analyticsViewModeToolbar.hidden = !active;
+        if (analyticsViewModeToolbar) {
+          analyticsViewModeToolbar.hidden = !active;
+          const panel = active && document.querySelector(`#view-${activeView} .care-analytics`);
+          if (panel && analyticsViewModeToolbar.parentElement !== panel) panel.append(analyticsViewModeToolbar);
+        }
         if (analyticsModeActions) analyticsModeActions.hidden = !active || !canAdministerData();
-        analyticsIntros.forEach((intro) => { intro.hidden = intro.dataset.analyticsIntro !== activeView; });
         analyticsModeButtons.forEach((button) => {
           const mode = button.dataset.analyticsMode || "analytics";
           const selected = activeView === mode;
@@ -7835,7 +8108,7 @@
                   ${contactAvatarMarkup(contact, "sm")}
                   <div class="mobile-contact-copy">
                     <h3 class="mobile-contact-name">${escapeHtml(contact.name) || "&mdash;"}</h3>
-                    <div class="mobile-contact-organization">${escapeHtml(contact.organization || "Nicht dokumentiert")}</div>
+                    <div class="mobile-contact-organization">${escapeHtml(linkedContactOrganization(contact, expertOrganizations)?.name || contact.organization || "Nicht dokumentiert")}</div>
                   </div>
                   <span class="mobile-contact-chevron" aria-hidden="true">›</span>
                 </div>
@@ -7852,7 +8125,7 @@
                 <div class="cell--select">
                   <input class="table-checkbox" type="checkbox" data-expert-row-select="${escapeHtml(contact.id)}" aria-label="${escapeHtml(contact.displayName)} auswählen" ${selectedExpertContactIds.has(contact.id) ? "checked" : ""}>
                 </div>
-                ${columns.map((column) => `<div class="cell--${column.key}">${tableCellMarkup(contact, column.key)}</div>`).join("")}
+                ${columns.map((column) => `<div class="cell--${column.key}">${tableCellMarkup(contact, column.key, expertOrganizations)}</div>`).join("")}
               </article>
             `
             )
@@ -7914,7 +8187,7 @@
         if (key === "organization") {
           return `
             <div class="organization-cell">
-              ${organizationLogoMarkup(organization, "sm")}
+              ${organizationLogoMarkup(organization, "sm", "", { allowGenerated: false })}
               <div class="contact-meta">
                 <button class="organization-name-button" type="button" data-open-expert-organization="${escapeHtml(organization.id)}">${escapeHtml(organization.name)}</button>
                 ${typeLabel || organization.website ? `<div class="contact-subline">${escapeHtml(typeLabel || organization.website)}</div>` : ""}
@@ -8193,7 +8466,7 @@
         if (key === "organization") {
           return `
             <div class="organization-cell">
-              ${organizationLogoMarkup(organization, "sm")}
+              ${organizationLogoMarkup(organization, "sm", "", { allowGenerated: false })}
               <div class="contact-meta">
                 <button class="organization-name-button" type="button" data-open-patient-organization="${escapeHtml(organization.id)}">${escapeHtml(organization.name)}</button>
               </div>
@@ -8259,7 +8532,7 @@
                 <article class="row mobile-contact-card mobile-collection-card ${organization.id === activePatientOrganizationId ? "is-active" : ""} ${contextualSelectionClass(selectedPatientOrganizationIds, organization.id)}" data-patient-organization-id="${escapeHtml(organization.id)}" tabindex="0">
                   <div class="mobile-contact-top">
                     ${contextualSelectionCellMarkup(organization.id, organization.name, selectedPatientOrganizationIds)}
-                    ${organizationLogoMarkup(organization, "sm")}
+                    ${organizationLogoMarkup(organization, "sm", "", { allowGenerated: false })}
                     <div class="mobile-contact-copy">
                       <h3 class="mobile-contact-name"><button class="mobile-collection-name" type="button" data-open-patient-organization="${escapeHtml(organization.id)}">${escapeHtml(organization.name)}</button></h3>
                       <div class="mobile-contact-organization">${escapeHtml(patientOrganizationTypeLabel(organization))} · ${escapeHtml(patientOrganizationLocation(organization) || organization.state || "Standort nicht dokumentiert")}</div>
@@ -9042,7 +9315,7 @@
               </section>
 
               <section ${panelAttrs("notes")} id="stakeholder-organization-notes">
-                <h4 class="detail-section-title">Notizen</h4>
+                <h4 class="detail-section-title profile-note-heading">${activityCategoryIcon("note")}Notizen</h4>
                 ${renderStakeholderNotesThread(organization, "organization")}
               </section>
 
@@ -9171,7 +9444,7 @@
               </section>
 
               <section ${detailPanelAttrs("notes", activeTab)} id="stakeholder-person-notes">
-                <h4 class="detail-section-title">Notizen</h4>
+                <h4 class="detail-section-title profile-note-heading">${activityCategoryIcon("note")}Notizen</h4>
                 ${renderStakeholderNotesThread(person, "person")}
               </section>
             </div>
@@ -9803,7 +10076,7 @@
       const avatarElementSignatures = new WeakMap();
 
       function avatarMarkup(profile, className = "avatar-image") {
-        const avatarUrl = safeImageUrl(versionedImageUrl(profileAvatarUrl(profile), profile?.updated_at || profile?.updatedAt || ""));
+        const avatarUrl = contactProfileImageUrl(versionedImageUrl(profileAvatarUrl(profile), profile?.updated_at || profile?.updatedAt || ""));
         const displayName = profile?.display_name || profile?.displayName || profile?.email || "Nutzer";
         if (!avatarUrl) return escapeHtml(initialsFromProfile(profile));
         return `<img class="${className}" src="${escapeHtml(avatarUrl)}" alt="${escapeHtml(displayName)}" loading="lazy" data-image-fallback="${escapeHtml(initialsFromProfile(profile))}">`;
@@ -10044,32 +10317,45 @@
         openPersonProfile("contact", contactId, { returnTo: "team" });
       }
 
+      function renderOwnerContactList(list, items, profileId, context, openContact) {
+        if (!list) return;
+        const pageSize = 12;
+        const count = list.dataset.contactOwner === profileId ? Number(list.dataset.visibleContacts) || pageSize : pageSize;
+        list.dataset.contactOwner = profileId;
+        list.dataset.visibleContacts = String(count);
+        const attribute = context === "team" ? "data-team-owner-contact" : "data-profile-owner-contact";
+        const remaining = Math.max(0, items.length - count);
+        const nextCount = Math.min(pageSize, remaining);
+        list.innerHTML = items.length ? items.slice(0, count).map(contact => `
+          <button class="profile-owner-contact" type="button" ${attribute}="${escapeHtml(contact.id)}">
+            ${contactAvatarMarkup(contact, "sm")}
+            <span><strong>${escapeHtml(contact.displayName || contact.name || "Unbenannter Kontakt")}</strong>
+              <span>${escapeHtml(meaningfulOrEmpty(contact.organization) || "Organisation offen")}</span></span>
+            ${context === "profile" ? `<small>${escapeHtml(formatDateLabel(contact.updatedAt || contact.createdAt) || "kein Datum")}</small>` : ""}
+          </button>`).join("") : '<div class="profile-owner-empty">Keine Kontakte zugeordnet.</div>';
+        if (remaining) {
+          list.insertAdjacentHTML("beforeend", `<button class="action-button owner-contacts-more" type="button" data-owner-list-more>
+            ${nextCount === 1 ? "Weiteren Kontakt anzeigen" : `Weitere ${nextCount} Kontakte anzeigen`}
+          </button>`);
+        }
+        list.onclick = event => {
+          const target = event.target.closest("button");
+          if (!target || !list.contains(target)) return;
+          if (target.hasAttribute("data-owner-list-more")) {
+            list.dataset.visibleContacts = String(count + nextCount);
+            renderOwnerContactList(list, items, profileId, context, openContact);
+            list.querySelectorAll(`[${attribute}]`)[count]?.focus();
+          } else if (target.hasAttribute(attribute)) {
+            openContact(target.getAttribute(attribute));
+          }
+        };
+      }
+
       function renderTeamOwnerContacts(details) {
         if (!details || details.dataset.teamOwnerLoaded === "true") return;
-        const profile = teamProfiles().find((item) => item.id === details.dataset.teamOwnerProfile);
-        const list = details.querySelector("[data-team-owner-list]");
-        if (!profile || !list) return;
-        const ownerContacts = ownerContactsForProfile(profile);
-        list.innerHTML = ownerContacts.length
-          ? ownerContacts
-              .slice(0, 12)
-              .map(
-                (contact) => `
-                  <button class="profile-owner-contact" type="button" data-team-owner-contact="${escapeHtml(contact.id)}">
-                    ${contactAvatarMarkup(contact, "sm")}
-                    <span>
-                      <strong>${escapeHtml(contact.displayName || contact.name || "Unbenannter Kontakt")}</strong>
-                      <span>${escapeHtml(meaningfulOrEmpty(contact.organization) || "Organisation offen")}</span>
-                    </span>
-                  </button>
-                `
-              )
-              .join("") +
-            (ownerContacts.length > 12 ? `<div class="profile-owner-empty">${ownerContacts.length - 12} weitere Kontakte findest du in der Kontaktliste.</div>` : "")
-          : `<div class="profile-owner-empty">Keine Kontakte zugeordnet.</div>`;
-        list.querySelectorAll("[data-team-owner-contact]").forEach((button) => {
-          button.addEventListener("click", () => openTeamOwnerContact(button.dataset.teamOwnerContact));
-        });
+        const profile = teamProfiles().find(item => item.id === details.dataset.teamOwnerProfile);
+        if (!profile) return;
+        renderOwnerContactList(details.querySelector("[data-team-owner-list]"), ownerContactsForProfile(profile), profile.id, "team", openTeamOwnerContact);
         details.dataset.teamOwnerLoaded = "true";
       }
 
@@ -10219,32 +10505,14 @@
         const ownerContacts = currentProfileOwnerContacts();
         const count = ownerContacts.length;
         profileOwnerSummary.innerHTML = `<span class="profile-owner-summary-label">Du bist Owner von <span class="profile-owner-count">${count}</span> ${count === 1 ? "Kontakt" : "Kontakten"}.</span>`;
-        if (!profileOwnerList) return;
-        profileOwnerList.innerHTML = ownerContacts.length
-          ? ownerContacts
-              .slice(0, 12)
-              .map(
-                (contact) => `
-                  <button class="profile-owner-contact" type="button" data-profile-owner-contact="${escapeHtml(contact.id)}">
-                    ${contactAvatarMarkup(contact, "sm")}
-                    <span>
-                      <strong>${escapeHtml(contact.displayName || contact.name || "Unbenannter Kontakt")}</strong>
-                      <span>${escapeHtml(meaningfulOrEmpty(contact.organization) || "Organisation offen")}</span>
-                    </span>
-                    <small>${escapeHtml(formatDateLabel(contact.updatedAt || contact.createdAt) || "kein Datum")}</small>
-                  </button>
-                `
-              )
-              .join("") +
-            (ownerContacts.length > 12 ? `<div class="profile-owner-empty">${ownerContacts.length - 12} weitere Kontakte in der Kontaktliste.</div>` : "")
-          : `<div class="profile-owner-empty">Aktuell sind dir keine Kontakte als Owner zugeordnet.</div>`;
-        profileOwnerList.querySelectorAll("[data-profile-owner-contact]").forEach((button) => {
-          button.addEventListener("click", () => {
-            setActiveView("contacts");
-            updateRouteHash("contacts");
-            updateView();
-            openPersonProfile("contact", button.dataset.profileOwnerContact, { returnTo: "profile" });
-          });
+        renderOwnerContactList(profileOwnerList, ownerContacts, currentProfile?.id || "", "profile", contactId => {
+          if (setActiveView("contacts") === false) {
+            blockedRouteUpdate = false;
+            return;
+          }
+          updateRouteHash("contacts");
+          updateView();
+          openPersonProfile("contact", contactId, { returnTo: "profile" });
         });
       }
 
@@ -10260,7 +10528,6 @@
         updateAvatarElement(sidebarUserBadge, profile);
         if (sidebarUserName) sidebarUserName.textContent = displayName;
         const accessRole = `${roleLabel(role)}${isTestAccess() ? " · Testbereich" : ""}`;
-        if (sidebarUserRole) sidebarUserRole.textContent = accessRole;
         updateAvatarElement(accountAvatar, profile);
         if (name) name.textContent = displayName;
         if (accountEmail) accountEmail.textContent = profile?.email || "Geschütztes Profil";
@@ -10548,6 +10815,14 @@
         const progressPercent = (completedSteps / ONBOARDING_SETUP_STEPS.length) * 100;
 
         if (profileOnboardingProgress) {
+          const guidance = profileOnboardingProgress.closest(".profile-guidance-section");
+          if (guidance) {
+            guidance.classList.toggle("is-complete", setupComplete);
+            const panel = guidance.parentElement;
+            const basics = panel.querySelector("#profile-basic-data");
+            if (setupComplete && panel.lastElementChild !== guidance) panel.append(guidance);
+            if (!setupComplete && basics && guidance.nextElementSibling !== basics) basics.before(guidance);
+          }
           profileOnboardingProgress.setAttribute("aria-valuenow", String(completedSteps));
           profileOnboardingProgress.setAttribute(
             "aria-valuetext",
@@ -11240,7 +11515,7 @@
           id: "formats",
           view: "formats",
           target: "#view-formats .formats-workspace",
-          narrowTarget: "#view-formats .formats-command-row",
+          narrowTarget: "#formats-table-toolbar",
           mobileTarget: "#format-detail-panel",
           prepare: "formats-overview",
           sidebarSection: "formats",
@@ -11258,8 +11533,8 @@
         {
           id: "format-detail",
           view: "formats",
-          target: "#format-detail-panel .format-detail.is-open",
-          mobileTarget: "#format-detail-panel .format-detail.is-open .format-detail-head",
+          target: "#format-detail-panel .format-page-heading",
+          mobileTarget: "#format-detail-panel .format-page-title",
           fallbackTarget: "#format-detail-panel",
           prepare: "format-detail",
           sidebarSection: "formats",
@@ -11268,9 +11543,9 @@
           accent: "#a44d91",
           motivation: "Ein Format im konkreten Arbeitszustand",
           title: "Versorgungs-Forum Krankenhausentlassbrief öffnen",
-          body: "Ein Klick auf eine Zeile öffnet das vollständige Format. Übersicht, Teilnehmende, Einladungsstatus, Reporting und Notizen bleiben an einem Ort.",
+          body: "Auf der Formatseite findest du den Termin, die Teilnehmenden, den Beteiligungsstatus und die Notizen.",
           details: [
-            { title: "Öffnen", body: "Formatzeile oder Pfeil auswählen." },
+            { title: "Öffnen", body: "Der Titel öffnet die Formatseite. Der Pfeil zeigt die Kurzansicht." },
             { title: "Weiterarbeiten", body: "Reiter bündeln Planung und Verlauf." }
           ]
         },
@@ -11326,10 +11601,10 @@
       ];
 
       const homeTourModules = [
-        { group: "care", title: "Versorgungs-Kompass", accent: "#1769d2", icon: "⌖", body: "Erkunde auf der Deutschlandkarte, wo Kontakte arbeiten und wie sich die Versorgungssektoren verteilen." },
-        { group: "stakeholders", title: "Stakeholder-Kompass", accent: "#087e76", icon: "◎", body: "Finde Organisationen und Ansprechpersonen aus verschiedenen Perspektiven im Gesundheitswesen." },
-        { group: "planning", title: "Hospitations-Kompass", accent: "#b7552a", icon: "⇢", body: "Plane Hospitationen und halte fest, welche Erkenntnisse und nächsten Schritte sich aus den Beobachtungen ergeben." },
-        { group: "formats", title: "Format-Kompass", accent: "#a44d91", icon: "✣", body: "Plane Austauschformate, behalte Teilnehmende im Blick und dokumentiere den Verlauf." }
+        { group: "care", title: "Versorgungs-Kompass", shortTitle: "Versorgung", accent: "#1769d2", icon: "⌖", body: "Erkunde auf der Deutschlandkarte, wo Kontakte arbeiten und wie sich die Versorgungssektoren verteilen." },
+        { group: "stakeholders", title: "Stakeholder-Kompass", shortTitle: "Stakeholder", accent: "#087e76", icon: "◎", body: "Finde Organisationen und Ansprechpersonen aus verschiedenen Perspektiven im Gesundheitswesen." },
+        { group: "planning", title: "Hospitations-Kompass", shortTitle: "Hospitation", accent: "#b7552a", icon: "⇢", body: "Plane Hospitationen und halte fest, welche Erkenntnisse und nächsten Schritte sich aus den Beobachtungen ergeben." },
+        { group: "formats", title: "Format-Kompass", shortTitle: "Formate", accent: "#a44d91", icon: "✣", body: "Plane Austauschformate, behalte Teilnehmende im Blick und dokumentiere den Verlauf." }
       ];
 
       const contextualTourSteps = {
@@ -11367,7 +11642,7 @@
           {
             id: "stakeholder-perspectives",
             view: "stakeholderOverview",
-            target: ".stakeholder-overview-intro",
+            target: ".stakeholder-directory",
             sidebarSection: "stakeholders",
             title: "Perspektiven im Gesundheitswesen",
             body: "Die Übersicht zeigt acht Gruppen. Wähle eine Perspektive, um die zugehörigen Personen und Organisationen zu finden.",
@@ -11426,7 +11701,8 @@
           {
             id: "format-status",
             view: "formats",
-            target: ".format-status-legend",
+            prepare: "formats-overview",
+            target: "#formats-filter-button",
             sidebarSection: "formats",
             sidebarView: "formats",
             title: "Formate nach Status finden",
@@ -11436,20 +11712,24 @@
           {
             id: "format-workspace",
             view: "formats",
-            target: "#format-detail-panel .format-detail-head",
+            target: "#format-detail-panel a.format-directory-title",
             fallbackTarget: "#format-detail-panel .format-empty-state",
             sidebarSection: "formats",
             sidebarView: "formats",
             title: "Mit einem Format weiterarbeiten",
-            body: "Öffne ein Format, um Teilnehmende, Einladungen und Notizen einzusehen.",
+            body: "Klicke auf den Titel, um Teilnehmende, Einladungen und Notizen zu sehen. Der Pfeil daneben zeigt die Kurzansicht.",
             accent: "#a44d91"
           }
         ]
       };
 
-      function visibleProductTourSteps(source = "onboarding", view = activeView) {
-        const group = isHospitationWorkspace ? "planning" : sidebarGroupForView(view) || "home";
+      function productTourGroup(view) {
+        return isHospitationWorkspace ? "planning" : sidebarGroupForView(view) || "home";
+      }
+
+      function visibleProductTourSteps(source = "onboarding", group = productTourGroup(activeView)) {
         const contextual = isHospitationWorkspace || source === "sidebar" || source === "home";
+        if (contextual && (!Object.hasOwn(contextualTourSteps, group) || (isHospitationWorkspace && group !== "planning"))) return [];
         const steps = contextual
           ? contextualTourSteps[group].map((step) => typeof step === "string"
             ? productTourSteps.find(({ id }) => id === step)
@@ -11471,6 +11751,7 @@
         return {
           collapsed: Boolean(appShell?.classList.contains("is-sidebar-collapsed")),
           mobileExpanded: Boolean(appShell?.classList.contains("is-mobile-sidebar-expanded")),
+          modulePickerOpen: !sidebarModulePicker.hidden,
           sections: sidebarCollapsibleSections.map((section) => ({
             group: section.dataset.sidebarGroup || "",
             expanded: section.classList.contains("is-expanded")
@@ -11485,8 +11766,9 @@
           const section = sidebarCollapsibleSections.find((item) => item.dataset.sidebarGroup === group);
           if (section) setSidebarSectionExpanded(section, Boolean(expanded) && group === expandedGroup);
         });
-        setSidebarCollapsed(Boolean(state.collapsed));
+        setSidebarCollapsed(Boolean(state.collapsed), { persist: false });
         setMobileSidebarExpanded(Boolean(state.mobileExpanded));
+        setSidebarModulePickerOpen(state.modulePickerOpen);
       }
 
       function captureProductTourScrollState() {
@@ -11527,7 +11809,7 @@
         if (isMobileLayout()) setMobileSidebarExpanded(false);
         document.body.classList.add("is-product-tour-sidebar-context");
         if (step.sidebarSection !== "account") expandSidebarGroup(step.sidebarSection);
-        if (!isMobileLayout() && appShell?.classList.contains("is-sidebar-collapsed")) setSidebarCollapsed(false);
+        if (!isMobileLayout() && appShell?.classList.contains("is-sidebar-collapsed")) setSidebarCollapsed(false, { persist: false });
         section.classList.add("product-tour-sidebar-section");
         section.dataset.productTourContext = "section";
         if (page) {
@@ -11742,6 +12024,8 @@
           questionnaire?.scrollIntoView({ block: "start", behavior: "auto" });
         }
         if (step.prepare === "formats-overview") {
+          formatSection = "list";
+          formatPageId = "";
           formatDetailExpanded = false;
           formatActiveTab = "overview";
           renderFormatsView();
@@ -11752,6 +12036,7 @@
             || formats[0];
           if (preferredFormat) {
             activeFormatId = preferredFormat.id;
+            formatPageId = preferredFormat.id;
             formatDetailExpanded = true;
             formatActiveTab = "overview";
             renderFormatsView();
@@ -12142,7 +12427,24 @@
         if (context.settingsTab) setSettingsTab(context.settingsTab);
         if (context.hospitationTab) activeHospitationTab = context.hospitationTab;
         if (context.overviewTab) window.HospitationWorkspace?.showOverviewTab(context.overviewTab);
+        if (context.formats) {
+          formatSection = context.formats.section;
+          formatPageId = context.formats.page;
+          activeFormatId = context.formats.id;
+          formatActiveTab = context.formats.tab;
+          formatDetailExpanded = context.formats.expanded;
+        }
         setActiveView(context.view);
+        applyFilterDraft(context.filters);
+        activeSavedViewName = context.savedViewName;
+        contactSort = context.sort;
+        searchInput.value = context.search;
+        currentPage = context.page;
+        activeCareDuplicateView = context.careDuplicateView;
+        activeExpertDuplicates = context.expertDuplicates;
+        activeStakeholderMode = context.stakeholderMode;
+        syncSearchClearButton();
+        if (context.view === "contacts" && context.search) scheduleContactContentSearch();
         updateView();
         window.requestAnimationFrame(() => {
           restoreProductTourDetailContext(context.detailContext);
@@ -12197,7 +12499,7 @@
         }
       }
 
-      async function startProductTour(source = "manual") {
+      async function startProductTour(source = "manual", focusTarget = document.activeElement, group = productTourGroup(activeView)) {
         if (productTourState.open) return false;
         const returnContext = {
           view: activeView,
@@ -12205,13 +12507,23 @@
           settingsTab: activeSettingsTab,
           hospitationTab: activeHospitationTab,
           overviewTab: window.HospitationWorkspace?.getOverviewTab(),
-          focusTarget: document.activeElement,
+          filters: filterDraftFromSelection(),
+          savedViewName: activeSavedViewName,
+          search: searchInput.value,
+          page: currentPage,
+          sort: contactSort,
+          careDuplicateView: activeCareDuplicateView,
+          expertDuplicates: activeExpertDuplicates,
+          stakeholderMode: activeStakeholderMode,
+          focusTarget,
+          formats: { section: formatSection, page: formatPageId, id: activeFormatId, tab: formatActiveTab, expanded: formatDetailExpanded },
           detailContext: captureProductTourDetailContext(),
           sidebarState: captureProductTourSidebarState(),
           scrollState: captureProductTourScrollState()
         };
         closeMenus();
         closeMobileSidebar();
+        if (!sidebarModulePicker.hidden) setSidebarModulePickerOpen(false);
         if (returnContext.view === "home") homeScroller?.removeAttribute("data-home-intro");
         if (source === "onboarding") {
           setOnboardingTourStatus("Arbeitsbereich wird für die Tour geladen …");
@@ -12225,8 +12537,10 @@
           onboardingActive = false;
           onboardingReviewActive = false;
         }
+        const steps = visibleProductTourSteps(source, group);
+        if (!steps.length) return false;
         if (isTrackedProductTourSource(source)) await persistOnboardingState({ tourOfferedAt: onboardingPreferences().tourOfferedAt || new Date().toISOString() });
-        productTourState = { open: true, index: 0, source, target: null, steps: visibleProductTourSteps(source, returnContext.view), returnContext };
+        productTourState = { open: true, index: 0, source, target: null, steps, returnContext };
         productTour.hidden = false;
         productTour.setAttribute("aria-hidden", "false");
         document.body.classList.add("is-product-tour-open");
@@ -12296,29 +12610,31 @@
           viewType: activeView || "contacts",
           filters: currentFilterPayload(),
           searchQuery: searchInput.value.trim(),
-          sortKey: contactSort.key === "consent" ? "consent_availability" : "updated_at",
-          sortDirection: contactSort.key === "consent" && contactSort.direction === "asc" ? "asc" : "desc",
+          sortKey: contactSort.key === "consent" ? "consent_availability" : contactSort.key || "updated_at",
+          sortDirection: contactSort.direction === "asc" ? "asc" : "desc",
           pageSize,
           isDefault: false
         };
       }
 
-      function savedViewSummary(view) {
-        const chips = [];
+      function savedViewSummary(view, { showDestination = false } = {}) {
+        const destination = viewLabels[view.viewType]?.title;
+        const chips = showDestination && destination ? [destination] : [];
         const filters = view.filters || {};
-        const filterCount = ["categories", "priorities", "states", "specialties", "owners", "consentAvailability", "themes", "qualities", "missingFields", "updatedRanges", "sources", "organizationCities", "organizationContactRanges"].reduce(
+        const filterCount = ["categories", "priorities", "states", "specialties", "owners", "ownerIds", "statuses", "consentAvailability", "themes", "qualities", "missingFields", "updatedRanges", "sources", "organizationCities", "organizationContactRanges"].reduce(
           (count, key) => count + (Array.isArray(filters[key]) ? filters[key].length : 0),
           0
         );
         if (view.searchQuery) chips.push(`Suche: ${view.searchQuery}`);
         if (view.viewType === "organizations" ? filters.favoriteOrganizationsOnly : filters.favoriteContactsOnly) chips.push("Favoriten");
         if (filterCount) chips.push(`${filterCount} Filter`);
-        chips.push(`${view.pageSize || 25} pro Seite`);
-        return chips.join(" · ");
+        if (!showDestination) chips.push(`${view.pageSize || 25} pro Seite`);
+        return chips.join(showDestination ? ", " : " · ");
       }
 
       function normalizeSavedView(view) {
         return {
+          ownerId: view.ownerId || view.owner_id || "",
           id: view.id || `local-view-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
           name: view.name || "Gespeicherte Ansicht",
           description: view.description || "",
@@ -12676,28 +12992,43 @@
         await Promise.all([loadSavedViews(), loadUserSettings()]);
       }
 
+      function isCareDirectory(view = activeView) {
+        return view === "contacts" || view === "organizations";
+      }
+
       function renderSavedViews() {
-        const visible = savedViews.slice(0, 6);
+        const footer = activeView === "organizations" ? organizationSecondaryActions : contactSecondaryActions;
+        const savedViewsShell = savedViewsButton.parentElement;
+        if (savedViewsShell.parentElement !== footer) footer.append(savedViewsShell);
+        const target = isCareDirectory() ? savedViewsMenu : viewSelectMenu;
+        if (savedViewsSection.parentElement !== target) target.prepend(savedViewsSection);
+        const visible = savedViews;
         const emptyMarkup = `<div class="saved-view-empty">Speichere aktuelle Filter als Ansicht, um sie später direkt wieder aufzurufen.</div>`;
-        const listMarkup = visible.length
+        const listMarkup = (showDestination = false) => visible.length
           ? visible
               .map(
                 (view) => `
+                  <div class="saved-view-row">
                   <button class="saved-view-item" type="button" data-apply-saved-view="${escapeHtml(view.id)}">
                     <span>
                       <strong>${escapeHtml(view.name)}</strong>
-                      <span>${escapeHtml(savedViewSummary(view))}</span>
+                      <span>${escapeHtml(savedViewSummary(view, { showDestination }))}</span>
                     </span>
                     <span class="saved-view-pill">${view.scope === "team" ? "Team" : "Privat"}</span>
                   </button>
+                  ${showDestination && (view.ownerId === currentProfile?.id || canAdministerData()) ? `
+                    <button class="saved-view-remove" type="button" data-remove-saved-view="${escapeHtml(view.id)}" aria-label="${escapeHtml(view.name)} löschen" title="Ansicht löschen">
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6.5 7l.8 13h9.4l.8-13M10 10v7m4-7v7"/></svg>
+                    </button>` : ""}
+                  </div>
                 `
               )
               .join("")
           : emptyMarkup;
 
-        if (accountSavedViews) accountSavedViews.innerHTML = listMarkup;
-        if (settingsSavedViews) settingsSavedViews.innerHTML = listMarkup;
-        if (viewSelectSavedViews) viewSelectSavedViews.innerHTML = listMarkup;
+        if (accountSavedViews) accountSavedViews.innerHTML = listMarkup();
+        if (settingsSavedViews) settingsSavedViews.innerHTML = listMarkup();
+        if (viewSelectSavedViews) viewSelectSavedViews.innerHTML = listMarkup(isCareDirectory());
         renderViewSelectOwners();
         document.querySelectorAll("[data-apply-saved-view]").forEach((button) => {
           button.addEventListener("click", () => applySavedView(button.dataset.applySavedView));
@@ -12711,30 +13042,36 @@
 
       function renderViewSelectStandardLabels() {
         const allButton = viewSelectMenu?.querySelector('[data-standard-view="all"]');
-        if (allButton) allButton.textContent = viewSelectAllLabel();
+        if (allButton) allButton.textContent = isCareDirectory() ? "Alle Owner" : viewSelectAllLabel();
         const unownedButton = viewSelectMenu?.querySelector('[data-standard-view="unowned"]');
-        const allActive = !(activeView === "organizations" ? favoriteOrganizationsOnly : favoriteContactsOnly)
+        const allActive = isCareDirectory() ? !selectedOwners.length : !(activeView === "organizations" ? favoriteOrganizationsOnly : favoriteContactsOnly)
           && !showingArchive
           && !activeSavedViewName
           && !searchInput.value.trim()
           && filterSelectionCount() === 0;
-        const unownedActive = !(activeView === "organizations" ? favoriteOrganizationsOnly : favoriteContactsOnly)
+        const unownedActive = isCareDirectory() ? selectedOwners.includes("__none__") : !(activeView === "organizations" ? favoriteOrganizationsOnly : favoriteContactsOnly)
           && !showingArchive
           && selectedOwners.length === 1
           && selectedOwners[0] === "__none__";
         allButton?.classList.toggle("is-active", allActive);
         unownedButton?.classList.toggle("is-active", unownedActive);
-        allButton?.setAttribute("aria-current", allActive ? "true" : "false");
-        unownedButton?.setAttribute("aria-current", unownedActive ? "true" : "false");
+        allButton?.setAttribute("aria-pressed", String(allActive));
+        unownedButton?.setAttribute("aria-pressed", String(unownedActive));
       }
 
       function updateViewSelectLabel(label = "") {
         if (!viewSelectLabel) return;
         renderViewSelectStandardLabels();
         const defaultLabel = activeView === "organizations" ? "Alle Organisationen" : activeView === "map" ? "Übersicht" : activeView === "analytics" ? "Auswertung" : "Alle Kontakte";
-        if (activeView === "contacts" || activeView === "organizations") {
-          const ownerLabel = label || activeSavedViewName || defaultLabel;
-          viewSelectLabel.textContent = ownerLabel === defaultLabel ? "Owner: Alle" : `Owner: ${ownerLabel.replace(/^Ohne Owner$/, "Ohne")}`;
+        if (isCareDirectory()) {
+          viewSelectLabel.textContent = "Owner";
+          if (selectedOwners.length) {
+            const count = document.createElement("span");
+            count.className = "contact-owner-filter-count";
+            count.textContent = String(selectedOwners.length);
+            viewSelectLabel.append(" ", count);
+          }
+          savedViewsButton.textContent = activeSavedViewName ? `Ansichten (${activeSavedViewName})` : "Ansichten";
           return;
         }
         viewSelectLabel.textContent = `Ansicht: ${label || activeSavedViewName || defaultLabel}`;
@@ -12774,12 +13111,18 @@
         return ownerOptionItems().map(({ value, label, legacy }) => ({ owner: value, label, legacy }));
       }
 
+      function contactOwnerChoiceAvatar(value) {
+        const profile = ownerProfileForValue(value);
+        if (!profile) return "";
+        return `<span class="contact-owner-choice-avatar" aria-hidden="true">${avatarMarkup({ ...profile, displayName: profile.label }, "owner-badge__image")}</span>`;
+      }
+
       function renderViewSelectOwners() {
         if (!viewSelectOwnerList) return;
         const uniqueOwners = uniqueOwnerViewOptions();
         viewSelectOwnerList.innerHTML = uniqueOwners.length
           ? uniqueOwners
-              .map(({ owner, label, legacy }) => `<button class="view-select-option ${legacy ? "view-select-option--legacy" : ""}" type="button" data-owner-view="${escapeHtml(owner)}" ${legacy ? 'title="Kein aktiver Nutzer"' : ""}>${escapeHtml(label)}</button>`)
+              .map(({ owner, label, legacy }) => `<button class="view-select-option ${legacy ? "view-select-option--legacy" : ""}" type="button" data-owner-view="${escapeHtml(owner)}" ${isCareDirectory() ? `aria-pressed="${selectedOwners.includes(owner)}"` : ""} ${legacy ? 'title="Kein aktiver Nutzer"' : ""}>${isCareDirectory() ? contactOwnerChoiceAvatar(owner) : ""}<span>${escapeHtml(label)}</span></button>`)
               .join("")
           : `<div class="view-select-empty">Keine weiteren Owner</div>`;
         viewSelectOwnerList.querySelectorAll("[data-owner-view]").forEach((button) => {
@@ -12787,7 +13130,38 @@
         });
       }
 
+      function changeDirectoryFilterSelection(filterKey, value, fromColumn = false) {
+        const draft = filterDraftFromSelection();
+        const selected = draft[filterKey];
+        const toggled = selected.includes(value) ? selected.filter(item => item !== value) : [...selected, value];
+        draft[filterKey] = value ? toggled : [];
+        applyFilterDraft(draft);
+        const tableHead = activeView === "organizations" ? organizationsTableHead : contactsTableHead;
+        const tableWrap = tableHead.closest(".table-wrap");
+        const scrollLeft = tableWrap.scrollLeft;
+        const menuSelector = `[data-header-filter-menu][data-header-filter-key="${CSS.escape(filterKey)}"]`;
+        const menu = fromColumn ? tableHead.querySelector(menuSelector) : viewSelectMenu;
+        const scrollArea = fromColumn ? menu.querySelector(".filter-menu__list") : menu;
+        const scrollTop = scrollArea.scrollTop;
+        updateView();
+        const nextMenu = fromColumn ? tableHead.querySelector(menuSelector) : viewSelectMenu;
+        if (!nextMenu) return;
+        nextMenu.hidden = false;
+        const trigger = fromColumn ? nextMenu.parentElement.querySelector("[data-header-filter-button]") : viewSelectButton;
+        trigger.setAttribute("aria-expanded", "true");
+        const key = CSS.escape(value);
+        const selector = fromColumn ? `[data-header-filter-value="${key}"]`
+          : value === "__none__" ? '[data-standard-view="unowned"]' : value ? `[data-owner-view="${key}"]` : '[data-standard-view="all"]';
+        nextMenu.querySelector(selector)?.focus({ preventScroll: true });
+        (fromColumn ? nextMenu.querySelector(".filter-menu__list") : nextMenu).scrollTop = scrollTop;
+        tableWrap.scrollLeft = scrollLeft;
+      }
+
       function applyStandardView(key) {
+        if (isCareDirectory() && ["all", "unowned"].includes(key)) {
+          changeDirectoryFilterSelection("owner", key === "unowned" ? "__none__" : "");
+          return;
+        }
         activeSavedViewName = "";
         clearAllFilters({ clearSearch: true });
         favoriteContactsOnly = false;
@@ -12805,6 +13179,10 @@
 
       function applyOwnerView(owner) {
         if (!owner) return;
+        if (isCareDirectory()) {
+          changeDirectoryFilterSelection("owner", owner);
+          return;
+        }
         activeSavedViewName = "";
         clearAllFilters({ clearSearch: true });
         favoriteContactsOnly = false;
@@ -12822,12 +13200,16 @@
       function applySavedView(id) {
         const view = savedViews.find((item) => item.id === id);
         if (!view) return;
+        setActiveView(view.viewType || "contacts");
         const filters = view.filters || {};
         selectedCategories = Array.isArray(filters.categories) ? filters.categories : [];
         selectedPriorities = Array.isArray(filters.priorities) ? filters.priorities : [];
         selectedStates = Array.isArray(filters.states) ? filters.states : [];
         selectedSpecialties = Array.isArray(filters.specialties) ? filters.specialties : [];
-        selectedOwners = Array.isArray(filters.owners) ? filters.owners : [];
+        const savedOwners = filters.owners ?? filters.ownerIds ?? filters.owner;
+        selectedOwners = (Array.isArray(savedOwners) ? savedOwners : [savedOwners])
+          .filter(Boolean)
+          .map(value => value === "unassigned" ? "__none__" : ownerProfileIdForValue(value) || value);
         selectedConsentAvailability = Array.isArray(filters.consentAvailability)
           ? filters.consentAvailability.filter((value) => ["available", "missing"].includes(value))
           : [];
@@ -12840,38 +13222,79 @@
         selectedOrganizationContactRanges = Array.isArray(filters.organizationContactRanges) ? filters.organizationContactRanges : [];
         favoriteContactsOnly = (view.viewType || "contacts") === "contacts" && Boolean(filters.favoriteContactsOnly);
         favoriteOrganizationsOnly = view.viewType === "organizations" && Boolean(filters.favoriteOrganizationsOnly);
-        contactSort = view.sortKey === "consent_availability"
-          ? { key: "consent", direction: view.sortDirection === "asc" ? "asc" : "desc" }
+        const sortKey = view.sortKey === "consent_availability" ? "consent" : view.sortKey;
+        contactSort = contactTableColumns.some(column => column.key === sortKey)
+          ? { key: sortKey, direction: view.sortDirection === "asc" ? "asc" : "desc" }
           : { key: "", direction: "" };
         searchInput.value = view.searchQuery || "";
         pageSize = Number(view.pageSize || 25);
         syncPageSizeSelects();
         currentPage = 1;
-        setActiveView(view.viewType || "contacts");
         activeSavedViewName = view.name;
         updateViewSelectLabel();
         closeMenus();
         updateView();
       }
 
-      async function saveCurrentView() {
-        const defaultName = searchInput.value.trim() || "Meine Ansicht";
-        const name = window.prompt("Name der gespeicherten Ansicht", defaultName);
-        if (!name || !name.trim()) return;
-        const payload = currentSavedViewPayload(name.trim());
-        let created;
-        try {
-          if (!window.dataService?.createSavedView) throw new Error("Geschützte API für gespeicherte Ansichten fehlt.");
-          created = await window.dataService.createSavedView(payload);
-        } catch (error) {
-          console.warn("Gespeicherte Ansicht konnte nicht über die geschützte API gespeichert werden.", error);
-          window.alert("Die Ansicht konnte nicht gespeichert werden. Bitte prüfe Verbindung und Berechtigung.");
+      function closeSavedViewEditor() {
+        savedViewEditor.hidden = true;
+        saveCurrentViewButton.hidden = false;
+        savedViewFeedback.textContent = "";
+      }
+
+      function openSavedViewEditor(view = null) {
+        if (savedViewSubmit.disabled) return;
+        const remove = Boolean(view);
+        savedViewFeedback.textContent = "";
+        savedViewEditor.dataset.deleteId = view?.id || "";
+        savedViewEditor.hidden = false;
+        saveCurrentViewButton.hidden = true;
+        savedViewName.hidden = savedViewName.disabled = remove;
+        document.getElementById("saved-view-name-label").hidden = remove;
+        savedViewName.value = searchInput.value.trim();
+        const question = document.getElementById("saved-view-delete-question");
+        question.hidden = !remove;
+        question.textContent = view ? `Ansicht „${view.name}“ löschen?` : "";
+        savedViewSubmit.textContent = remove ? "Löschen" : "Speichern";
+        (remove ? document.getElementById("saved-view-cancel") : savedViewName).focus();
+      }
+
+      async function submitSavedView(event) {
+        event.preventDefault();
+        if (savedViewSubmit.disabled) return;
+        const deleteId = savedViewEditor.dataset.deleteId;
+        const name = savedViewName.value.trim();
+        if (!deleteId && !name) {
+          savedViewFeedback.textContent = "Gib einen Namen für die Ansicht ein.";
+          savedViewName.focus();
           return;
         }
-        const nextView = normalizeSavedView(created);
-        savedViews = [nextView, ...savedViews.filter((view) => view.id !== nextView.id)];
-        renderSavedViews();
-        setStorageStatus("Gespeicherte Ansicht über die geschützte API gespeichert");
+        savedViewSubmit.disabled = true;
+        try {
+          if (deleteId) {
+            const view = savedViews.find(item => item.id === deleteId);
+            await window.dataService.deleteSavedView(deleteId);
+            savedViews = savedViews.filter(item => item.id !== deleteId);
+            if (view?.name === activeSavedViewName) activeSavedViewName = "";
+          } else {
+            const payload = currentSavedViewPayload(name);
+            const result = await window.dataService.createSavedView(payload);
+            const created = normalizeSavedView({ ...result, ownerId: result.ownerId || currentProfile?.id });
+            savedViews = [created, ...savedViews.filter(item => item.id !== created.id)];
+            activeSavedViewName = created.name;
+          }
+          closeSavedViewEditor();
+          renderSavedViews();
+          const message = deleteId ? "Ansicht gelöscht." : `Ansicht „${name}“ gespeichert.`;
+          savedViewFeedback.textContent = message;
+          if (savedViewsMenu.hidden) setStorageStatus(message);
+          else saveCurrentViewButton.focus({ preventScroll: true });
+        } catch (error) {
+          savedViewFeedback.textContent = deleteId ? "Die Ansicht konnte nicht gelöscht werden." : "Die Ansicht konnte nicht gespeichert werden.";
+          if (savedViewsMenu.hidden) setStorageStatus(savedViewFeedback.textContent);
+        } finally {
+          savedViewSubmit.disabled = false;
+        }
       }
 
       async function persistUserSettingPatch(patch = {}) {
@@ -12903,10 +13326,15 @@
         const normalizedValue = typeof value === "string" ? value.trim() : value;
         const nextOwnerIds = field === "owner" ? normalizeOwnerIds(normalizedValue) : [];
         const currentValue = field === "owner" ? contactOwnerIds(currentContact) : currentContact[field] || "";
-        if (field === "owner" ? JSON.stringify(currentValue) === JSON.stringify(nextOwnerIds) : currentValue === normalizedValue) return true;
+        const assignedOrganization = !expertScope && field === "organizationId" && normalizedValue
+          ? organizations.find(organization => organization.id === normalizedValue && storedContactOrganization(organization)) : null;
+        if (!expertScope && field === "organizationId" && normalizedValue && !assignedOrganization) return false;
+        const sameValue = field === "owner" ? JSON.stringify(currentValue) === JSON.stringify(nextOwnerIds) : currentValue === normalizedValue;
+        if (sameValue && (!assignedOrganization || currentContact.organization === assignedOrganization.name)) return true;
 
         try {
           const patch = field === "owner" ? ownerPatchForValues(nextOwnerIds) : { [field]: normalizedValue };
+          if (!expertScope && field === "organizationId") patch.organization = assignedOrganization?.name || "";
           if (expertScope) {
             if (!window.dataService?.updateExpertContact) throw new Error("Expertenkreis-Kontakte können in diesem Datendienst noch nicht aktualisiert werden.");
             const updated = await window.dataService.updateExpertContact(id, patch);
@@ -12921,7 +13349,7 @@
               contact.id === id ? sanitizeContact({ ...contact, ...updated }, index) : contact
             );
             contactHistoryCache.delete(id);
-            if (!options.silent) setStorageStatus("Kontakt über die geschützte API gespeichert");
+            if (!options.silent) setStorageStatus("Kontakt gespeichert");
           }
         } catch (error) {
           console.error("Kontaktfeld konnte nicht gespeichert werden.", error);
@@ -12960,6 +13388,9 @@
         moreActionsButton?.setAttribute("aria-expanded", "false");
         if (accountMenu) accountMenu.hidden = true;
         accountButton?.setAttribute("aria-expanded", "false");
+        savedViewsMenu.hidden = true;
+        savedViewsButton.setAttribute("aria-expanded", "false");
+        closeSavedViewEditor();
         if (viewSelectMenu) viewSelectMenu.hidden = true;
         viewSelectButton?.setAttribute("aria-expanded", "false");
         if (columnsMenu) columnsMenu.hidden = true;
@@ -12968,6 +13399,8 @@
         if (observationColumnsMenu) observationColumnsMenu.hidden = true;
         document.querySelector("[data-observation-columns-button]")?.setAttribute("aria-expanded", "false");
         closeHeaderFilterMenus();
+        formatFilterOrigin?.setAttribute("aria-expanded", "false");
+        formatFilterOrigin = null;
         filterPanel.hidden = true;
         filterPanelButton.setAttribute("aria-expanded", "false");
         document.querySelectorAll("[data-directory-filter-panel]").forEach((panel) => { panel.hidden = true; });
@@ -12988,7 +13421,10 @@
       }
 
       function setFilterPanelOpen(open) {
-        if (open) pendingFilterDraft = filterDraftFromSelection();
+        if (open) {
+          pendingFilterDraft = filterDraftFromSelection();
+          filterValueQuery.value = "";
+        }
         filterPanel.hidden = !open;
         filterPanelButton.setAttribute("aria-expanded", String(open));
         document.body.classList.toggle("mobile-filter-open", open && isMobileLayout());
@@ -13198,25 +13634,9 @@
       }
 
       function activityUserLabel(change = {}) {
-        return change.user?.displayName || ownerOptionLabel(change.changedBy || "") || "Unbekannter Nutzer";
-      }
-
-      function activityUserProfile(group = {}) {
-        const user = group.user || {};
-        return ownerProfileForValue(group.changedBy || user.id || user.displayName || user.display_name || user.email || user.initials);
-      }
-
-      function activityUserTeamLabel(group = {}) {
-        const profile = activityUserProfile(group);
-        const user = group.user || {};
-        const explicitTeam = String(profile?.team || user.team || "").trim();
-        const resolvedTeam = profile ? resolvedProfileTeam(profile) : resolvedProfileTeam(user);
-        if (resolvedTeam && resolvedTeam !== TEAM_UNASSIGNED_LABEL) return resolvedTeam;
-        return canonicalTeamName(explicitTeam) || explicitTeam || resolvedTeam || TEAM_UNASSIGNED_LABEL;
-      }
-
-      function activityUserAvatarMarkup(group = {}) {
-        return avatarMarkup(activityUserProfile(group) || group.user || {});
+        const person = change.actor || change.user || {};
+        const profile = ownerProfileForValue(person.id || change.changedBy || change.actorId || "");
+        return profile?.label || person.displayName || "Unbekannter Nutzer";
       }
 
       const activityDayFormat = new Intl.DateTimeFormat("de-DE", {
@@ -13285,32 +13705,20 @@
           consent: '<path d="M12 3l7 3v5c0 4.4-2.7 7.8-7 10-4.3-2.2-7-5.6-7-10V6z"/><path d="M8.5 12l2.2 2.2 4.8-5"/>',
           hospitation: '<rect x="3.5" y="5.5" width="17" height="15" rx="2"/><path d="M7.5 3v5M16.5 3v5M3.5 10h17M8 14h3M13 14h3"/>',
           format: '<circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2.8 20c.5-3.5 2.2-5.5 5.2-5.5s4.7 2 5.2 5.5M13 15.5c1-.9 2.2-1.3 3.7-1.3 2.7 0 4.2 1.8 4.5 4.8"/>',
+          note: '<path d="M20 13.8a3.2 3.2 0 0 1-3.2 3.2H9.4l-5.1 3 .8-4.4A3.2 3.2 0 0 1 3.5 13V6.7a3.2 3.2 0 0 1 3.2-3.2h10.1A3.2 3.2 0 0 1 20 6.7z"/><path d="M7.5 8.3h8.6M7.5 12h5.4"/>',
           note_document: '<path d="M6 3.5h8l4 4V20.5H6z"/><path d="M14 3.5v4h4M9 12h6M9 16h6"/>',
+          topic: '<path d="M3.5 4h8.4l8.2 8.2a1.7 1.7 0 0 1 0 2.4l-5.5 5.5a1.7 1.7 0 0 1-2.4 0l-8.7-8.7z"/><circle cx="8" cy="8" r="1.2"/>',
           unknown: '<circle cx="12" cy="12" r="9"/><path d="M9.7 9a2.5 2.5 0 0 1 4.8 1c0 2-2.5 2.2-2.5 4M12 18h.01"/>'
         };
         return `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths[categoryKey] || paths.unknown}</svg>`;
       }
 
-      function activityCategoryBadgeMarkup(semantic = {}) {
-        const category = activityCategoryDefinition(semantic.categoryKey);
-        return `<span class="activity-category-badge">${escapeHtml(category.label)}</span>`;
-      }
-
-      function activityObjectContextMarkup(semantic = {}, { namedOnly = false } = {}) {
-        const object = semantic.object || {};
-        if (!object.type || object.type === "contact" || (namedOnly && !object.label)) return "";
-        const typeLabels = {
-          organization: "Organisation",
-          hospitation: "Hospitation",
-          format: "Format",
-          format_invitation: "Formateinladung",
-          format_participation: "Formatteilnahme",
-          note: "Notiz",
-          document: "Dokument"
-        };
-        const typeLabel = typeLabels[object.type] || "Datensatz";
-        const objectLabel = object.label || object.id || "";
-        return `<span class="activity-object-context"><span>${escapeHtml(typeLabel)}</span>${objectLabel ? `<strong>${escapeHtml(objectLabel)}</strong>` : ""}</span>`;
+      function contactActivityMark(categoryKey) {
+        if (["topic", "note", "note_document", "consent"].includes(categoryKey)) {
+          return `<span class="contact-activity-mark contact-activity-pictogram" data-activity-icon="${categoryKey}" aria-hidden="true">${activityCategoryIcon(categoryKey)}</span>`;
+        }
+        const context = { hospitation: "hospitations", format: "formats" }[categoryKey] || "contacts";
+        return `<img class="contact-activity-mark" src="${escapeHtml(notificationCompassMark(context))}" alt="" />`;
       }
 
       function activityVisibleChanges(group = {}) {
@@ -13329,53 +13737,178 @@
         year: "numeric"
       });
 
-      function activityDetailFactMarkup(label, value, icon, className = "") {
-        return `
-          <div class="activity-detail-fact ${className}">
-            <dt><span class="activity-detail-fact-icon" aria-hidden="true">${icon}</span>${label}</dt>
-            <dd>${value}</dd>
-          </div>
-        `;
-      }
-
-      function activityDetailTimeMarkup(value = "", scope = "contact") {
+      function activityDetailTimeMarkup(value = "", { clockOnly = false } = {}) {
         const parsed = new Date(value);
-        if (Number.isNaN(parsed.getTime())) return "";
-        const dateLabel = (scope === "global" ? activityDateFormat : activityDayFormat).format(parsed);
+        if (!value || Number.isNaN(parsed.getTime())) return "";
+        const dateLabel = activityDateFormat.format(parsed);
         const timeLabel = activityClockFormat.format(parsed);
-        const icon = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3.5 2"></path>
-        </svg>`;
-        const time = `<time datetime="${escapeHtml(value)}">
-          <span class="activity-detail-date">${escapeHtml(dateLabel)}</span>
+        return `<time datetime="${escapeHtml(value)}" aria-label="${escapeHtml(dateLabel)} um ${escapeHtml(timeLabel)} Uhr">
+          ${clockOnly ? "" : `<span class="activity-detail-date">${escapeHtml(dateLabel)}</span>`}
           <span class="activity-detail-clock">${escapeHtml(timeLabel)} Uhr</span>
         </time>`;
-        if (scope === "global") return activityDetailFactMarkup("Zeitpunkt", time, icon, "activity-detail-time");
-        return `
-          <span class="activity-detail-meta-item activity-detail-time">
-            <span class="activity-detail-time-icon" aria-hidden="true">${icon}</span>
-            <span class="activity-detail-time-copy">
-              <span class="history-value-label">Zeitpunkt</span>
-              ${time}
-            </span>
-          </span>
-        `;
       }
 
-      function activityChangesMarkup(changes = []) {
-        if (!changes.length) return "";
-        return `<div class="history-change-list">
-          ${changes.map((change) => `
-            <div class="history-change">
-              <div class="history-field">${escapeHtml(historyFieldLabel(change.fieldName))}</div>
-              <div class="history-values">
-                <span class="history-value history-value--old"><span class="history-value-label">Vorher</span>${escapeHtml(formatHistoryValue(change.fieldName, change.oldValue))}</span>
-                <span class="history-arrow" aria-hidden="true">→</span>
-                <span class="history-value history-value--new"><span class="history-value-label">Nachher</span>${escapeHtml(formatHistoryValue(change.fieldName, change.newValue))}</span>
-              </div>
-            </div>
-          `).join("")}
-        </div>`;
+      const historyListFormat = new Intl.ListFormat("de", { type: "conjunction" });
+
+      function activityComparisonMarkup(rows) {
+        if (!rows.length) return "";
+        const cell = (value, empty) => value ? escapeHtml(value) : `<span class="activity-empty-value">${escapeHtml(empty)}</span>`;
+        return `<table class="activity-field-comparison" aria-label="Geänderte Angaben">
+          <colgroup><col class="activity-field-name"><col><col></colgroup>
+          <thead><tr><th scope="col">Angabe</th><th scope="col">Vorher</th><th scope="col">Nachher</th></tr></thead>
+          <tbody>${rows.map(({ label, previous, current, previousEmpty = "Ohne Angabe", currentEmpty = "Ohne Angabe" }) =>
+            `<tr><th scope="row">${escapeHtml(label)}</th><td>${cell(previous, previousEmpty)}</td><td>${cell(current, currentEmpty)}</td></tr>`
+          ).join("")}</tbody></table>`;
+      }
+
+      function contactActivityDetailMarkup(group, changes) {
+        const summaries = [];
+        const fields = new Map();
+        const comparisons = new Map();
+        const actor = activityUserLabel(group);
+        const list = values => historyListFormat.format(values);
+        const owners = window.ActivityModel.ownershipDifference(changes);
+        const ownerName = value => ownerProfileForValue(value)?.label
+          || (/^(?:[0-9a-f]{8}-|demo-profile-)/i.test(value) ? "ein unbekanntes Profil" : value);
+        if (owners?.added.length) summaries.push(`${actor} hat ${list(owners.added.map(ownerName))} als Owner hinzugefügt.`);
+        if (owners?.removed.length) summaries.push(`${actor} hat ${list(owners.removed.map(ownerName))} als Owner entfernt.`);
+
+        function addField(label, value) {
+          if (!value) return;
+          fields.set(JSON.stringify([label, value]), { label, value });
+        }
+        if (group.categoryKey === "hospitation" || group.categoryKey === "format") {
+          const referenceLabels = { hospitation: "Hospitation", hospitation_observation: "Beobachtung", organization: "Einrichtung", format: "Format", format_invitation: "Einladung", format_participation: "Teilnahme" };
+          const seen = new Set();
+          const object = group.object || {};
+          const syntheticVisit = group.metadata?.synthetic && object.type === "hospitation";
+          for (const ref of [object, ...(group.references || [])]) {
+            const value = String(ref.label || "").trim();
+            if (!referenceLabels[ref.type] || !value || value === ref.id || seen.has(value)) continue;
+            seen.add(value);
+            let label = referenceLabels[ref.type];
+            // The demo records the host's name on the visit and its goal in the visit reference.
+            if (syntheticVisit && ref.type === "hospitation" && ref.id === object.id) {
+              if (value !== object.label && group.eventKey === "hospitation.documented") continue;
+              label = value === object.label ? "Einrichtung" : "Ziel der Hospitation";
+            }
+            if (value.toLocaleLowerCase("de") !== label.toLocaleLowerCase("de")) addField(label, value);
+          }
+          if (group.categoryKey === "format") {
+            const participation = { add: "Person hinzugefügt", batch_add: "Personen hinzugefügt", import: "Personen importiert",
+              update: "Beteiligung bearbeitet", remove: "Person entfernt" }[group.details?.participantAction];
+            if (participation) addField("Beteiligung", participation);
+            const changedFields = Array.isArray(group.details?.changedFields) ? group.details.changedFields : [];
+            const fieldLabels = changedFields.filter(field => !changes.some(change => change.fieldName === field))
+              .map(historyFieldLabel).filter(label => label !== "Weiteres Feld");
+            if (fieldLabels.length) addField("Geänderte Angaben", list([...new Set(fieldLabels)]));
+          }
+          if (group.details?.action === "observations.sync" && Number.isInteger(group.details.activeCount)) {
+            addField("Dokumentierte Beobachtungen", String(group.details.activeCount));
+          }
+        }
+        if (group.originKey === "data_import" && group.eventKey === "contact.created") {
+          summaries.push("Der Kontakt wurde beim Datenimport angelegt.");
+        }
+        for (const change of changes) {
+          const field = change.fieldName;
+          if (["owner_ids", "owner", "owner_id", "created_at", "created_by"].includes(field)) continue;
+          if (change.oldValue === change.newValue || (field === "status" && (change.oldValue === "Ausgangswert" || change.newValue === "Aktualisierter Wert"))) continue;
+          if (["topics", "themes"].includes(field)) {
+            const oldThemes = window.ActivityModel.parseValueList(change.oldValue);
+            const newThemes = window.ActivityModel.parseValueList(change.newValue);
+            const added = newThemes.filter(theme => !oldThemes.includes(theme));
+            const removed = oldThemes.filter(theme => !newThemes.includes(theme));
+            if (added.length) addField("Themen hinzugefügt", list(added));
+            if (removed.length) addField("Themen entfernt", list(removed));
+            continue;
+          }
+          const label = field === "status" && group.categoryKey === "hospitation" ? "Stand der Hospitation" : historyFieldLabel(field);
+          if (label === "Weiteres Feld") continue;
+          const hasOld = change.oldValue != null && String(change.oldValue).trim() !== "";
+          const hasNew = change.newValue != null && String(change.newValue).trim() !== "";
+          if (!hasOld && !hasNew) continue;
+          const action = !hasNew ? "Entfernt" : hasOld ? "Geändert" : "Hinzugefügt";
+          if (/^(?:image(?:_|$)|latitude$|longitude$|lat$|lon$)/.test(field)) {
+            addField(field.startsWith("image") ? "Profilbild" : "Standort", "Aktualisiert");
+            continue;
+          }
+          if (/^(?:email|phone|linkedin|website|source|sources|notes?|description|organization_id)$|(?:_note|_recorded_by)$/.test(field)) {
+            if (field === "organization_id" && changes.some(item => item.fieldName === "organization")) continue;
+            addField(label, action);
+            continue;
+          }
+          const displayValue = value => {
+            if (field === "scheduled_on") return formatDateLabel(value);
+            if (["starts_at", "ends_at"].includes(field)) return formatDateTimeLabel(value);
+            return formatHistoryValue(field, value);
+          };
+          const current = hasNew ? displayValue(change.newValue) : "";
+          const previous = hasOld ? displayValue(change.oldValue) : "";
+          if (previous !== current) comparisons.set(JSON.stringify([label, previous, current]), { label, previous, current });
+        }
+        if (group.categoryKey === "format" && !changes.some(change => ["invitation_status", "status"].includes(change.fieldName))) {
+          const state = {
+            "format.invitation.created": "Eingeladen", "format.invitation.accepted": "Zugesagt",
+            "format.invitation.declined": "Abgesagt", "format.participation.recorded": "Teilgenommen",
+            "format.participation.cancelled": "Abgesagt"
+          }[group.eventKey];
+          if (state) comparisons.set("participation", { label: "Beteiligungsstatus", current: state,
+            previousEmpty: group.eventKey === "format.invitation.created" ? "Keine Einladung" : "Nicht protokolliert" });
+        }
+        const rows = [...fields.values()].map(({ label, value }) =>
+          `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`
+        ).join("");
+        return summaries.map(note => `<p class="activity-description">${escapeHtml(note)}</p>`).join("")
+          + (rows ? `<dl class="contact-activity-facts" aria-label="Angaben zur Aktivität">${rows}</dl>` : "")
+          + activityComparisonMarkup([...comparisons.values()]);
+      }
+
+      function activityNoteDocument(group) {
+        const refs = [group.object, ...(group.references || [])];
+        const contactId = group.contactId || refs.find(ref => ref?.type === "contact")?.id || "";
+        const noteId = refs.find(ref => ref?.id && ["note", "contact_note"].includes(ref.type))?.id || "";
+        return `<section class="activity-note-document" aria-label="Notizdokument"
+          data-activity-note-id="${escapeHtml(noteId)}" data-note-contact="${escapeHtml(contactId)}" data-note-event="${escapeHtml(group.eventKey)}">
+          <header>${activityCategoryIcon("note_document")}<strong>${group.eventKey === "email.documented" ? "Dokumentierte E-Mail" : "Gesprächsnotiz"}</strong></header>
+          <div data-activity-note-content aria-live="polite"></div></section>`;
+      }
+
+      async function loadActivityNoteDocument(documentPanel, group) {
+        const output = documentPanel.querySelector("[data-activity-note-content]");
+        const { activityNoteId: noteId, noteContact: contactId } = documentPanel.dataset;
+        if (group.eventKey === "note.deleted") {
+          output.innerHTML = activityComparisonMarkup([{ label: "Notiz", previous: "Vorhanden", current: "Gelöscht" }]);
+          return;
+        }
+        if (!noteId || !contactId) {
+          output.textContent = "Dieser Eintrag verweist auf keine einzelne Notiz.";
+          return;
+        }
+        const pending = document.createElement("p");
+        pending.textContent = "Notiz wird geladen …";
+        output.replaceChildren(pending);
+        try {
+          // Read on expansion under the current profile. Removed notes stay removed in the activity feed, too.
+          const notes = await window.dataService.loadContactNotes(contactId);
+          if (!pending.isConnected) return;
+          const note = notes.find(item => item.id === noteId && item.contactId === contactId);
+          if (!note) {
+            pending.textContent = "Diese Notiz ist nicht mehr verfügbar.";
+            return;
+          }
+          const snapshot = activityVisibleChanges(group).find(change => ["body", "text", "notes", "note"].includes(change.fieldName)
+            && typeof change.newValue === "string" && change.oldValue !== change.newValue);
+          const original = group.eventKey === "note.created" && note.createdAt && note.createdAt === note.updatedAt;
+          if (snapshot || original) {
+            output.innerHTML = activityComparisonMarkup([{ label: "Notiztext", previous: snapshot?.oldValue,
+              current: snapshot ? snapshot.newValue : note.text, previousEmpty: group.eventKey === "note.created" ? "Keine Notiz" : "Ohne Angabe" }]);
+          } else {
+            output.innerHTML = `<p class="activity-note-version">Aktueller Notiztext</p><p class="activity-note-text">${escapeHtml(note.text)}</p>`;
+          }
+        } catch {
+          if (pending.isConnected) pending.textContent = "Die Notiz ist derzeit nicht verfügbar.";
+        }
       }
 
       function activityRowMarkup(group, { scope = "global" } = {}) {
@@ -13383,86 +13916,44 @@
         const representative = group.changes?.[0] || group;
         const actionKey = semantic.kind || historyActionKey(representative);
         const contact = activityContact(representative);
-        const visibleChanges = activityVisibleChanges(group);
+        const visibleChanges = activityVisibleChanges(group).filter(change =>
+          JSON.stringify(change.oldValue ?? "") !== JSON.stringify(change.newValue ?? ""));
+        const topicUpdate = semantic.categoryKey === "master_data" && visibleChanges.length > 0
+          && visibleChanges.every(change => ["topic", "topics", "themes"].includes(change.fieldName));
         const detailsId = activityDetailsId(group, scope);
         const occurredAt = semantic.occurredAt || group.changedAt || "";
-        const originLabel = semantic.origin?.label || window.ActivityModel?.origins?.[semantic.originKey]?.label || "";
-        const showOrigin = semantic.originKey && !["manual", "legacy"].includes(semantic.originKey) && originLabel;
-        const eventTitle = escapeHtml(semantic.title || "Aktivität");
+        const observationTitle = semantic.eventKey === "hospitation.updated" && semantic.object?.type === "hospitation_observation"
+          ? (semantic.details?.action === "observation.append" ? "Beobachtung dokumentiert" : "Beobachtung aktualisiert") : "";
+        const eventTitle = escapeHtml(topicUpdate ? "Themen aktualisiert" : observationTitle || semantic.title || "Aktivität");
         const contactName = contact.id && contact.name === contact.id ? "Kontakt" : contact.displayName || contact.name;
-        const contactAvatar = { ...contact, initials: contactName === "Kontakt" ? "K" : contact.initials || initialsFromLabel(contactName) };
         const hasContact = Boolean(contact.id || contactName !== "Kontakt");
-        const objectContext = activityObjectContextMarkup(semantic, { namedOnly: scope === "global" });
-        const actorAvatar = `<span class="activity-actor-avatar" aria-hidden="true">${activityUserAvatarMarkup(group)}</span>`;
-        const actorCopy = `<span class="activity-actor-copy">
-          <span class="activity-actor-name">${escapeHtml(activityUserLabel(group))}</span>
-          <span class="activity-actor-team">${escapeHtml(activityUserTeamLabel(group))}</span>
-        </span>`;
-        const actorMarkup = `<span class="activity-actor-cell">${actorAvatar}${actorCopy}</span>`;
+        const global = scope === "global";
+        const subject = hasContact ? contactName : semantic.object?.label;
+        const byline = escapeHtml(activityUserLabel(group));
         const categoryLabel = escapeHtml(activityCategoryDefinition(semantic.categoryKey).label);
-        const categoryIconMarkup = `<span class="activity-category-icon" title="${categoryLabel}" aria-hidden="true">${activityCategoryIcon(semantic.categoryKey)}</span>`;
-        const timeMarkup = activityDetailTimeMarkup(occurredAt, scope);
-        const originMarkup = showOrigin ? `
-          <span class="activity-detail-meta-item activity-origin"><span class="history-value-label">Herkunft</span><span>${escapeHtml(originLabel)}</span></span>
-        ` : "";
-        const detailMetaMarkup = `<div class="activity-detail-meta">${timeMarkup}${originMarkup}</div>`;
-        const changesMarkup = activityChangesMarkup(visibleChanges);
-        const hasDetails = Boolean(occurredAt || showOrigin || visibleChanges.length);
-        const detailsButtonMarkup = `
-          <div class="activity-entry-side">
-            <button class="activity-details-toggle" type="button" data-activity-details-toggle="${escapeHtml(detailsId)}" aria-expanded="false" aria-controls="${escapeHtml(detailsId)}" aria-label="Details zu ${escapeHtml(semantic.title || "dieser Aktivität")} anzeigen" ${hasDetails ? "" : "disabled"}>Details</button>
-          </div>
-        `;
-        const globalHeadMarkup = `
-          <button class="activity-entry-head activity-details-toggle" type="button" data-activity-details-toggle="${escapeHtml(detailsId)}" aria-expanded="false" aria-controls="${escapeHtml(detailsId)}" aria-label="Details zu ${eventTitle}${hasContact ? ` für ${escapeHtml(contactName)}` : ""}">
-            ${categoryIconMarkup}
-            <span class="activity-row-heading">
-              <strong class="activity-title">${eventTitle}</strong>
-              ${hasContact ? `<span class="activity-row-mobile-contact">${escapeHtml(contactName)}</span>` : ""}
-            </span>
-            <span class="activity-row-contact">
-              ${hasContact ? `
-                <span class="activity-row-contact-avatar" aria-hidden="true">${contactAvatarMarkup(contactAvatar, "sm")}</span>
-                <span class="activity-contact-name">${escapeHtml(contactName)}</span>
-              ` : ""}
-            </span>
-            <span class="activity-row-detail-label">
-              <span>Details</span>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
-            </span>
-          </button>
-        `;
-        const referenceIcon = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13.5a3.5 3.5 0 0 0 5 .4l4-4a3.5 3.5 0 0 0-5-5l-2 2m2 3.6a3.5 3.5 0 0 0-5-.4l-4 4a3.5 3.5 0 0 0 5 5l2-2"></path></svg>`;
-        const globalDetailsMarkup = `
-          ${visibleChanges.length ? `
-            <section class="activity-detail-changes">
-              <h4 class="activity-change-heading">Geänderte Felder</h4>
-              ${changesMarkup}
-            </section>
-          ` : ""}
-          <dl class="activity-detail-meta" aria-label="Zum Vorgang">
-            ${activityDetailFactMarkup("Bearbeitet von", actorCopy, activityCategoryIcon("ownership"))}
-            ${timeMarkup}
-            ${objectContext ? activityDetailFactMarkup("Bezug", objectContext, referenceIcon, "activity-detail-reference") : ""}
-          </dl>
-        `;
-        const contactHeadMarkup = `
-          ${categoryIconMarkup}
-          <div class="activity-head-main">
-            <div class="activity-title-row">
-              <strong class="activity-title">${escapeHtml(semantic.title || "Aktivität")}</strong>
-              ${activityCategoryBadgeMarkup(semantic)}
-            </div>
-            ${objectContext ? `<div class="activity-context-row">${objectContext}</div>` : ""}
-            <div class="activity-meta-row">${actorMarkup}</div>
-          </div>
-          ${detailsButtonMarkup}
-        `;
+        const isNote = /^(?:note\.|email\.documented$)/.test(semantic.eventKey);
+        const icon = contactActivityMark(isNote ? "note" : topicUpdate ? "topic" : semantic.categoryKey);
+        const details = isNote ? activityNoteDocument(semantic) : contactActivityDetailMarkup(group, visibleChanges);
+        const time = activityDetailTimeMarkup(occurredAt, { clockOnly: global }) || '<span class="activity-time-empty">Zeitpunkt offen</span>';
+        const event = `<strong class="activity-title">${eventTitle}</strong><span class="activity-actor-name">${byline}</span>`;
+        const actions = details ? `<button class="activity-details-toggle" type="button" data-activity-details-toggle="${escapeHtml(detailsId)}" aria-expanded="false" aria-controls="${escapeHtml(detailsId)}" aria-label="Details zu ${eventTitle}">Details</button>` : "";
+        const contactHead = `<div class="activity-entry-head">${time}${icon}<div class="activity-head-main">${event}</div>
+          ${actions ? `<div class="activity-entry-side">${actions}</div>` : ""}</div>`;
+        const listHead = `<div class="activity-entry-head">
+          ${time}
+          <span class="activity-category-icon" title="${categoryLabel}" aria-hidden="true">${icon}</span>
+          <span class="activity-row-heading">${event}</span>
+          <span class="activity-row-contact">
+            ${hasContact ? `<span class="activity-row-contact-avatar" aria-hidden="true">${contactAvatarMarkup({ ...contact, name: contactName, displayName: contactName }, "sm")}</span>` : ""}
+            ${subject ? `<span class="activity-contact-name">${escapeHtml(subject)}</span>` : ""}
+          </span>
+          ${actions ? `<span class="activity-entry-side">${actions}</span>` : ""}
+        </div>`;
         return `
-          <article class="activity-item activity-row activity-item--${escapeHtml(actionKey)} ${scope === "contact" ? "history-item activity-item--profile" : ""}" ${activitySemanticDataAttributes(semantic)}>
+          <article class="activity-item activity-row activity-item--${escapeHtml(actionKey)} ${global ? "" : "history-item activity-item--profile"}" ${activitySemanticDataAttributes(semantic)}>
             <div class="activity-entry">
-              ${scope === "global" ? globalHeadMarkup : `<div class="activity-entry-head">${contactHeadMarkup}</div>`}
-              ${scope === "global" || hasDetails ? `<div class="activity-detail-panel" id="${escapeHtml(detailsId)}" hidden>${scope === "global" ? globalDetailsMarkup : detailMetaMarkup + changesMarkup}</div>` : ""}
+              ${global ? listHead : contactHead}
+              ${details ? `<div class="activity-detail-panel" id="${escapeHtml(detailsId)}" hidden>${details}</div>` : ""}
             </div>
           </article>
         `;
@@ -13472,13 +13963,22 @@
         return activityRowMarkup(group, { scope: "global" });
       }
 
-      function toggleActivityDetails(button) {
-        const panelId = button?.dataset?.activityDetailsToggle || "";
-        const panel = panelId ? document.getElementById(panelId) : null;
-        if (!panel) return;
-        const expanded = button.getAttribute("aria-expanded") === "true";
-        button.setAttribute("aria-expanded", String(!expanded));
-        panel.hidden = expanded;
+      function bindActivityDetails(root, groups, scope) {
+        const entries = new Map(groups.map(group => [activityDetailsId(group, scope), group]));
+        for (const button of root.querySelectorAll("[data-activity-details-toggle]")) {
+          const group = entries.get(button.dataset.activityDetailsToggle);
+          const panel = button.closest(".activity-entry").querySelector(".activity-detail-panel");
+          button.addEventListener("click", () => {
+            const expanded = button.getAttribute("aria-expanded") === "true";
+            button.setAttribute("aria-expanded", String(!expanded));
+            panel.hidden = expanded;
+            const note = panel.querySelector(".activity-note-document");
+            if (note && group) {
+              if (expanded) note.querySelector("[data-activity-note-content]").replaceChildren();
+              else loadActivityNoteDocument(note, group);
+            }
+          });
+        }
       }
 
       function renderActivityUserFilter() {
@@ -13491,7 +13991,7 @@
         const users = [...new Map([...profileUsers, ...feedUsers].map((user) => [user.value, user]))].map(([, user]) => user)
           .sort((left, right) => left.label.localeCompare(right.label, "de"));
         activityUserFilter.innerHTML = [
-          `<option value="all">Alle Nutzer</option>`,
+          `<option value="all">Alle Owner</option>`,
           ...users.map((user) => `<option value="${escapeHtml(user.value)}">${escapeHtml(user.label)}</option>`)
         ].join("");
         activityUserFilter.value = users.some((user) => user.value === activeValue) ? activeValue : "all";
@@ -13594,14 +14094,14 @@
         const groups = groupHistoryChanges(activities);
         const dayGroups = groupActivitiesByDay(groups);
         if (!activities.length) {
-          activitiesList.innerHTML = `<div class="history-empty">Noch keine Aktivitäten vorhanden. Neue Stammdaten-, Einwilligungs-, Hospitations-, Format- oder Dokumentereignisse erscheinen hier chronologisch.</div>`;
+          activitiesList.innerHTML = `<div class="history-empty">Keine Aktivitäten für diese Auswahl.</div>`;
         } else if (!dayGroups.length) {
           activitiesList.innerHTML = `<div class="history-empty">Für diese Auswahl gibt es noch keine Einträge.</div>`;
         } else {
           activitiesList.innerHTML = dayGroups
             .map((day) => `
               <section class="activity-day-group" aria-label="${escapeHtml(day.label)}">
-                <h3 class="activity-day-label">${activityCategoryIcon("hospitation")}${escapeHtml(day.label)}</h3>
+                <h3 class="activity-day-label">${escapeHtml(day.label)}</h3>
                 <div class="activity-feed">
                   ${day.groups.map(activityGroupMarkup).join("")}
                 </div>
@@ -13609,6 +14109,7 @@
             `)
             .join("");
         }
+        bindActivityDetails(activitiesList, groups, "global");
         if (activitiesMeta) {
           activitiesMeta.textContent = activitiesLoading
             ? `${activities.length} ${activities.length === 1 ? "Aktivität" : "Aktivitäten"} geladen...`
@@ -13620,7 +14121,7 @@
       }
 
       function productNotifications() {
-        return appVersionHistory.map((release, index) => {
+        return appVersionHistory.map((release) => {
           const version = String(release.version || "");
           if (productNotificationBaselineVersions.has(version)) return null;
           const id = `product-feature-${version}`;
@@ -13633,9 +14134,9 @@
             context: "product",
             title: release.title || `Version ${version}`,
             body: release.summary || "",
-            route: "#profile-about",
+            route: "#profile-changelog",
             payload: { version, items: release.items || [] },
-            occurredAt: new Date(Date.now() - index * 1000).toISOString(),
+            releaseDate: release.date,
             createdAt: "",
             readAt: new Date(0).toISOString(),
             unread: false
@@ -13654,9 +14155,9 @@
       }
 
       function combinedNotificationItems(remoteItems = []) {
-        const allItems = activeNotificationFilter === "product" ? productNotifications() : remoteItems;
+        if (activeNotificationFilter === "product") return productNotifications();
         return sortNotificationItems(
-          allItems.filter((item, index, array) => array.findIndex((candidate) => candidate.id === item.id) === index)
+          remoteItems.filter((item, index, array) => array.findIndex((candidate) => candidate.id === item.id) === index)
         );
       }
 
@@ -13749,8 +14250,10 @@
       }
 
       async function loadNotifications({ reset = false } = {}) {
-        if (notificationsLoading) return;
         const key = notificationRequestKey();
+        if (pendingNotificationRequest && (!reset || pendingNotificationRequest.key === key)) return;
+        const request = { key };
+        pendingNotificationRequest = request;
         const offset = reset ? 0 : notificationsNextOffset;
         notificationsLoading = true;
         if (reset) {
@@ -13764,7 +14267,7 @@
           const remotePayload = activeNotificationFilter === "product" || !window.dataService?.loadNotifications
             ? { items: [], nextOffset: 0, hasMore: false }
             : await window.dataService.loadNotifications(notificationFilterOptions(offset));
-          if (key !== notificationRequestKey()) return;
+          if (request !== pendingNotificationRequest || key !== notificationRequestKey()) return;
           const remoteItems = Array.isArray(remotePayload?.items) ? remotePayload.items : [];
           const nextRemoteItems = reset ? remoteItems : [...notifications.filter((item) => item.context !== "product"), ...remoteItems];
           notifications = combinedNotificationItems(nextRemoteItems);
@@ -13776,23 +14279,17 @@
           await refreshNotificationSummary();
         } catch (error) {
           console.error("Benachrichtigungen konnten nicht geladen werden.", error);
-          if (key === notificationRequestKey()) {
+          if (request === pendingNotificationRequest && key === notificationRequestKey()) {
             notificationsLoaded = true;
             notificationsLoading = false;
             renderNotificationsError();
           }
         } finally {
-          notificationsLoading = false;
+          if (request === pendingNotificationRequest) {
+            pendingNotificationRequest = null;
+            notificationsLoading = false;
+          }
         }
-      }
-
-      function notificationIconMarkup(context = "") {
-        if (context === "contacts") return `<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"></path><circle cx="9.5" cy="7" r="4"></circle><path d="M20 8v6"></path><path d="M23 11h-6"></path></svg>`;
-        if (context === "organizations") return `<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M3 21h18"></path><path d="M5 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16"></path><path d="M19 21v-9a2 2 0 0 0-2-2h-1"></path></svg>`;
-        if (context === "hospitations") return `<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4"></path><path d="M8 3v4"></path><path d="M3 11h18"></path><path d="m9 16 2 2 4-4"></path></svg>`;
-        if (context === "formats") return `<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M8 2v4"></path><path d="M16 2v4"></path><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M3 10h18"></path></svg>`;
-        if (context === "team") return `<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path></svg>`;
-        return `<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M12 3v6"></path><path d="M12 15v6"></path><path d="M4.2 7.2l4.2 4.2"></path><path d="m15.6 12.6 4.2 4.2"></path><path d="M3 12h6"></path><path d="M15 12h6"></path></svg>`;
       }
 
       function notificationDetailsId(notification = {}) {
@@ -13819,6 +14316,7 @@
           organizations: "../../public/brand/versorgungs-kompass/mark.svg",
           hospitations: "../../public/brand/modules/hospitation/mark.svg",
           formats: "../../public/brand/modules/formate/mark.svg",
+          stakeholder: "../../public/brand/modules/stakeholder/mark.svg",
           team: "../../public/brand/mitmachen/mark.svg",
           product: "../../public/brand/mitmachen/mark.svg"
         })[String(context || "").trim().toLowerCase()] || "../../public/brand/mitmachen/mark.svg";
@@ -13834,7 +14332,7 @@
         const isProductInformation = notification.context === "product";
         const statusLabel = isProductInformation ? "Information" : notification.unread ? "Ungelesen" : "Gelesen";
         const statusTone = isProductInformation ? "is-info" : notification.unread ? "is-unread" : "is-read";
-        const dateLabel = formatDateLabel(occurredAt) || "Datum offen";
+        const dateLabel = notification.releaseDate || formatDateLabel(occurredAt) || "Datum offen";
         const toggleLabel = `${title}. Kategorie: ${categoryLabel}. Datum: ${dateLabel}. Status: ${statusLabel}`;
         return `
           <article class="notification-item ${notification.unread ? "is-unread" : ""}${expanded ? " is-expanded" : ""}" data-notification-id="${escapeHtml(notification.id)}">
@@ -13981,7 +14479,7 @@
         const contextMarkup = notificationPreviewContextMarkup(context);
         return `
           <button class="notification-preview-item ${notification.unread ? "is-unread" : ""}" type="button" data-open-notification="${escapeHtml(notification.id)}">
-            <span class="notification-item__icon notification-preview-item__icon--${context.iconTone}" aria-hidden="true">${notificationIconMarkup(notification.context)}</span>
+            <span class="notification-item__icon notification-preview-item__icon--${context.iconTone}" aria-hidden="true"><img class="notification-item__compass-mark" src="${escapeHtml(notificationCompassMark(notification.context))}" alt="" /></span>
             <span class="notification-preview-item__copy">
               <span class="notification-preview-item__title">${escapeHtml(notification.title || "Benachrichtigung")}</span>
               <span class="notification-preview-item__meta">
@@ -14117,7 +14615,7 @@
         syncNotificationFilterSelect();
         const heading = document.getElementById("notifications-heading");
         if (heading) heading.textContent = ({
-          unread: "Alle Benachrichtigungen", all: "Alle Benachrichtigungen",
+          unread: "Ungelesene Benachrichtigungen", all: "Alle Benachrichtigungen",
           contacts: "Kontakte", organizations: "Organisationen", hospitations: "Hospitationen",
           formats: "Formate", team: "Team", product: "Produkt"
         })[activeNotificationFilter] || "Alle Benachrichtigungen";
@@ -14136,8 +14634,13 @@
           notificationsList.innerHTML = notifications.map(notificationItemMarkup).join("");
         }
         if (notificationsMeta) {
-          const unread = notifications.filter((item) => item.unread).length;
-          notificationsMeta.innerHTML = `<span>Angezeigt <strong data-notifications-total>${notifications.length}</strong></span><span>Ungelesen <strong data-notifications-unread>${unread}</strong></span>`;
+          const shown = `<span>Angezeigt <strong data-notifications-total>${notifications.length}</strong></span>`;
+          if (activeNotificationFilter === "unread") {
+            notificationsMeta.innerHTML = notificationsHasMore ? shown : "";
+          } else {
+            const unread = notifications.filter((item) => item.unread).length;
+            notificationsMeta.innerHTML = `${shown}<span>Ungelesen <strong data-notifications-unread>${unread}</strong></span>`;
+          }
         }
         if (notificationsMarkAllRead) {
           notificationsMarkAllRead.hidden = !notifications.length || activeNotificationFilter === "product";
@@ -14171,8 +14674,9 @@
         if (!unread.length) return;
         const remoteIds = unread.map((item) => item.id);
         if (remoteIds.length && window.dataService?.markNotificationsRead) await window.dataService.markNotificationsRead(remoteIds);
-        notifications = notifications.map((item) => ({ ...item, readAt: item.readAt || new Date().toISOString(), unread: false }));
-        notificationPreviewItems = [];
+        const marked = new Set(remoteIds);
+        notifications = notifications.map(item => marked.has(item.id) ? { ...item, readAt: item.readAt || new Date().toISOString(), unread: false } : item);
+        notificationPreviewItems = notificationPreviewItems.filter(item => !marked.has(item.id));
         await refreshNotificationSummary();
         if (activeNotificationFilter === "unread") {
           notificationsLoaded = false;
@@ -14188,7 +14692,7 @@
         closeNotificationPopover();
         await markNotificationRead(notification);
         if (notification.context === "product") {
-          openProfileTab("about");
+          openProfileTab("changelog");
           return;
         }
         if (notification.entityType === "contact" && notification.entityId) {
@@ -14203,11 +14707,7 @@
           return;
         }
         if ((notification.entityType === "format" || notification.entityType === "format_participant") && notification.entityId) {
-          activeFormatId = notification.entityId;
-          formatDetailExpanded = true;
-          setActiveView("formats");
-          updateRouteHash("formats");
-          updateView();
+          openFormatPage(notification.entityId, notification.entityType === "format_participant" ? "participants" : "overview");
           return;
         }
         if (notification.entityType === "hospitation" && notification.entityId) {
@@ -14264,7 +14764,10 @@
       function hitCountLabel(items) {
         if (isDuplicateMode()) return `${items.length} von ${expertMatchCandidatesByType(activeDuplicateLinkType()).length} Dubletten`;
         if (activeView === "politics") return `${items.length} von ${politicsCommittee.members.length} Mitgliedern`;
-        if (activeView === "organizations") return `${items.length} von ${organizations.length} Organisationen`;
+        if (activeView === "organizations") {
+          if (items.length === organizations.length) return items.length === 1 ? "1 Organisation" : `${items.length} Organisationen`;
+          return `${items.length} von ${organizations.length} Organisationen`;
+        }
         if (activeView === "experts") {
           if (activeExpertMode === "organizations") return `${items.length} von ${expertOrganizations.length} Organisationen`;
           return `${items.length} von ${activeExpertContactsTotal()} Kontakten`;
@@ -14278,12 +14781,19 @@
           const config = stakeholderTypeConfig();
           return `${items.length} von ${activeStakeholderOrganizationsTotal()} ${config.organizationPlural}`;
         }
-        if (activeView === "formats") return `${items.length} von ${formats.length} Formaten`;
+        if (activeView === "formats") {
+          const total = formats.filter(format => formatSection === "archive" ? formatIsArchived(format)
+            : formatSection === "invitations" ? ["Planung", "Aktiv"].includes(format.status) : !formatIsArchived(format)).length;
+          return items.length === total ? `${total} ${total === 1 ? "Format" : "Formate"}`
+            : `${items.length} von ${total} ${total === 1 ? "Format" : "Formaten"}`;
+        }
         if (activeView === "hospitations") return `${items.length} von ${hospitations.length} Hospitationen`;
         if (activeView === "framework") return "Framework";
         if (activeView === "questionnaire") return "Fragebogen";
         if (activeView === "activities") return `${activities.length} Aktivitäten`;
-        return `${items.length} von ${activeContactsTotal()} Kontakten`;
+        const total = showingArchive && activeView === "contacts" ? archivedContactsTotal() : activeContactsTotal();
+        if (activeView === "contacts" && items.length === total) return `${total} ${total === 1 ? "Kontakt" : "Kontakte"}`;
+        return `${items.length} von ${total} Kontakten`;
       }
 
       const QUESTIONNAIRE_CODEBOOK = Object.freeze({
@@ -15650,6 +16160,61 @@
         ].join("");
       }
 
+      function filterContactChoices() {
+        const query = filterValueQuery.value.trim().toLocaleLowerCase("de");
+        const field = filterPanel.querySelector(".is-current-filter [data-draft-filter]");
+        if (!field) return;
+        let count = 0;
+        field.querySelectorAll(".filter-choice").forEach(choice => {
+          const matches = !query || choice.textContent.toLocaleLowerCase("de").includes(query);
+          choice.hidden = !matches;
+          if (matches) count++;
+        });
+        filterNoMatch.hidden = !query || count > 0;
+      }
+
+      function showContactFilterCategory(key) {
+        contactFilterCategory = key;
+        filterCategories.querySelectorAll("[data-contact-filter-category]").forEach(button => {
+          button.setAttribute("aria-pressed", String(button.dataset.contactFilterCategory === key));
+        });
+        filterPanel.querySelectorAll("[data-filter-field]").forEach(field => {
+          const current = field.dataset.filterField === key;
+          field.classList.toggle("is-current-filter", current);
+          field.open = current;
+          if (current) filterValueQuery.placeholder = field.querySelector("summary").textContent + " durchsuchen";
+        });
+        filterContactChoices();
+      }
+
+      function renderContactFilterCategories() {
+        const usePicker = isCareDirectory();
+        filterPanel.classList.toggle("contact-filter-picker", usePicker);
+        filterCategories.hidden = filterValueSearch.hidden = !usePicker;
+        const fields = [...filterPanel.querySelectorAll("[data-filter-field]")];
+        if (!usePicker) {
+          filterNoMatch.hidden = true;
+          for (const field of fields) {
+            if (field.classList.contains("is-current-filter")) {
+              field.classList.remove("is-current-filter");
+              field.open = false;
+              filterPanel.querySelector('[data-filter-field="category"]').open = true;
+            }
+          }
+          return;
+        }
+        const available = fields.filter(field => !field.hidden);
+        const nav = available.map(field => {
+          const key = field.dataset.filterField;
+          const selected = pendingFilterDraft[key]?.length || 0;
+          const text = field.querySelector("summary").textContent;
+          return `<button type="button" data-contact-filter-category="${escapeHtml(key)}"><span>${escapeHtml(text)}</span>${selected ? `<span class="filter-category-count">${selected}</span>` : ""}</button>`;
+        }).join("");
+        filterCategories.innerHTML = nav;
+        showContactFilterCategory(available.some(field => field.dataset.filterField === contactFilterCategory)
+          ? contactFilterCategory : "category");
+      }
+
       function renderFilterPanel() {
         if (!pendingFilterDraft || filterPanel.hidden) pendingFilterDraft = filterDraftFromSelection();
         const isExpertsView = activeView === "experts";
@@ -15727,34 +16292,29 @@
         renderSelectOptions(sourceFilterSelect, sources, pendingFilterDraft.source, "Alle");
         renderSelectOptions(themeFilterInput, themes, pendingFilterDraft.theme, "Alle");
 
+        for (const field of filterPanel.querySelectorAll("[data-organization-filter]")) {
+          field.hidden = activeView !== "organizations";
+          if (field.hidden) continue;
+          const key = field.dataset.filterField;
+          renderSelectOptions(field.querySelector("[data-draft-filter]"), headerFilterOptions(key), pendingFilterDraft[key]);
+        }
         const specialtyField = filterPanel.querySelector('[data-filter-field="specialty"]');
         if (specialtyField) specialtyField.hidden = activeView === "organizations" || isExpertOrganizationsMode || isPatientsView;
         const ownerField = filterPanel.querySelector('[data-filter-field="owner"]');
-        if (ownerField) ownerField.hidden = activeView === "organizations" || isExpertsView || isPatientsView;
+        if (ownerField) ownerField.hidden = activeView === "contacts" || activeView === "organizations" || isExpertsView || isPatientsView;
         const consentField = filterPanel.querySelector('[data-filter-field="consent"]');
         if (consentField) consentField.hidden = activeView !== "contacts";
         const themeField = filterPanel.querySelector('[data-filter-field="theme"]');
-        if (themeField) themeField.hidden = isPatientsView;
+        if (themeField) themeField.hidden = activeView === "organizations" || isPatientsView;
         const priorityField = filterPanel.querySelector('[data-filter-field="priority"]');
-        if (priorityField) priorityField.hidden = isPatientsView;
+        if (priorityField) priorityField.hidden = activeView === "organizations" || isPatientsView;
         const qualityField = filterPanel.querySelector('[data-filter-field="quality"]');
         if (qualityField) qualityField.hidden = !canAdministerData();
 
-        const activeCount = filterSelectionCount();
+        const activeCount = filterSelectionCount() - (isCareDirectory() ? selectedOwners.length : 0);
         filterButtonBadge.textContent = String(activeCount);
         filterButtonBadge.classList.toggle("is-visible", activeCount > 0);
-
-        [...filterPanel.querySelectorAll("[data-draft-filter]")].forEach((field) => {
-          field.addEventListener("change", () => {
-            syncFilterChoiceState(field);
-            pendingFilterDraft = { ...(pendingFilterDraft || filterDraftFromSelection()), [field.dataset.draftFilter]: selectedValuesFromField(field) };
-          });
-          if (field.tagName === "INPUT") {
-            field.addEventListener("input", () => {
-              pendingFilterDraft = { ...(pendingFilterDraft || filterDraftFromSelection()), [field.dataset.draftFilter]: selectedValuesFromField(field) };
-            });
-          }
-        });
+        renderContactFilterCategories();
       }
 
       function renderActiveFilters() {
@@ -15805,7 +16365,7 @@
               label: organizationContactRangeFilterOptions.find((range) => range.value === value)?.label || value
             }))
           }
-        ].filter((group) => group.values.length > 0);
+        ].filter(group => group.values.length > 0 && !(isCareDirectory() && group.key === "owner"));
         const filters = groupedFilters.map((group) => {
           const labels = group.values.map((item) => item.label);
           const visibleLabels = labels.slice(0, 3).join(", ");
@@ -15813,7 +16373,10 @@
           return {
             key: group.key,
             values: group.values.map((item) => item.value),
-            label: isMobileLayout() ? `${visibleLabels}${suffix}` : `${group.title}: ${visibleLabels}${suffix}`,
+            label: isCareDirectory() && labels.length > 1
+              ? `${group.title} (${labels.length})`
+              : isMobileLayout() ? `${visibleLabels}${suffix}` : `${group.title}: ${visibleLabels}${suffix}`,
+            description: `${group.title}: ${labels.join(", ")}`,
             clearLabel: `${group.title} entfernen`
           };
         });
@@ -15833,7 +16396,7 @@
         activeFilterList.innerHTML = visibleFilters
           .map(
             (filter) => `
-              <div class="active-filter-chip">
+              <div class="active-filter-chip" title="${escapeHtml(filter.description)}">
                 <span>${escapeHtml(filter.label)}</span>
                 <button type="button" data-clear-filter="${filter.key}" data-clear-values="${escapeHtml(JSON.stringify(filter.values))}" aria-label="${escapeHtml(filter.clearLabel)}">&times;</button>
               </div>
@@ -16163,13 +16726,22 @@
       }
 
       function updateContactTableGrid(columns = visibleTableColumns()) {
-        const template = ["42px", ...columns.map((column) => column.template)].join(" ");
-        contactsTable?.style.setProperty("--contacts-grid-template", template);
+        for (const [prefix, compact] of [["contacts", false], ["compact-contacts", true]]) {
+          const widths = columns.map(column => compact ? column.compactWidth : Math.max(column.minWidth, column.compactWidth));
+          const tracks = columns.map((column, index) => `minmax(${widths[index]}px, ${column.weight}fr)`);
+          contactsTable.style.setProperty(`--${prefix}-grid-template`, ["42px", ...tracks].join(" "));
+          contactsTable.style.setProperty(`--${prefix}-min-width`, `${widths.reduce((sum, width) => sum + width, 42)}px`);
+        }
       }
 
       function updateOrganizationTableGrid(columns = visibleOrganizationTableColumns()) {
-        const template = ["42px", ...columns.map((column) => column.template)].join(" ");
-        organizationsTable?.style.setProperty("--organizations-grid-template", template);
+        const widths = { organization: 235, sector: 127, location: 118, state: 125, contacts: 95, updated: 120, website: 150 };
+        const tracks = columns.map(column => {
+          const width = widths[column.key];
+          return `minmax(${width}px, ${width}fr)`;
+        });
+        organizationsTable.style.setProperty("--organization-list-grid", ["42px", ...tracks].join(" "));
+        organizationsTable.style.setProperty("--organization-list-min-width", `${columns.reduce((sum, column) => sum + widths[column.key], 42)}px`);
       }
 
       function updateExpertContactTableGrid(columns = visibleExpertContactTableColumns()) {
@@ -16253,9 +16825,18 @@
         return spreadTones[hash % spreadTones.length];
       }
 
+      function contactProfileImageUrl(value) {
+        const url = safeImageUrl(value);
+        if (!url || url.startsWith("data:") || url.startsWith("blob:")) return url;
+        const parsed = new URL(url);
+        const isDemoPortrait = parsed.origin === window.location.origin
+          && /\/public\/demo-profile-(admin|editor|viewer)\.svg$/.test(parsed.pathname);
+        return isDemoPortrait ? "" : url;
+      }
+
       function ownerBadgeAvatarMarkup(profile, label) {
         const fallback = initialsFromLabel(label);
-        const avatarUrl = safeImageUrl(versionedImageUrl(profileAvatarUrl(profile), profile?.updated_at || profile?.updatedAt || ""));
+        const avatarUrl = contactProfileImageUrl(versionedImageUrl(profileAvatarUrl(profile), profile?.updated_at || profile?.updatedAt || ""));
         if (!avatarUrl) return escapeHtml(fallback);
         return `<img class="owner-badge__image" src="${escapeHtml(avatarUrl)}" alt="" loading="lazy" data-image-fallback="${escapeHtml(fallback)}">`;
       }
@@ -16289,7 +16870,7 @@
       function ownerBadgeMarkup(contact, options = {}) {
         const values = contactOwnerRenderValues(contact);
         if (!values.length) return ownerBadgeSingleMarkup("");
-        const visible = values.slice(0, 2);
+        const visible = values.slice(0, options.maxVisible ?? 2);
         const remaining = Math.max(0, values.length - visible.length);
         const accessibleLabel = contactOwnerDisplayNames(contact).join(", ");
         return `
@@ -16360,17 +16941,14 @@
         `;
       }
 
-      function contactAvatarMarkup(contact, size = "md", { sectorRing = false } = {}) {
+      function contactAvatarMarkup(contact, size = "md") {
         const sizeClass = size === "lg" ? "avatar-lg" : size === "sm" ? "avatar-sm" : "avatar-md";
-        const sectorRingClass = sectorRing ? "avatar--sector-ring" : "";
-        const sectorRingStyle = sectorRing ? ` style="--avatar-sector-color:${escapeHtml(sectorRegistry.colorFor(contact.category || contact.sector || ""))}"` : "";
-        const fallback = `<span class="avatar avatar-fallback ${sizeClass} ${contact.avatarClass} ${sectorRingClass}"${sectorRingStyle}>${escapeHtml(contact.initials)}</span>`;
-        if (!hasMeaningfulValue(contact.image)) return fallback;
-        const imageUrl = safeImageUrl(decodeAttributeValue(contact.image));
+        const fallback = `<span class="avatar avatar-fallback ${sizeClass}">${escapeHtml(contact.initials)}</span>`;
+        const imageUrl = contactProfileImageUrl(decodeAttributeValue(contact.image));
         if (!imageUrl) return fallback;
         const loading = size === "sm" ? "eager" : "lazy";
         return `
-          <span class="avatar contact-image contact-thumb ${sizeClass} ${contact.avatarClass} ${sectorRingClass}"${sectorRingStyle} aria-label="${escapeHtml(contact.displayName)}">
+          <span class="avatar contact-image contact-thumb ${sizeClass}" aria-label="${escapeHtml(contact.displayName)}">
             <img src="${escapeHtml(imageUrl)}" alt="" loading="${loading}" decoding="async" referrerpolicy="no-referrer" data-image-fallback="${escapeHtml(contact.initials)}" />
           </span>
         `;
@@ -16409,11 +16987,13 @@
                 <strong>Bild hochladen oder hier ablegen</strong>
                 <span>JPG, PNG oder WebP · max. 5 MB · max. 4096 × 4096 px</span>
               </label>
-              <div class="contact-image-editor__separator">oder per Link</div>
               <label class="editor-field"><span class="editor-label">HTTPS-Bildlink</span><input class="editor-input" name="imageUrl" type="url" value="${escapeHtml(externalUrl)}" placeholder="https://..." /></label>
-              <label class="editor-field"><span class="editor-label">Bildquelle</span><input class="editor-input" name="imageSourceLabel" value="${escapeHtml(contact.imageSourceLabel || "")}" placeholder="z. B. Website der Praxis" /></label>
+              <p class="contact-image-editor__notice">Externe Bilder werden vom angegebenen Server geladen. Dieser kann dabei technische Zugriffsdaten erhalten.</p>
+              <details class="contact-image-source-details">
+                <summary>Quelle und Nutzungshinweise</summary>
+                <label class="editor-field"><span class="editor-label">Bildquelle</span><input class="editor-input" name="imageSourceLabel" value="${escapeHtml(contact.imageSourceLabel || "")}" placeholder="z. B. Website der Praxis" /></label>
               <label class="editor-field"><span class="editor-label">Hinweis zur Nutzung</span><textarea class="editor-textarea" name="imageRightsNote" placeholder="Quelle und Nutzungskontext kurz dokumentieren">${escapeHtml(contact.imageRightsNote || "")}</textarea></label>
-              <div class="contact-image-editor__notice">Externe Links werden direkt vom Quellserver geladen. Dabei können technische Zugriffsdaten an diesen Server übertragen werden.</div>
+              </details>
               <div class="contact-image-editor__actions">
                 <button class="action-button action-button--primary" type="submit">Bild speichern</button>
                 ${contact.image || contact.imageStoragePath ? `<button class="action-button action-button--danger" type="button" data-contact-image-remove>Bild entfernen</button>` : ""}
@@ -16490,9 +17070,14 @@
 
       function filteredFormats() {
         const query = formatSearchQuery();
-        return formats
-          .filter((format) => format.status !== "Archiviert" || canAdministerData())
-          .filter((format) => !formatStatusFilter || format.status === formatStatusFilter)
+        const favoriteFormatIds = formatSection === "list" && favoriteFormatsOnly ? formatFavoriteIdSet() : null;
+        const result = formats
+          .filter(format => !favoriteFormatIds || favoriteFormatIds.has(format.id))
+          .filter((format) => formatSection === "archive"
+            ? canAdministerData() && format.status === "Archiviert"
+            : format.status !== "Archiviert")
+          .filter((format) => formatSection !== "invitations" || ["Planung", "Aktiv"].includes(format.status))
+          .filter(format => formatSection !== "list" || Object.entries(formatListFilters).every(([key, values]) => !values.length || values.includes(formatColumnValue(format, key))))
           .filter((format) => !formatContactFilterId || (format.participants || []).some((participant) => participant.contactId === formatContactFilterId))
           .filter((format) => {
             if (!query) return true;
@@ -16505,6 +17090,15 @@
               format.notes
             ].join(" ").toLowerCase().includes(query);
           });
+        if (formatSection !== "list" || !formatDirectorySort.key) return result;
+        const { key, direction } = formatDirectorySort;
+        return result.sort((left, right) => {
+          const a = formatColumnValue(left, key);
+          const b = formatColumnValue(right, key);
+          if (!a || !b) return Number(!a) - Number(!b);
+          const order = key === "startsAt" ? a.localeCompare(b) : formatColumnLabel(key, a).localeCompare(formatColumnLabel(key, b), "de", { numeric: true, sensitivity: "base" });
+          return direction === "asc" ? order : -order;
+        });
       }
 
       function hospitationSearchQuery() {
@@ -23636,6 +24230,7 @@
           const legacyDocumented = legacyActive.filter((item) => hospitationDocumentationState(item).label === "Dokumentiert");
           const dashboardObservations = hospitationObservationSourceRows();
           window.HospitationDashboard.render(hospitationDashboard, {
+            refreshCustomSelects,
             status: hospitationDataState,
             hospitations: source.activeHospitations.map((item) => ({ ...item, displayName: hospitationDocumentationContactLabel(item), displayOrganization: hospitationOrganization(item)?.name || hospitationFreeTextOrganizationName(item) || "", avatarMarkup: hospitationAvatarMarkup(item), displayCity: item.city || hospitationContact(item)?.city || hospitationOrganization(item)?.city || "", displayDate: hospitationDateSourceValue(item) })),
             observations: dashboardObservations,
@@ -25767,6 +26362,7 @@
       }
 
       function renderHospitationsView() {
+        applyDrawerModuleLink("hospitations");
         if (USE_INTEGRATED_HOSPITATION) renderHospitationOverview();
         if (USE_INTEGRATED_HOSPITATION && activeView === "hospitations" && !["synthesis", "dashboard"].includes(activeHospitationTab)) {
           const stage = { appointments: "hospitations", observations: "observations", patterns: "pattern" }[activeHospitationTab];
@@ -26262,7 +26858,7 @@
                 ${renderHospitationUnmetNeedInputs(hospitation)}
               </section>
               <section ${panelAttrs("notes")}>
-                <h4 class="detail-section-title">Notizen</h4>
+                <h4 class="detail-section-title profile-note-heading">${activityCategoryIcon("note")}Notizen</h4>
                 ${renderHospitationRequestThread(hospitation, { embedded: true })}
               </section>
               ${archiveAction ? `<div class="format-editor-actions hospitation-documentation-footer-actions">${archiveAction}</div>` : ""}
@@ -27493,6 +28089,7 @@
         const normalizedStatus = normalizeClassPart(operationalStatus);
         if (normalizedStatus === "durchgefuhrt") return "completed";
         const startTime = hospitationProfileTime(item, "startsAt");
+        if (normalizeClassPart(item.status) === "dokumentiert" && startTime > now) return "open";
         const endTime = hospitationProfileTime(item, "endsAt");
         const effectiveEndTime = endTime ?? (startTime === null ? null : startTime + (12 * 60 * 60 * 1000));
         if (hospitationIsScheduledStatus(operationalStatus) && startTime !== null && startTime <= now && effectiveEndTime !== null && effectiveEndTime >= now) return "ongoing";
@@ -27508,16 +28105,154 @@
         return startTime === null || startTime <= now;
       }
 
-      function renderHospitationProfileHistoryItem(item = {}, now = Date.now()) {
-        const phase = hospitationProfilePhase(item, now);
+      const contactAppointmentDay = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "long", year: "numeric" });
+      const contactAppointmentHour = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit" });
+
+      function contactAppointmentDateMarkup(item, kind, past, { showHours = true } = {}) {
+        const scheduledOn = item.scheduledOn || item.scheduled_on;
+        const start = scheduledOn || item.startsAt || item.starts_at || "";
+        const end = scheduledOn ? "" : item.endsAt || item.ends_at || "";
+        const startDay = parseDateValue(start);
+        const endDay = parseDateValue(end);
+        const hasStart = Number.isFinite(startDay.getTime());
+        const hasEnd = Number.isFinite(endDay.getTime());
+        if (!hasStart && !hasEnd) return '<span class="contact-appointment-date">Termin offen</span>';
+        const from = hasStart ? startDay : endDay;
+        const dateClasses = kind === "hospitation"
+          ? (past ? "hospitation-profile-history__date" : "hospitation-profile-next__date")
+          : "";
+        const differentDays = hasStart && hasEnd && from.toDateString() !== endDay.toDateString();
+        const dateLabel = contactAppointmentDay.format(from);
+        let dateMarkup = `<time class="contact-appointment-date ${dateClasses}" datetime="${escapeHtml(hasStart ? start : end)}">${hasStart ? "" : "Bis "}${dateLabel}</time>`;
+        if (differentDays) dateMarkup += ` bis <time datetime="${escapeHtml(end)}">${contactAppointmentDay.format(endDay)}</time>`;
+        if (!showHours) return dateMarkup;
+        const hasTime = value => /[T ]\d{2}:\d{2}/.test(value);
+        const startHour = hasStart && hasTime(start) ? contactAppointmentHour.format(from) : "";
+        const endHour = hasEnd && hasTime(end) ? contactAppointmentHour.format(endDay) : "";
+        let hours = startHour;
+        if (endHour && differentDays && startHour) hours = `Beginn ${startHour} Uhr, Ende ${endHour}`;
+        else if (endHour && endHour !== startHour) hours = startHour ? `${startHour} bis ${endHour}` : `bis ${endHour}`;
+        return `<span class="contact-appointment-day">${dateMarkup}</span>${hours ? `<span class="contact-appointment-hours">${hours} Uhr</span>` : ""}`;
+      }
+
+      function applyDrawerModuleLink(module) {
+        const target = pendingDrawerModuleRoute;
+        if (target?.module !== module || activeView !== module) return;
+        if ((module === "formats" ? formatDataState : hospitationDataState) !== "ready") return;
+        pendingDrawerModuleRoute = null;
+        if (module === "formats") {
+          if (target.contextId && target.kind === "contact") formatContactFilterId = target.contextId;
+          return;
+        }
+        if (target.contextId) hospitationContextFilter = { kind: target.kind, id: target.contextId };
+        if (!target.itemId) return;
+        const item = hospitations.find(visit => visit.id === target.itemId);
+        if (!item) return setStorageStatus("Die verknüpfte Hospitation ist nicht verfügbar.");
+        const documented = item.status === "Dokumentiert" || meaningfulOrEmpty(item.documentationSummary);
+        openHospitationEditor(documented || hospitationIsReadyForDocumentation(item.status) ? "documentation" : "edit", item, { initialTab: "overview" });
+      }
+
+      function moduleLinkAttributes(route, label) {
+        const href = APP_ROUTES?.urlForRouteToken(route, { workspace: false }) || `#${route}`;
+        return `href="${escapeHtml(href)}" target="_blank" rel="noopener" aria-label="${escapeHtml(label)}, öffnet in einem neuen Tab" title="Öffnet in einem neuen Tab"`;
+      }
+
+      function moduleLinkIcon() {
+        return '<svg class="module-link-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6m0-6L10 14m0-9H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-4"/></svg>';
+      }
+
+      function drawerModuleLink(route, label, attributes, kind = "") {
+        return `<a class="${kind ? "action-button action-button--compact" : "contact-module-link"}" ${moduleLinkAttributes(route, label)} ${attributes}>${kind ? appointmentMark(kind) : ""}${escapeHtml(label)}${moduleLinkIcon()}</a>`;
+      }
+
+      function drawerRecordLink(module, id) {
+        const visit = module === "hospitations";
+        const key = visit ? "hospitation" : "format";
+        const label = visit ? "Im Modul Hospitation bearbeiten" : "Im Modul Formate öffnen";
+        const route = `${module}?${key}Id=${encodeURIComponent(id)}`;
+        const attributes = `data-${key}-profile-action="module-entry" data-${key}-id="${escapeHtml(id)}"`;
+        const demoRecords = IS_PUBLIC_DEMO_PROFILE && window.VERSORGUNGS_COMPASS_DEMO_DATA?.[module];
+        if (!Array.isArray(demoRecords) || demoRecords.some(item => item.id === id)) {
+          return drawerModuleLink(route, label, attributes);
+        }
+        const subject = visit ? "Diese Hospitation" : "Dieses Format";
+        return `<details class="drawer-record-switch" data-demo-record-module="${module}">
+          <summary class="contact-module-link" ${attributes}>${label}</summary>
+          <div class="drawer-record-switch__confirm">
+            <p>${subject} ist nur in diesem Demotab verfügbar. Möchtest du hier das Modul wechseln?</p>
+            <button type="button" class="action-button action-button--compact" data-demo-record-stay>Hier bleiben</button>
+            <button type="button" class="action-button action-button--compact" data-demo-record-route="${escapeHtml(route)}">Zum Modul wechseln</button>
+          </div>
+        </details>`;
+      }
+
+      function bindDemoRecordSwitches(root, module) {
+        root.querySelectorAll(`[data-demo-record-module="${module}"]`).forEach(switcher => {
+          const stay = () => {
+            switcher.open = false;
+            switcher.querySelector("summary").focus({ preventScroll: true });
+          };
+          switcher.querySelector("[data-demo-record-stay]").addEventListener("click", stay);
+          switcher.addEventListener("keydown", event => {
+            if (event.key !== "Escape" || !switcher.open) return;
+            event.preventDefault();
+            event.stopPropagation();
+            stay();
+          });
+          switcher.querySelector("[data-demo-record-route]").addEventListener("click", event => {
+            const route = event.currentTarget.dataset.demoRecordRoute;
+            if (!setActiveView(routeViewFromToken(route))) return;
+            updateRouteHash(route);
+            updateView();
+          });
+        });
+      }
+
+      function appointmentMark(kind) {
+        return `<img class="contact-appointment-mark" src="${escapeHtml(notificationCompassMark(kind))}" width="36" height="36" alt="">`;
+      }
+
+      function appointmentFacts(pairs) {
+        return pairs.filter(([, value]) => meaningfulOrEmpty(value)).map(([label, value]) =>
+          `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`
+        ).join("");
+      }
+
+      function toggleAppointmentDetails(button) {
+        const body = button.closest("article")?.querySelector("[data-appointment-details]");
+        if (!body) return;
+        body.hidden = !body.hidden;
+        button.setAttribute("aria-expanded", String(!body.hidden));
+        button.textContent = body.hidden ? "Details" : "Schließen";
+      }
+
+      function renderHospitationProfileItem(item, phase) {
+        const past = ["archived", "completed", "documented"].includes(phase);
+        const organization = hospitationOrganization(item)?.name || hospitationFreeTextOrganizationName(item);
+        const title = organization || hospitationContact(item)?.displayName || hospitationFreeTextContactName(item) || "Hospitation";
+        const id = escapeHtml(item.id || "");
+        const facts = appointmentFacts([
+          ["Kontakt", hospitationContact(item)?.displayName || hospitationFreeTextContactName(item)],
+          ["Ort", item.location], ["Ziel", item.goal], ["Themen", (item.topics || []).join(", ")],
+          ["Ergebnis", item.documentationSummary]
+        ]);
         return `
-          <article class="hospitation-profile-record ${phase === "archived" ? "hospitation-profile-record--archived" : ""}" aria-label="Hospitation am ${escapeHtml(hospitationDateOnlyLabel(item))}" data-hospitation-profile-history-id="${escapeHtml(item.id || "")}" data-hospitation-profile-phase="${escapeHtml(phase)}">
+          <article class="hospitation-profile-record contact-appointment-row ${past ? "" : "hospitation-profile-record--next has-entry"}"
+            aria-label="${escapeHtml(title)}, ${escapeHtml(hospitationDateOnlyLabel(item))}"
+            ${past ? `data-hospitation-profile-history-id="${id}"` : ""}
+            data-hospitation-profile-phase="${escapeHtml(phase)}">
+            <div class="contact-appointment-schedule">${contactAppointmentDateMarkup(item, "hospitation", past)}</div>
+            ${appointmentMark("hospitations")}
             <div class="hospitation-profile-record__copy">
-              <time class="profile-date-badge profile-date-badge--hospitation hospitation-profile-history__date" datetime="${escapeHtml(hospitationDateSourceValue(item))}">${escapeHtml(hospitationDateOnlyLabel(item))}</time>
+              <strong>${escapeHtml(title)}</strong>
+              <span class="contact-appointment-owner">${escapeHtml(hospitationOwnerIds(item).map(id => ownerBadgeLabel(ownerDisplayLabel(id))).filter(Boolean).join(", "))}</span>
             </div>
             <div class="hospitation-profile-record__actions">
-              <span class="hospitation-profile-record__owner">${hospitationOwnersMarkup(item)}</span>
-              ${canEditContacts() ? `<button class="action-button action-button--compact" type="button" data-hospitation-profile-action="open" data-hospitation-id="${escapeHtml(item.id || "")}">Öffnen</button>` : ""}
+              <button class="action-button action-button--compact" type="button" data-hospitation-profile-action="open" data-hospitation-id="${id}" aria-expanded="false">Details</button>
+            </div>
+            <div class="contact-appointment-details" data-appointment-details hidden>
+              ${facts ? `<dl>${facts}</dl>` : "<p>Keine weiteren Angaben hinterlegt.</p>"}
+              ${canEditContacts() ? drawerRecordLink("hospitations", item.id) : ""}
             </div>
           </article>
         `;
@@ -27538,85 +28273,234 @@
         }
         const historical = sortedHospitations(items.filter((item) => hospitationProfileIsHistorical(item, now)));
         if (!historical.length) {
-          return `<div class="hospitation-profile-history__state"><strong>Noch keine bisherigen Hospitationen</strong></div>`;
+          return `<p class="contact-appointment-empty">Noch keine bisherigen Hospitationen</p>`;
         }
         const visible = historical.slice(0, 2);
         const remaining = historical.slice(2);
         return `
           <div class="hospitation-profile-history__list" data-hospitation-profile-history-list>
-            ${visible.map((item) => renderHospitationProfileHistoryItem(item, now)).join("")}
+            ${visible.map((item) => renderHospitationProfileItem(item, hospitationProfilePhase(item, now))).join("")}
           </div>
           ${remaining.length ? `
             <details class="hospitation-profile-history__more">
               <summary>Weitere ${remaining.length} ${remaining.length === 1 ? "Hospitation" : "Hospitationen"}</summary>
               <div class="hospitation-profile-history__list">
-                ${remaining.map((item) => renderHospitationProfileHistoryItem(item, now)).join("")}
+                ${remaining.map((item) => renderHospitationProfileItem(item, hospitationProfilePhase(item, now))).join("")}
               </div>
             </details>
           ` : ""}
         `;
       }
 
-      function hospitationProfileNext(items = [], now = Date.now()) {
-        const ongoing = items
-          .filter((item) => hospitationProfilePhase(item, now) === "ongoing")
-          .sort((left, right) => (hospitationProfileTime(right, "startsAt") || 0) - (hospitationProfileTime(left, "startsAt") || 0))[0];
-        const upcoming = items
-          .filter((item) => hospitationProfilePhase(item, now) === "planned")
-          .sort((left, right) => (hospitationProfileTime(left, "startsAt") || Number.MAX_SAFE_INTEGER) - (hospitationProfileTime(right, "startsAt") || Number.MAX_SAFE_INTEGER))[0];
-        return { ongoing, upcoming, nextItem: ongoing || upcoming };
+      function upcomingProfileHospitations(items, now = Date.now()) {
+        return items
+          .filter(item => ["ongoing", "planned"].includes(hospitationProfilePhase(item, now)))
+          .sort((left, right) => hospitationProfileTime(left) - hospitationProfileTime(right));
+      }
+
+      function contactVisitPlanForm(context) {
+        const contact = contacts.find(person => person.id === context.id);
+        if (!contact || !canEditCareObject(contact)) return "";
+        return `<form data-contact-visit-plan class="contact-visit-plan" hidden>
+          <h5>Hospitation mit ${escapeHtml(contact.displayName || contact.name)} planen</h5>
+          <div class="contact-visit-fields">
+            <div class="contact-visit-date">
+              <label>Tag des Termins<input type="date" name="scheduledOn" required></label>
+              <button class="contact-calendar-trigger" type="button" aria-label="Tag im Kalender wählen" aria-expanded="false" title="Kalender öffnen">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7.5 3v4m9-4v4M3 10h18"/><circle cx="8" cy="15" r="1.3" fill="currentColor" stroke="none"/></svg>
+              </button>
+              <div class="contact-calendar" data-visit-calendar role="group" aria-label="Kalender zur Terminauswahl" hidden></div>
+            </div>
+            <div class="contact-visit-owner"><span>Owner</span><div class="editor-select-shell" data-custom-select data-select-variant="detail" data-select-search="true">
+              <select class="editor-select" name="ownerId" aria-label="Owner für die Hospitation">${buildOwnerSelectOptions(currentProfile?.id || "")}</select>
+            </div></div>
+            <label>Ort<input name="location" value="${escapeHtml(contact.city || "")}"></label>
+            <label>Notiz (optional)<input name="requestNoteDraft"></label>
+          </div>
+          <details class="contact-visit-topics"><summary>Themen ergänzen</summary>
+            ${renderHospitationDocumentationTagEditor({
+              inputId: `visit-topics-${escapeHtml(contact.id)}`, addButtonId: `visit-topics-add-${escapeHtml(contact.id)}`,
+              suggestions: normalizeThemes(contact.themes || []), selectedLabel: "Für diese Hospitation", suggestionLabel: "Themen des Kontakts",
+              placeholder: "Thema eingeben", emptyLabel: "Noch kein Thema ausgewählt."
+            })}
+          </details>
+          <p class="form-status" role="status" hidden></p>
+          <div class="contact-appointment-actions">
+            <button type="button" data-visit-cancel class="action-button">Abbrechen</button>
+            <button type="submit" class="action-button action-button--primary">Termin speichern</button>
+          </div>
+        </form>`;
       }
 
       function renderHospitationProfileSection(items = [], context = {}) {
         if (context.scope === "expert") return "";
         const now = Date.now();
-        const { ongoing, nextItem } = hospitationProfileNext(items, now);
+        const upcoming = upcomingProfileHospitations(items, now);
+        const hasOngoing = upcoming.some(item => hospitationProfilePhase(item, now) === "ongoing");
+        const groupTitle = hasOngoing ? "Aktuelle und kommende Termine" : "Kommende Termine";
         const contextAttrs = `data-context-kind="${escapeHtml(context.kind || "")}" data-context-id="${escapeHtml(context.id || "")}"`;
-        const listAction = `
-          <div class="hospitation-card__actions">
-            <button class="action-button action-button--compact" type="button" data-hospitation-profile-action="list" ${contextAttrs}>Alle Hospitationen anzeigen</button>
-          </div>
-        `;
+        const contextQuery = new URLSearchParams();
+        if (context.id && ["organization", "contact"].includes(context.kind)) contextQuery.set(`${context.kind}Id`, context.id);
+        const listAction = drawerModuleLink(`hospitations?${contextQuery}`, "Zum Modul Hospitation", `data-hospitation-profile-action="list" ${contextAttrs}`, "hospitations");
         const nextStateLabel = hospitationDataState === "loading"
           ? "Wird geladen"
           : hospitationDataState === "error"
             ? "Nicht verfügbar"
-            : nextItem
-              ? ongoing ? "Aktuelle Hospitation" : "Nächste Hospitation"
-              : "Keine Hospitation geplant";
+            : "Keine Hospitation geplant";
         return `
           <div class="section-block" data-hospitation-profile-section>
             <div class="profile-section-heading">
-              <div>
-                <h4 class="detail-section-title">Hospitationen</h4>
+              <h4 class="detail-section-title">Hospitationen</h4>
+              <div class="contact-appointment-actions">
+                ${listAction}
+                ${canEditContacts() && hospitationDataState === "ready" ? `<button class="action-button action-button--compact action-button--primary" type="button" data-hospitation-profile-action="request" ${contextAttrs}>Neue Hospitation planen</button>` : ""}
               </div>
-              ${canEditContacts() && hospitationDataState === "ready" ? `<button class="action-button action-button--compact action-button--primary" type="button" data-hospitation-profile-action="request" ${contextAttrs}>Neue Hospitation planen</button>` : ""}
             </div>
-            <div class="hospitation-profile-record hospitation-profile-record--next ${nextItem ? "has-entry" : ""}">
-              <div class="hospitation-profile-record__copy">
-                ${nextItem ? `<time class="profile-date-badge profile-date-badge--hospitation hospitation-profile-next__date" datetime="${escapeHtml(hospitationDateSourceValue(nextItem))}">${escapeHtml(hospitationDateOnlyLabel(nextItem))}</time>` : ""}
-                <strong>${escapeHtml(nextStateLabel)}</strong>
-              </div>
-              ${nextItem ? `
-                <div class="hospitation-profile-record__actions">
-                  <span class="hospitation-profile-record__owner">${hospitationOwnersMarkup(nextItem)}</span>
-                  ${canEditContacts() ? `<button class="action-button action-button--compact" type="button" data-hospitation-profile-action="open" data-hospitation-id="${escapeHtml(nextItem.id)}">Öffnen</button>` : ""}
-                </div>
-              ` : ""}
-            </div>
+            ${context.kind === "contact" ? contactVisitPlanForm(context) : ""}
+            <h5 class="contact-appointment-heading contact-appointment-heading--upcoming">${groupTitle}</h5>
+            ${upcoming.length ? upcoming.map(item => renderHospitationProfileItem(item, hospitationProfilePhase(item, now))).join("") : `
+              <p class="contact-appointment-empty">${escapeHtml(nextStateLabel)}</p>`}
             <div class="hospitation-profile-history" data-hospitation-profile-history>
-              <div class="hospitation-profile-history__heading">
-                <strong>Bisherige Hospitationen</strong>
-              </div>
+              <h5 class="contact-appointment-heading contact-appointment-heading--past">Vergangene Termine</h5>
               ${renderHospitationProfileHistory(items, now)}
             </div>
-            ${listAction}
           </div>
         `;
       }
 
-      function bindHospitationProfileActions(root = document, context = {}) {
-        root.querySelectorAll("[data-hospitation-profile-action]").forEach((button) => {
+      function bindVisitCalendar(form) {
+        const input = form.elements.scheduledOn;
+        const trigger = form.querySelector(".contact-calendar-trigger");
+        const calendar = form.querySelector("[data-visit-calendar]");
+        const monthLabel = new Intl.DateTimeFormat("de-DE", { month: "long", year: "numeric" });
+        const today = hospitationDateKey(new Date());
+        let cursor;
+
+        function close() {
+          calendar.hidden = true;
+          trigger.setAttribute("aria-expanded", "false");
+        }
+
+        function paint(focusDay = false) {
+          const month = addCalendarMonths(cursor, 0);
+          const lastDay = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+          const firstColumn = (month.getDay() + 6) % 7 + 1;
+          const dates = Array.from({ length: lastDay }, (_, index) => {
+            const day = new Date(month.getFullYear(), month.getMonth(), index + 1);
+            const key = hospitationDateKey(day);
+            return `<button type="button" data-calendar-day="${key}" aria-label="${contactAppointmentDay.format(day)}"
+              aria-pressed="${key === input.value}" tabindex="${day.getDate() === cursor.getDate() ? 0 : -1}"
+              ${key === today ? 'aria-current="date"' : ""} ${index === 0 ? `style="grid-column-start:${firstColumn}"` : ""}>${index + 1}</button>`;
+          });
+          calendar.innerHTML = `<div class="contact-calendar-head">
+            <button type="button" data-calendar-month="-1" aria-label="Vorheriger Monat">‹</button>
+            <strong aria-live="polite">${monthLabel.format(month)}</strong>
+            <button type="button" data-calendar-month="1" aria-label="Nächster Monat">›</button>
+          </div><div class="contact-calendar-days">${["Mo","Di","Mi","Do","Fr","Sa","So"].map(day => `<span aria-hidden="true">${day}</span>`).join("")}${dates.join("")}</div>
+          <button type="button" class="contact-calendar-today" data-calendar-today>Heute wählen</button>`;
+          if (focusDay) calendar.querySelector('[data-calendar-day][tabindex="0"]').focus({ preventScroll: true });
+        }
+
+        trigger.addEventListener("click", () => {
+          if (!calendar.hidden) { close(); return; }
+          cursor = input.value ? parseDateValue(input.value) : new Date();
+          calendar.hidden = false;
+          trigger.setAttribute("aria-expanded", "true");
+          paint(true);
+        });
+        calendar.addEventListener("click", event => {
+          const button = event.target.closest("button");
+          if (!button) return;
+          if (button.hasAttribute("data-calendar-month")) {
+            const direction = button.dataset.calendarMonth;
+            cursor = addCalendarMonths(cursor, Number(direction));
+            paint();
+            calendar.querySelector(`[data-calendar-month="${direction}"]`).focus({ preventScroll: true });
+            return;
+          }
+          input.value = button.dataset.calendarDay || today;
+          input.dispatchEvent(new Event("change", { bubbles: true }));
+          close();
+          trigger.focus({ preventScroll: true });
+        });
+        form.addEventListener("keydown", event => {
+          if (calendar.hidden) return;
+          if (event.key === "Escape") {
+            event.preventDefault();
+            event.stopPropagation();
+            close();
+            trigger.focus({ preventScroll: true });
+            return;
+          }
+          const offsets = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+          if (!event.target.hasAttribute("data-calendar-day") || !(event.key in offsets)) return;
+          event.preventDefault();
+          cursor = parseDateValue(event.target.dataset.calendarDay);
+          cursor.setDate(cursor.getDate() + offsets[event.key]);
+          paint(true);
+        });
+        form.closest(".detail-tab-panel")?.addEventListener("pointerdown", event => {
+          if (!calendar.hidden && !calendar.contains(event.target) && !trigger.contains(event.target)) close();
+        });
+        form.addEventListener("focusout", event => {
+          if (event.relatedTarget && !calendar.contains(event.relatedTarget) && event.relatedTarget !== trigger) close();
+        });
+        return { close };
+      }
+
+
+
+      function bindHospitationProfileActions(root = document, context = {}, rerender = updateView) {
+        bindDemoRecordSwitches(root, "hospitations");
+        const plan = root.querySelector("[data-contact-visit-plan]");
+        const planButton = root.querySelector('[data-hospitation-profile-action="request"]');
+        if (plan && planButton) {
+          const calendar = bindVisitCalendar(plan);
+          const topicSection = plan.querySelector(".contact-visit-topics");
+          const initialTopics = topicSection.innerHTML;
+          bindHospitationDocumentationThemes(topicSection);
+          planButton.setAttribute("aria-expanded", "false");
+          plan.querySelector("[data-visit-cancel]").addEventListener("click", () => {
+            plan.reset();
+            calendar.close();
+            topicSection.open = false;
+            topicSection.innerHTML = initialTopics;
+            bindHospitationDocumentationThemes(topicSection);
+            syncCustomSelect(plan.elements.ownerId);
+            plan.querySelector("[role=status]").hidden = true;
+            plan.hidden = true;
+            planButton.setAttribute("aria-expanded", "false");
+            planButton.focus({ preventScroll: true });
+          });
+          plan.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const contact = contacts.find(person => person.id === context.id);
+            if (!contact || !canEditCareObject(contact) || plan.getAttribute("aria-busy") === "true") return;
+            const data = new FormData(plan);
+            const feedback = plan.querySelector("[role=status]");
+            plan.setAttribute("aria-busy", "true");
+            for (const button of plan.querySelectorAll("button")) button.disabled = true;
+            try {
+              const saved = await window.dataService.createHospitation({
+                contact: { mode: "existing", id: contact.id },
+                organization: contact.organizationId ? { mode: "existing", id: contact.organizationId } : null,
+                scheduledOn: String(data.get("scheduledOn")), status: "Angefragt",
+                ownerId: String(data.get("ownerId") || ""), location: String(data.get("location") || "").trim(),
+                topics: hospitationDocumentationTopicsFromForm(data), requestNote: hospitationEditorRequestNotePayload(data)
+              });
+              replaceHospitation(applyResolvedHospitationEntities(saved));
+              if (plan.isConnected) rerender();
+              setStorageStatus("Hospitation geplant");
+            } catch (error) {
+              feedback.hidden = false;
+              feedback.textContent = error?.message || "Der Termin konnte nicht gespeichert werden.";
+            } finally {
+              plan.removeAttribute("aria-busy");
+              for (const button of plan.querySelectorAll("button")) button.disabled = false;
+            }
+          });
+        }
+        root.querySelectorAll("button[data-hospitation-profile-action]").forEach((button) => {
           button.addEventListener("click", async () => {
             const action = button.dataset.hospitationProfileAction;
             const contextKind = button.dataset.contextKind || context.kind || "";
@@ -27626,30 +28510,17 @@
               : contextKind === "organization"
                 ? { organizationId: contextId }
                 : {};
-            const linkedHospitation = hospitations.find((item) => item.id === button.dataset.hospitationId);
-            if (action === "list") {
-              hospitationContextFilter = { kind: contextKind, id: contextId };
-              window.HospitationSynthesis?.setStage("hospitations", { clearSelection: true, resetFilters: true, render: false });
-              hospitationArchiveView = false;
-              hospitationScheduleView = "list";
-              selectedHospitationEntryKeys.clear();
-              setActiveView("hospitations");
-              activeHospitationTab = "appointments";
-              updateRouteHash(hospitationRouteForTab("appointments"));
-              updateView();
-            } else if (action === "retry") {
+            if (action === "retry") {
               hospitationDataState = "loading";
               updateView();
               await loadHospitationData({ includeArchived: canAdministerData() });
               updateView();
             } else if (action === "open") {
-              if (!linkedHospitation) {
-                setStorageStatus("Fehler: Hospitation konnte nicht geöffnet werden.");
-                return;
-              }
-              const hasDocumentation = linkedHospitation.status === "Dokumentiert" || meaningfulOrEmpty(linkedHospitation.documentationSummary);
-              const mode = hasDocumentation || hospitationIsReadyForDocumentation(linkedHospitation.status) ? "documentation" : "request";
-              openHospitationEditor(mode, linkedHospitation, { initialTab: "overview" });
+              toggleAppointmentDetails(button);
+            } else if (action === "request" && plan) {
+              plan.hidden = !plan.hidden;
+              planButton.setAttribute("aria-expanded", String(!plan.hidden));
+              if (!plan.hidden) plan.elements.scheduledOn.focus({ preventScroll: true });
             } else if (action === "request") {
               openHospitationEditor("request", null, editorContext);
             }
@@ -27676,69 +28547,41 @@
         return time !== null && time < now;
       }
 
-      function formatProfileOwnerBadgeMarkup(format = {}) {
-        const ownerId = format.ownerId || format.owner_id || "";
-        const profile = ownerProfileForValue(ownerId);
-        if (profile) return ownerBadgeSingleMarkup(profile.id);
-        const ownerLabel = ownerBadgeLabel(format.owner || "");
-        if (ownerLabel && ownerLabel !== ownerId) return ownerBadgeSingleMarkup(ownerLabel);
-        return "";
+      function formatProfileOwnerName(format) {
+        const id = format.ownerId || format.owner_id || "";
+        return ownerProfileForValue(id)?.label || ownerBadgeLabel(format.owner || "");
       }
 
       function renderFormatProfileItem({ format } = {}, phase = "upcoming") {
-        const dateLabel = formatDateRange(format);
         return `
-          <article class="format-profile__item ${phase === "past" ? "format-profile__item--past" : ""}" data-format-profile-item="${escapeHtml(format.id)}" data-format-profile-phase="${escapeHtml(phase)}">
+          <article class="format-profile__item contact-appointment-row ${phase === "past" ? "format-profile__item--past" : ""}" data-format-profile-item="${escapeHtml(format.id)}" data-format-profile-phase="${escapeHtml(phase)}">
+            <div class="contact-appointment-schedule">${contactAppointmentDateMarkup(format, "format", phase === "past")}</div>
+            ${appointmentMark("formats")}
             <div class="format-profile__copy">
-              <time class="profile-date-badge profile-date-badge--format" datetime="${escapeHtml(format.startsAt || format.starts_at || "")}">${escapeHtml(dateLabel)}</time>
               <strong>${escapeHtml(format.title || "Unbenanntes Format")}</strong>
+              <span class="contact-appointment-owner">${escapeHtml(formatProfileOwnerName(format))}</span>
             </div>
             <div class="format-profile__trailing">
-              <span class="format-profile__badges">
-                ${formatProfileOwnerBadgeMarkup(format)}
-                <span class="format-profile__type-badge">${escapeHtml(format.formatType || "Format")}</span>
-              </span>
-              <button class="action-button action-button--compact" type="button" data-format-profile-action="open" data-format-id="${escapeHtml(format.id)}">Öffnen</button>
+              <button class="action-button action-button--compact" type="button" data-format-profile-action="open" data-format-id="${escapeHtml(format.id)}" aria-expanded="false">Details</button>
+            </div>
+            <div class="contact-appointment-details" data-appointment-details hidden>
+              <dl>${appointmentFacts([["Veranstaltungsart", format.formatType], ["Ort", format.location], ["Ziel", format.goal]])}</dl>
+              ${drawerRecordLink("formats", format.id)}
             </div>
           </article>
         `;
       }
 
       function renderFormatProfileGroup(title, entries = [], phase = "upcoming") {
-        const emptyLabel = phase === "past" ? "Noch keine vergangenen Formate" : "Keine kommenden Formate geplant";
-        if (!entries.length) {
-          return `
-            <section class="format-profile__group" data-format-profile-group="${escapeHtml(phase)}">
-              <div class="format-profile__heading">
-                <strong>${escapeHtml(title)}</strong>
-                <span>0 Formate</span>
-              </div>
-              <div class="format-profile__state"><strong>${escapeHtml(emptyLabel)}</strong></div>
-            </section>
-          `;
-        }
-        if (phase === "past") {
-          return `
-            <details class="format-profile__group format-profile__more" data-format-profile-group="${escapeHtml(phase)}">
-              <summary>
-                <span>${escapeHtml(title)}</span>
-                <span>${entries.length} ${entries.length === 1 ? "Format" : "Formate"}</span>
-              </summary>
-              <div class="format-profile__list">
-                ${entries.map((entry) => renderFormatProfileItem(entry, phase)).join("")}
-              </div>
-            </details>
-          `;
-        }
+        const emptyLabel = phase === "past" ? "Noch keine vergangenen Formate" : "Kein Format geplant";
         const visible = entries.slice(0, 3);
         const remaining = entries.slice(3);
         return `
           <section class="format-profile__group" data-format-profile-group="${escapeHtml(phase)}">
-            <div class="format-profile__heading">
-              <strong>${escapeHtml(title)}</strong>
-              <span>${entries.length} ${entries.length === 1 ? "Format" : "Formate"}</span>
-            </div>
-            <div class="format-profile__list">${visible.map((entry) => renderFormatProfileItem(entry, phase)).join("")}</div>
+            <h5 class="contact-appointment-heading contact-appointment-heading--${escapeHtml(phase)}">${escapeHtml(title)}</h5>
+            ${visible.length
+              ? `<div class="format-profile__list">${visible.map((entry) => renderFormatProfileItem(entry, phase)).join("")}</div>`
+              : `<p class="contact-appointment-empty">${emptyLabel}</p>`}
             ${remaining.length ? `
               <details class="format-profile__more">
                 <summary>Weitere ${remaining.length} anzeigen</summary>
@@ -27749,26 +28592,14 @@
         `;
       }
 
-      function renderFormatProfileLinkForm(contactId = "", options = {}) {
-        if (!options.editable || formatDataState !== "ready") return "";
+      function availableProfileFormats(contactId) {
         const linkedIds = new Set(formatsForContact(contactId).map(({ format }) => format.id));
-        const available = formats
-          .filter((format) => format.status !== "Archiviert" && !linkedIds.has(format.id))
-          .sort((left, right) => {
-            const leftTime = formatProfileTime(left) ?? Number.MAX_SAFE_INTEGER;
-            const rightTime = formatProfileTime(right) ?? Number.MAX_SAFE_INTEGER;
-            return leftTime - rightTime || left.title.localeCompare(right.title, "de");
-          });
-        if (!available.length) {
-          return "";
-        }
-        if (!detailFormatLinkOpen) {
-          return `
-            <div class="format-profile__link-disclosure" data-format-profile-link-disclosure>
-              <button class="action-button action-button--compact action-button--primary" type="button" data-format-profile-action="link">Zu Format hinzufügen</button>
-            </div>
-          `;
-        }
+        return formats
+          .filter(format => format.status !== "Archiviert" && !linkedIds.has(format.id))
+          .sort((left, right) => left.title.localeCompare(right.title, "de"));
+      }
+
+      function renderFormatProfileLinkForm(contactId, available) {
         return `
           <form class="format-profile__link-form" data-format-profile-link-form="${escapeHtml(contactId)}">
             <label class="format-profile__link-field">
@@ -27776,7 +28607,7 @@
               <span class="editor-select-shell format-profile__select-shell" data-custom-select data-select-variant="detail" data-select-search="true" data-select-type="format-profile-link-${escapeHtml(contactId)}">
                 <select class="editor-select" name="formatId" required aria-label="Vorhandenes Format auswählen">
                   <option value="">Format auswählen</option>
-                  ${available.map((format) => `<option value="${escapeHtml(format.id)}">${escapeHtml(format.title)} · ${escapeHtml(formatDateRange(format))}</option>`).join("")}
+                  ${available.map((format) => `<option value="${escapeHtml(format.id)}">${escapeHtml(format.title)}</option>`).join("")}
                 </select>
               </span>
             </label>
@@ -27789,41 +28620,35 @@
       }
 
       function renderFormatProfileSection(contact = {}) {
-        const editable = canEditCareObject(contact);
-        const listAction = `<div class="hospitation-card__actions"><button class="action-button action-button--compact" type="button" data-format-profile-action="list" data-contact-id="${escapeHtml(contact.id || "")}">Alle Formate anzeigen</button></div>`;
+        const available = canEditCareObject(contact) && formatDataState === "ready" ? availableProfileFormats(contact.id) : [];
+        const listAction = drawerModuleLink(`formats?contactId=${encodeURIComponent(contact.id)}`, "Zum Modul Formate", `data-format-profile-action="list" data-contact-id="${escapeHtml(contact.id)}"`, "formats");
+        const heading = `<div class="profile-section-heading">
+          <h4 class="detail-section-title">Formate</h4>
+          <div class="contact-appointment-actions">
+            ${listAction}
+            ${available.length ? `<button class="action-button action-button--compact action-button--primary" type="button" data-format-profile-action="link" aria-expanded="${detailFormatLinkOpen}">Zu Format hinzufügen</button>` : ""}
+          </div>
+        </div>`;
         if (formatDataState === "loading") {
-          return `<div class="section-block" data-format-profile-section><h4 class="detail-section-title">Formate</h4><div class="format-profile__state" role="status"><strong>Formate werden geladen</strong><span>Kandidaturen und Teilnahmen erscheinen gleich.</span></div>${listAction}</div>`;
+          return `<div class="section-block" data-format-profile-section>${heading}<div class="format-profile__state" role="status"><strong>Formate werden geladen</strong><span>Kandidaturen und Teilnahmen erscheinen gleich.</span></div></div>`;
         }
         if (formatDataState === "error") {
-          return `<div class="section-block" data-format-profile-section><h4 class="detail-section-title">Formate</h4><div class="format-profile__state format-profile__state--error" role="alert"><strong>Formate konnten nicht geladen werden</strong><span>${escapeHtml(formatLoadErrorMessage || "Bitte prüfe die Verbindung und versuche es erneut.")}</span><button class="action-button action-button--compact" type="button" data-format-profile-action="retry">Erneut laden</button></div>${listAction}</div>`;
+          return `<div class="section-block" data-format-profile-section>${heading}<div class="format-profile__state format-profile__state--error" role="alert"><strong>Formate konnten nicht geladen werden</strong><span>${escapeHtml(formatLoadErrorMessage || "Bitte prüfe die Verbindung und versuche es erneut.")}</span><button class="action-button action-button--compact" type="button" data-format-profile-action="retry">Erneut laden</button></div></div>`;
         }
-        const entries = formatsForContact(contact.id);
-        const now = Date.now();
-        const upcoming = entries
-          .filter(({ format }) => !formatProfileIsPast(format, now))
-          .sort((left, right) => (formatProfileTime(left.format) ?? Number.MAX_SAFE_INTEGER) - (formatProfileTime(right.format) ?? Number.MAX_SAFE_INTEGER));
-        const past = entries
-          .filter(({ format }) => formatProfileIsPast(format, now))
-          .sort((left, right) => (formatProfileTime(right.format) || 0) - (formatProfileTime(left.format) || 0));
         return `
           <div class="section-block" data-format-profile-section>
-            <div class="profile-section-heading">
-              <div>
-                <h4 class="detail-section-title">Formate</h4>
-              </div>
-            </div>
+            ${heading}
             <p class="format-feedback" data-format-profile-feedback role="status" aria-live="polite"></p>
             <div class="format-profile">
-              ${renderFormatProfileGroup("Kommende Formate", upcoming, "upcoming")}
-              ${renderFormatProfileGroup("Vergangene Formate", past, "past")}
-              ${renderFormatProfileLinkForm(contact.id, { editable })}
+              ${detailFormatLinkOpen && available.length ? renderFormatProfileLinkForm(contact.id, available) : ""}
+              ${renderProfileFormatGroups(formatsForContact(contact.id))}
             </div>
-            ${listAction}
           </div>
         `;
       }
 
       function bindFormatProfileActions(root = document, contact = {}, rerender = () => {}) {
+        bindDemoRecordSwitches(root, "formats");
         const setProfileFormatFeedback = (message = "", tone = "") => {
           const feedback = root.querySelector("[data-format-profile-feedback]");
           if (!feedback) return;
@@ -27833,7 +28658,9 @@
         root.querySelector("[data-format-profile-link-form]")?.addEventListener("submit", async (event) => {
           event.preventDefault();
           if (!canEditCareObject(contact)) return;
-          const data = new FormData(event.currentTarget);
+          const form = event.currentTarget;
+          if (form.getAttribute("aria-busy") === "true") return;
+          const data = new FormData(form);
           const formatId = String(data.get("formatId") || "");
           if (!formatId || !contact.id) return;
           const format = formats.find((item) => item.id === formatId);
@@ -27842,7 +28669,7 @@
             return;
           }
           try {
-            event.currentTarget.setAttribute("aria-busy", "true");
+            form.setAttribute("aria-busy", "true");
             const updated = await window.dataService.addFormatParticipant(formatId, contact.id, { invitationStatus: "Kandidat" });
             replaceFormat(updated);
             setStorageStatus("Kontakt zum Format hinzugefügt");
@@ -27850,18 +28677,19 @@
             rerender();
           } catch (error) {
             console.error("Format konnte nicht mit dem Kontakt verknüpft werden.", error);
-            event.currentTarget.setAttribute("aria-busy", "false");
+            form.removeAttribute("aria-busy");
             setProfileFormatFeedback(`Format konnte nicht verknüpft werden: ${error?.message || "Bitte prüfe Berechtigung und Verbindung."}`, "error");
           }
         });
-        root.querySelectorAll("[data-format-profile-action]").forEach((button) => {
+        root.querySelectorAll("button[data-format-profile-action]").forEach((button) => {
           button.addEventListener("click", async () => {
             const action = button.dataset.formatProfileAction;
             if (action === "link") {
               if (!canEditCareObject(contact)) return;
-              detailFormatLinkOpen = true;
+              detailFormatLinkOpen = !detailFormatLinkOpen;
               rerender();
-              window.setTimeout(() => root.querySelector("[data-format-profile-link-form] [name='formatId']")?.closest("[data-custom-select]")?.querySelector(".custom-select-trigger")?.focus({ preventScroll: true }), 0);
+              const focusTarget = detailFormatLinkOpen ? "[data-format-profile-link-form] .custom-select-trigger" : "[data-format-profile-action='link']";
+              root.querySelector(focusTarget)?.focus({ preventScroll: true });
               return;
             }
             if (action === "cancel-link") {
@@ -27875,104 +28703,40 @@
               rerender();
               return;
             }
-            if (action === "list") {
-              formatContactFilterId = contact.id;
-              activeFormatId = filteredFormats()[0]?.id || null;
-              formatDetailExpanded = false;
-              formatActiveTab = "overview";
-              setActiveView("formats");
-              updateRouteHash("formats");
-              updateView();
-              return;
-            }
-            if (action !== "open") return;
-            formatContactFilterId = "";
-            activeFormatId = button.dataset.formatId || filteredFormats()[0]?.id || null;
-            formatDetailExpanded = true;
-            formatActiveTab = "participants";
-            setActiveView("formats");
-            updateRouteHash("formats");
-            updateView();
+            if (action === "open") toggleAppointmentDetails(button);
           });
         });
       }
 
-      function participationSummaryCount(count, singular, plural) {
-        return `${count} ${count === 1 ? singular : plural}`;
-      }
-
-      function participationSummaryIconMarkup(kind = "hospitations") {
-        if (kind === "formats") {
-          return `
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <rect x="4" y="4" width="6" height="6" rx="1.5"></rect>
-              <rect x="14" y="4" width="6" height="6" rx="1.5"></rect>
-              <rect x="4" y="14" width="6" height="6" rx="1.5"></rect>
-              <rect x="14" y="14" width="6" height="6" rx="1.5"></rect>
-            </svg>
-          `;
-        }
+      function participationSummaryCard(kind, title, dataState, label) {
+        if (dataState === "loading") label = "Daten werden geladen";
+        if (dataState === "error") label = "Daten nicht verfügbar";
         return `
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <rect x="4" y="6" width="16" height="14" rx="3"></rect>
-            <path d="M8 3v6M16 3v6M4 11h16"></path>
-            <path d="M8 15h3M13 15h3"></path>
-          </svg>
+          <button class="participation-summary-card" type="button" data-participation-summary-item="${kind}" data-participation-summary-target="${kind}">
+            <img class="participation-summary-card__icon" src="${notificationCompassMark(kind)}" width="26" height="26" alt="">
+            <span class="participation-summary-card__body">
+              <span class="participation-summary-card__title">${title}</span>
+              <strong>${label}</strong>
+            </span>
+            <span class="participation-summary-card__chevron" aria-hidden="true"></span>
+          </button>
         `;
       }
 
-      function renderParticipationProfileSummary(contact = {}, hospitationItems = []) {
+      function participationSummaryMarkup(hospitationItems, formatEntries, stakeholderCards) {
         const now = Date.now();
-        const { ongoing, nextItem } = hospitationProfileNext(hospitationItems, now);
-        const historicalCount = hospitationItems.filter((item) => hospitationProfileIsHistorical(item, now)).length;
-        const formatEntries = formatsForContact(contact.id);
-        const upcomingFormats = formatEntries
-          .filter(({ format }) => !formatProfileIsPast(format, now))
-          .sort((left, right) => (formatProfileTime(left.format) ?? Number.MAX_SAFE_INTEGER) - (formatProfileTime(right.format) ?? Number.MAX_SAFE_INTEGER));
-        const pastFormatCount = formatEntries.length - upcomingFormats.length;
-        const nextFormatEntry = upcomingFormats[0] || null;
-        return `
-          <div class="section-block participation-summary-block" data-participation-summary>
-            <h4 class="detail-section-title">Beteiligung</h4>
-            <div class="participation-summary">
-              <button class="participation-summary-card participation-summary-card--hospitations" type="button" data-participation-summary-item="hospitations" data-participation-summary-target="hospitations">
-                <span class="participation-summary-card__header">
-                  <span class="participation-summary-card__icon">${participationSummaryIconMarkup("hospitations")}</span>
-                  <span class="participation-summary-card__title">Hospitationen</span>
-                  <span class="participation-summary-card__chevron" aria-hidden="true">›</span>
-                </span>
-                <span class="participation-summary-card__body">
-                  <strong>${hospitationDataState === "loading" ? "Termine werden geladen" : hospitationDataState === "error" ? "Termine nicht verfügbar" : nextItem ? ongoing ? "Aktuelle Hospitation" : "Nächste Hospitation" : "Noch keine Hospitation geplant"}</strong>
-                  <span class="participation-summary-card__badges">
-                    ${hospitationDataState === "ready" && nextItem ? `<time class="profile-date-badge profile-date-badge--hospitation" datetime="${escapeHtml(nextItem.startsAt || nextItem.starts_at || "")}">${escapeHtml(hospitationDateOnlyLabel(nextItem))}</time>` : ""}
-                    ${hospitationDataState === "ready" ? `<span class="participation-summary-card__count">${participationSummaryCount(historicalCount, "bisher", "bisher")}</span>` : ""}
-                    ${hospitationDataState === "error" ? `<span class="participation-summary-card__state participation-summary-card__state--error">Nicht verfügbar</span>` : ""}
-                  </span>
-                </span>
-              </button>
-              <button class="participation-summary-card participation-summary-card--formats" type="button" data-participation-summary-item="formats" data-participation-summary-target="formats">
-                <span class="participation-summary-card__header">
-                  <span class="participation-summary-card__icon">${participationSummaryIconMarkup("formats")}</span>
-                  <span class="participation-summary-card__title">Formate</span>
-                  <span class="participation-summary-card__chevron" aria-hidden="true">›</span>
-                </span>
-                <span class="participation-summary-card__body">
-                  <strong>${formatDataState === "loading" ? "Formate werden geladen" : formatDataState === "error" ? "Formate nicht verfügbar" : nextFormatEntry ? escapeHtml(nextFormatEntry.format.title || "Nächstes Format") : "Noch kein kommendes Format"}</strong>
-                  <span class="participation-summary-card__badges">
-                    ${formatDataState === "ready" && nextFormatEntry ? `
-                      <span class="format-profile__type-badge">${escapeHtml(nextFormatEntry.format.formatType || "Format")}</span>
-                      ${formatParticipationStatusBadgeMarkup(nextFormatEntry.participant.invitationStatus)}
-                      <time class="profile-date-badge profile-date-badge--format" datetime="${escapeHtml(nextFormatEntry.format.startsAt || nextFormatEntry.format.starts_at || "")}">${escapeHtml(formatDateRange(nextFormatEntry.format))}</time>
-                    ` : ""}
-                    ${formatDataState === "ready" && upcomingFormats.length > 1 ? `<span class="participation-summary-card__count">${upcomingFormats.length - 1} weitere</span>` : ""}
-                    ${formatDataState === "ready" && pastFormatCount ? `<span class="participation-summary-card__count">${pastFormatCount} abgeschlossen</span>` : ""}
-                    ${formatDataState === "error" ? `<span class="participation-summary-card__state participation-summary-card__state--error">Nicht verfügbar</span>` : ""}
-                  </span>
-                </span>
-              </button>
-            </div>
-          </div>
-        `;
+        const visitCount = hospitationItems.filter(item => hospitationProfileIsHistorical(item, now)).length;
+        const formatCount = formatEntries.filter(({ format }) => formatProfileIsPast(format, now)).length;
+        return `<div class="section-block participation-summary-block" data-participation-summary>
+          <h4 class="detail-section-title">Beteiligung</h4><div class="participation-summary">
+            ${participationSummaryCard("hospitations", "Hospitationen", hospitationDataState, visitCount ? `${visitCount} ${visitCount === 1 ? "bisherige Hospitation" : "bisherige Hospitationen"}` : "Keine bisherigen Hospitationen")}
+            ${stakeholderCards}
+            ${participationSummaryCard("formats", "Formate", formatDataState, formatCount ? `${formatCount} ${formatCount === 1 ? "vergangenes Format" : "vergangene Formate"}` : "Keine vergangenen Formate")}
+          </div></div>`;
+      }
+
+      function renderParticipationProfileSummary(contact, hospitationItems) {
+        return participationSummaryMarkup(hospitationItems, formatsForContact(contact.id), linkedStakeholderCards(linkedExpertContactsForContact(contact), "person"));
       }
 
       function formatParticipantContacts(format) {
@@ -28351,116 +29115,26 @@
         `;
       }
 
-      function renderFormatOverviewHero(format) {
-        return `
-          <section class="format-overview-hero">
-            <div class="format-overview-copy">
-              <div class="format-overview-title">
-                <h4>${escapeHtml(format.title || "Neues Format")}</h4>
-                ${canEditFormat(format) ? `
-                  <button class="action-button format-title-edit-button" type="button" data-edit-format-title="${escapeHtml(format.id)}" aria-label="Format-Titel bearbeiten">
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M12 20h9"></path>
-                      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
-                    </svg>
-                  </button>
-                ` : ""}
-              </div>
-              <div class="format-overview-actions">
-                ${canEditFormat(format) ? `<button class="action-button action-button--primary" type="button" id="open-participant-planner">Teilnehmer auswählen</button>` : ""}
-              </div>
-            </div>
-          </section>
-        `;
-      }
-
       function formatTypeIconMarkup(formatType = "") {
-        const normalizedType = String(formatType || "").toLowerCase();
-        let tone = "diskussion";
-        let paths = `
-          <path d="M5.5 8.2h7.2a3.2 3.2 0 0 1 0 6.4H10l-4 3.1v-3.1h-.5a3.2 3.2 0 0 1 0-6.4Z"></path>
-          <path d="M13.2 6.5h5.1a3 3 0 0 1 0 6h-.4v2.7l-3.2-2.7h-1.2"></path>
-          <path d="M8 11.2h3.5M15.6 9.5h2.1"></path>
-        `;
-        if (normalizedType.includes("roundtable")) {
-          tone = "roundtable";
-          paths = `
-            <circle cx="12" cy="12" r="5.4"></circle>
-            <path d="M9.2 12h5.6M12 9.2v5.6"></path>
-            <path d="M12 3.5c2.9 0 5.6 1.1 7.6 3.1M20.5 12c0 2.8-1.3 5.3-3.3 6.9M12 20.5a8.4 8.4 0 0 1-7.6-4.8M3.5 12c0-2.9 1.4-5.4 3.6-7"></path>
-            <circle cx="12" cy="3.5" r="1.45"></circle>
-            <circle cx="20.5" cy="12" r="1.45"></circle>
-            <circle cx="12" cy="20.5" r="1.45"></circle>
-            <circle cx="3.5" cy="12" r="1.45"></circle>
-          `;
-        } else if (normalizedType.includes("fach")) {
-          tone = "fachgespraech";
-          paths = `
-            <path d="M5.2 7h9.5a3.8 3.8 0 0 1 0 7.6h-3.2L6.2 18v-3.4h-1A3.8 3.8 0 0 1 5.2 7Z"></path>
-            <path d="M13.4 10.8h5.2a2.9 2.9 0 0 1 0 5.8h-.7v2.7l-3.2-2.7h-1.6"></path>
-            <path d="M8 10.6h4.7M8 13h2.4"></path>
-          `;
-        } else if (normalizedType.includes("workshop")) {
-          tone = "workshop";
-          paths = `
-            <path d="M5 5.8h14v9.4H5z"></path>
-            <path d="M8 18.5h8M12 15.2v3.3"></path>
-            <path d="M8 8.8h3.6M8 11.6h6.8"></path>
-            <path d="m17.4 7.4.45 1.05 1.05.45-1.05.45-.45 1.05-.45-1.05-1.05-.45 1.05-.45Z"></path>
-            <path d="M7.1 19.4 5.5 21M16.9 19.4l1.6 1.6"></path>
-          `;
-        } else if (normalizedType.includes("veranstaltung")) {
-          tone = "veranstaltung";
-          paths = `
-            <path d="M6 6.5h12a2 2 0 0 1 2 2V18H4V8.5a2 2 0 0 1 2-2Z"></path>
-            <path d="M8 4v4M16 4v4M4 10.2h16"></path>
-            <path d="M8 15.5c1.5-1.7 2.8-2.5 4-2.5s2.5.8 4 2.5"></path>
-            <path d="M8.5 18h7"></path>
-          `;
-        }
-        return `
-          <span class="format-type-icon format-type-icon--${tone}" aria-hidden="true">
-            <svg viewBox="0 0 24 24">${paths}</svg>
-          </span>
-        `;
-      }
-
-      function formatTypeBadgeMarkup(formatType = "") {
-        const label = String(formatType || "Format").trim() || "Format";
-        const normalizedType = label.toLowerCase();
-        let tone = "type-roundtable";
-        if (normalizedType.includes("fach")) tone = "type-fachgespraech";
-        else if (normalizedType.includes("workshop")) tone = "type-workshop";
-        else if (normalizedType.includes("veranstaltung")) tone = "type-veranstaltung";
-        else if (normalizedType.includes("diskussion")) tone = "type-diskussion";
-        return `<span class="format-badge format-type-badge format-badge--${tone}">${escapeHtml(label)}</span>`;
-      }
-
-      function formatStatusBadgeMarkup(status = "") {
-        const label = String(status || "Planung").trim() || "Planung";
-        const normalizedStatus = label.toLowerCase();
-        let tone = "status-planning";
-        let icon = `<path d="M4 6h10"></path><path d="M4 12h7"></path><path d="M4 18h5"></path><path d="M17 10v6l4 2"></path>`;
-        if (normalizedStatus === "aktiv") {
-          tone = "status-active";
-          icon = `<path d="M7 12h10"></path><path d="m13 8 4 4-4 4"></path><circle cx="12" cy="12" r="9"></circle>`;
-        }
-        else if (normalizedStatus === "abgeschlossen") {
-          tone = "status-done";
-          icon = `<path d="m5 12 4 4L19 6"></path><circle cx="12" cy="12" r="9"></circle>`;
-        }
-        else if (normalizedStatus === "archiviert") {
-          tone = "status-archived";
-          icon = `<path d="M4 7h16v13H4z"></path><path d="M3 4h18v3H3z"></path><path d="M9 11h6"></path>`;
-        }
-        return `<span class="format-badge format-status-badge format-badge--${tone}"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>${escapeHtml(label)}</span>`;
+        const workshop = '<path d="m4 16 8-8 4 4-8 8-5 1 1-5Zm8-8 3-3a2.2 2.2 0 0 1 3 0l1 1a2.2 2.2 0 0 1 0 3l-3 3M5 15l4 4M4 4l4 4m8 8 4 4m-2-8 3 3-5 5"/>';
+        const symbols = {
+          Roundtable: '<circle cx="12" cy="13" r="5"/><circle cx="12" cy="3.5" r="1.7"/><circle cx="3.8" cy="17.5" r="1.7"/><circle cx="20.2" cy="17.5" r="1.7"/><path d="M8.5 6.7a6.4 6.4 0 0 1 7 0M2.8 13.4a5.8 5.8 0 0 1 3.3 5.8m11.8 0a5.8 5.8 0 0 1 3.3-5.8"/>',
+          Workshop: workshop,
+          Werkstatt: workshop,
+          Fachgespräch: '<path d="M7 4h11a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-6l-4 4v-4H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/><path d="M9 8h7m-7 3h4"/>',
+          Veranstaltung: '<rect x="3" y="5" width="18" height="15" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 4h3"/>',
+          Diskussionsformat: '<path d="M19 10v2a7 7 0 0 1-14 0v-2m7 9v3m-4 0h8"/><rect x="8" y="2" width="8" height="13" rx="4"/><path d="M9 6h3m-3 3h3"/>'
+        };
+        return `<span class="format-type-icon" data-format-type="${escapeHtml(formatType)}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">${Object.hasOwn(symbols, formatType) ? symbols[formatType] : symbols.Veranstaltung}</svg></span>`;
       }
 
       function formatOwnerBadgeMarkup(format = {}) {
-        const ownerValue = format.ownerId || format.owner;
-        const label = ownerDisplayLabel(ownerValue);
-        if (!label) return ownerBadgeMarkup({ owner: "", ownerId: "" });
-        return ownerBadgeMarkup({ owner: ownerValue, ownerId: format.ownerId || "" });
+        const owner = format.ownerId || format.owner;
+        const label = ownerBadgeLabel(ownerDisplayLabel(owner));
+        if (!label) return '<span class="format-owner">Kein Owner</span>';
+        const avatar = contactOwnerChoiceAvatar(owner) ||
+          `<span class="contact-owner-choice-avatar" aria-hidden="true">${escapeHtml(initialsFromLabel(label))}</span>`;
+        return `<span class="format-owner">${avatar}<span>${escapeHtml(label)}</span></span>`;
       }
 
       function formatTabDomId(format, tabId, kind = "tab") {
@@ -28540,7 +29214,6 @@
       function renderFormatOverviewTab(format) {
         return `
           <div class="format-tab-panel" role="tabpanel" ${formatTabPanelAttributes(format, "overview")}>
-            ${renderFormatOverviewHero(format)}
             <section class="format-section">
               <div class="format-facts-grid">
                 ${renderFormatBasisFacts(format)}
@@ -28554,12 +29227,6 @@
         return `
           <div class="format-tab-panel" role="tabpanel" ${formatTabPanelAttributes(format, "participants")}>
             <section class="format-section">
-              <div class="format-section-head">
-                <div></div>
-                <div class="format-participant-actions">
-                  ${canEditFormat(format) ? `<button class="action-button action-button--primary" type="button" id="open-participant-planner">Teilnehmer auswählen</button>` : ""}
-                </div>
-              </div>
               ${renderParticipantCards(format)}
             </section>
           </div>
@@ -28619,9 +29286,9 @@
           id: `legacy-${format.id || "format"}`,
           text: raw,
           authorId: "",
-          authorName: "Bisherige Notiz",
+          authorName: "",
           authorRole: "",
-          createdAt: format.updatedAt || format.createdAt || "",
+          createdAt: "",
           editedAt: ""
         }];
       }
@@ -28660,7 +29327,7 @@
           if (parsed?.kind === "contact-notes-thread-v1" && Array.isArray(parsed.messages)) {
             return parsed.messages
               .map((message) => {
-                const authorName = String(message.authorName || "Unbekannter Nutzer");
+                const authorName = String(message.authorName || "");
                 return {
                   id: String(message.id || window.crypto?.randomUUID?.() || Date.now()),
                   text: String(message.text || "").trim(),
@@ -28669,7 +29336,7 @@
                   authorRole: String(message.authorRole || ""),
                   createdAt: String(message.createdAt || ""),
                   editedAt: String(message.editedAt || ""),
-                  readonly: Boolean(message.readonly) || (!message.authorId && authorName === "Bisherige Notiz")
+                  readonly: Boolean(message.readonly) || !message.authorId
                 };
               })
               .filter((message) => message.text);
@@ -28683,9 +29350,9 @@
               id: `legacy-${contact.id || "contact"}`,
               text: cleaned,
               authorId: "",
-              authorName: "Bisherige Notiz",
+              authorName: "",
               authorRole: "",
-              createdAt: contact.updatedAt || contact.createdAt || "",
+              createdAt: "",
               editedAt: "",
               readonly: true
             }]
@@ -28738,12 +29405,54 @@
         return escapeHtml(initialsFromLabel(message.authorName || "BN"));
       }
 
+      function bindContactNoteRemoval(button, remove) {
+        button.addEventListener("click", () => {
+          if (button.disabled) return;
+          const card = button.closest(".format-chat-message");
+          if (!card) return;
+          const existing = card.querySelector(".contact-note-confirm");
+          if (existing) return existing.querySelector("[data-keep-note]").focus();
+          const prompt = document.createElement("div");
+          prompt.className = "contact-note-confirm";
+          prompt.setAttribute("role", "group");
+          prompt.setAttribute("aria-label", "Löschen der Notiz bestätigen");
+          prompt.innerHTML = `
+            <span>Diese Notiz endgültig löschen?</span>
+            <button class="action-button" type="button" data-keep-note>Behalten</button>
+            <button class="action-button" type="button" data-confirm-note-removal>Notiz löschen</button>`;
+          card.append(prompt);
+          const cancel = prompt.querySelector("[data-keep-note]");
+          const confirm = prompt.querySelector("[data-confirm-note-removal]");
+          const close = () => {
+            prompt.remove();
+            button.focus({ preventScroll: true });
+          };
+          cancel.addEventListener("click", close);
+          prompt.addEventListener("keydown", event => {
+            if (event.key !== "Escape") return;
+            event.preventDefault();
+            event.stopPropagation();
+            close();
+          });
+          confirm.addEventListener("click", async () => {
+            if (confirm.disabled) return;
+            cancel.disabled = confirm.disabled = true;
+            try {
+              await remove();
+            } finally {
+              if (prompt.isConnected) close();
+            }
+          });
+          cancel.focus({ preventScroll: true });
+        });
+      }
+
       function contactNotesAuthorLabel() {
         return formatNotesAuthorLabel();
       }
 
       function renderCurrentContactAuthorAvatar() {
-        return renderCurrentFormatAuthorAvatar();
+        return renderContactChatAvatar({ authorId: currentProfile?.id, authorName: contactNotesAuthorLabel() });
       }
 
       function ownsContactNote(message = {}) {
@@ -28751,7 +29460,9 @@
       }
 
       function renderContactChatAvatar(message) {
-        return renderFormatChatAvatar(message);
+        const profile = message.authorId === currentProfile?.id ? currentProfile : contactNoteProfile(message.authorId);
+        if (profile && contactProfileImageUrl(profileAvatarUrl(profile))) return avatarMarkup(profile, "format-chat-avatar-image");
+        return message.authorName ? escapeHtml(initialsFromLabel(message.authorName)) : "";
       }
 
       function renderFormatNotesThread(format) {
@@ -28760,6 +29471,10 @@
           <div class="format-notes-thread">
             <div class="format-chat-list" aria-live="polite">
               ${messages.length ? messages.map((message) => {
+                if (!message.authorId && message.id === `legacy-${format.id || "format"}`) {
+                  return `<details class="contact-note-archive"><summary>Übernommener Formattext ohne Autorenzuordnung</summary>
+                    <p class="format-chat-text">${escapeHtml(message.text)}</p></details>`;
+                }
                 const canManageMessage = canEditFormat(format) && ownsFormatNote(message);
                 const isEditing = canManageMessage && formatEditingNoteId === message.id;
                 return `
@@ -28768,7 +29483,6 @@
                   <div class="format-chat-content">
                     <div class="format-chat-meta">
                       <strong>${escapeHtml(message.authorName)}</strong>
-                      ${message.authorRole ? `<span>${escapeHtml(roleLabel(message.authorRole))}</span>` : ""}
                       <time datetime="${escapeHtml(message.createdAt)}">${escapeHtml(formatDateTimeLabel(message.createdAt) || "Zeitpunkt offen")}</time>
                       ${message.editedAt ? `<span>bearbeitet</span>` : ""}
                       ${canManageMessage ? `
@@ -28794,7 +29508,7 @@
             </div>
             ${canEditFormat(format) ? `
               <form class="format-chat-composer" id="format-notes-composer">
-                <textarea id="format-notes-message" name="message" placeholder="Neue Notiz schreiben..." aria-label="Neue Formatnotiz"></textarea>
+                <textarea id="format-notes-message" name="message" placeholder="Welche Rückmeldung oder Vereinbarung möchtest du festhalten?" aria-label="Neue Formatnotiz"></textarea>
                 <div class="format-chat-composer-footer">
                   <span class="format-chat-composer-author">
                     <span class="format-chat-avatar" aria-hidden="true">${renderCurrentFormatAuthorAvatar()}</span>
@@ -28810,29 +29524,30 @@
         `;
       }
 
+      function renderUnattributedContactText(message, query = "") {
+        return `<details class="contact-note-archive" ${query ? "open" : ""}>
+          <summary>Übernommener Kontakttext ohne Autorenzuordnung</summary>
+          <p class="format-chat-text">${highlightedContactNoteText(message.text, query)}</p>
+        </details>`;
+      }
+
       function renderLegacyContactNotesThread(contact) {
         const messages = parseContactNotesThread(contact.note, contact);
         return `
           <div class="format-notes-thread contact-notes-thread">
             <div class="format-chat-list" aria-live="polite">
               ${messages.length ? messages.map((message) => {
+                if (!message.authorId) return renderUnattributedContactText(message);
                 const canManageMessage = canEditContacts() && ownsContactNote(message);
                 const isEditing = canManageMessage && contactEditingNoteId === message.id;
                 return `
-                <article class="format-chat-message" data-contact-note="${escapeHtml(message.id)}">
+                <article class="format-chat-message${ownsContactNote(message) ? " is-own-message" : ""}" data-contact-note="${escapeHtml(message.id)}">
                   <span class="format-chat-avatar" aria-hidden="true">${renderContactChatAvatar(message)}</span>
                   <div class="format-chat-content">
                     <div class="format-chat-meta">
                       <strong>${escapeHtml(message.authorName)}</strong>
-                      ${message.authorRole ? `<span>${escapeHtml(roleLabel(message.authorRole))}</span>` : ""}
                       <time datetime="${escapeHtml(message.createdAt)}">${escapeHtml(formatDateTimeLabel(message.createdAt) || "Zeitpunkt offen")}</time>
                       ${message.editedAt ? `<span>bearbeitet</span>` : ""}
-                      ${canManageMessage ? `
-                        <span class="format-chat-message-actions">
-                          <button type="button" data-edit-contact-note="${escapeHtml(message.id)}">Bearbeiten</button>
-                          <button type="button" data-delete-contact-note="${escapeHtml(message.id)}">Löschen</button>
-                        </span>
-                      ` : ""}
                     </div>
                     ${isEditing ? `
                       <form class="format-chat-edit-form" data-contact-note-edit-form="${escapeHtml(message.id)}">
@@ -28844,13 +29559,19 @@
                       </form>
                     ` : `<p class="format-chat-text">${escapeHtml(message.text)}</p>`}
                   </div>
+                  ${canManageMessage ? `
+                    <span class="format-chat-message-actions">
+                      <button type="button" data-edit-contact-note="${escapeHtml(message.id)}">Bearbeiten</button>
+                      <button type="button" data-delete-contact-note="${escapeHtml(message.id)}">Löschen</button>
+                    </span>
+                  ` : ""}
                 </article>
               `;
               }).join("") : `<div class="empty">Noch keine Notiz im Verlauf.</div>`}
             </div>
-            ${canEditContacts() ? `
+            ${currentProfile?.id && canEditContacts() ? `
               <form class="format-chat-composer" id="contact-notes-composer">
-                <textarea id="contact-notes-message" name="message" placeholder="Neue Notiz schreiben..." aria-label="Neue Kontaktnotiz"></textarea>
+                <textarea id="contact-notes-message" name="message" placeholder="Zum Beispiel ein Gesprächsergebnis oder ein vereinbarter Rückruf" aria-label="Neue Kontaktnotiz"></textarea>
                 <div class="format-chat-composer-footer">
                   <span class="format-chat-composer-author">
                     <span class="format-chat-avatar" aria-hidden="true">${renderCurrentContactAuthorAvatar()}</span>
@@ -28878,8 +29599,7 @@
             id: String(note.id || ""),
             text: String(note.text || note.body || "").trim(),
             authorId: String(note.createdBy || ""),
-            authorName: profile?.label || (note.createdBy === currentProfile?.id ? contactNotesAuthorLabel() : "Teammitglied"),
-            authorRole: profile?.role || "",
+            authorName: ownerBadgeLabel(profile?.label) || (note.createdBy === currentProfile?.id ? contactNotesAuthorLabel() : ""),
             createdAt: String(note.createdAt || ""),
             editedAt: note.updatedAt && note.updatedAt !== note.createdAt ? note.updatedAt : "",
             readonly: false,
@@ -28978,45 +29698,20 @@
       }
 
       function contactNoteDraft(contactId) {
-        return contactNoteDrafts.get(contactId) || {
-          contentType: "free_note",
-          text: "",
-          emailSubject: "",
-          emailSender: "",
-          emailRecipients: "",
-          emailOccurredAt: "",
-          description: ""
-        };
+        return contactNoteDrafts.get(contactId) || { text: "" };
       }
 
       function renderContactNoteComposer(contact) {
         const draft = contactNoteDraft(contact.id);
-        const files = pendingContactNoteFiles.get(contact.id) || [];
         return `
           <form class="format-chat-composer contact-note-composer" id="contact-notes-composer" data-contact-note-composer="${escapeHtml(contact.id)}">
-            <textarea id="contact-notes-message" name="message" placeholder="Neue Notiz schreiben…" aria-label="Neue Kontaktnotiz">${escapeHtml(draft.text)}</textarea>
-            <input class="visually-hidden" type="file" name="attachments" aria-label="Dokumente auswählen" accept=".txt,.pdf,.docx,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple>
-            ${files.length ? `
-              <div class="contact-note-pending-files" aria-live="polite">
-                ${files.map((file, index) => `
-                  <span class="contact-note-pending-file">
-                    <span>${escapeHtml(file.name)} · ${escapeHtml(formatFileSize(file.size))}</span>
-                    <button type="button" data-remove-pending-contact-note-file="${index}" aria-label="${escapeHtml(file.name)} entfernen">&times;</button>
-                  </span>
-                `).join("")}
-              </div>
-            ` : ""}
-            <div class="format-chat-composer-footer">
-              <span class="format-chat-composer-author">
-                <span class="format-chat-avatar" aria-hidden="true">${renderCurrentContactAuthorAvatar()}</span>
-                <span class="format-chat-meta">Schreibt als <strong>${escapeHtml(contactNotesAuthorLabel())}</strong></span>
-              </span>
-              <span class="contact-note-composer-actions">
-                <button class="contact-note-add-attachment" type="button" data-add-contact-note-attachment aria-label="Dokument anhängen" title="Dokument anhängen">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
-                </button>
+            <div class="contact-note-writing-area">
+              <textarea rows="4" id="contact-notes-message" name="message" placeholder="Zum Beispiel ein Gesprächsergebnis oder ein vereinbarter Rückruf" aria-label="Neue Kontaktnotiz">${escapeHtml(draft.text)}</textarea>
+              <div class="format-chat-composer-footer">
+                <span class="format-chat-composer-author"><span class="format-chat-avatar" aria-hidden="true">${renderCurrentContactAuthorAvatar()}</span>
+                  <span class="format-chat-meta">Schreibt als <strong>${escapeHtml(contactNotesAuthorLabel())}</strong></span></span>
                 <button class="action-button action-button--primary" type="submit">Notiz senden</button>
-              </span>
+              </div>
             </div>
           </form>
         `;
@@ -29070,7 +29765,9 @@
         const state = contactNoteLoadState.get(contact.id) || "idle";
         if (state === "idle") window.setTimeout(() => ensureContactNotesLoaded(contact.id), 0);
         const query = contactNoteSearchQueries.get(contact.id) || "";
-        const allMessages = normalizedContactNotes(contact);
+        const entries = normalizedContactNotes(contact);
+        const allMessages = entries.filter((message) => message.authorId);
+        const legacyTexts = entries.filter((message) => !message.authorId && (!query || contactNoteSearchText(message).includes(query.toLocaleLowerCase("de"))));
         const searchMatches = contactNoteSearchMatches.get(contact.id);
         const remoteNoteIds = searchMatches?.query === query ? searchMatches.noteIds : new Set();
         const messages = query
@@ -29078,35 +29775,33 @@
           : allMessages;
         return `
           <div class="format-notes-thread contact-notes-thread">
-            <div class="contact-notes-tools">
-              <input class="contact-notes-search" type="search" value="${escapeHtml(query)}" placeholder="In Notizen und Anhängen suchen" aria-label="In Notizen und Anhängen suchen">
-              <span class="format-chat-meta">${messages.length} ${messages.length === 1 ? "Treffer" : "Treffer"}</span>
-            </div>
+            ${canEditContacts() && currentProfile?.id ? renderContactNoteComposer(contact) : `<div class="detail-permission-note">${escapeHtml(viewerCreateDisabledMessage("das Schreiben von Notizen"))}</div>`}
+            <header class="contact-notes-tools">
+              <span class="contact-notes-count" aria-live="polite">${query ? `${messages.length + legacyTexts.length} Treffer` : messages.length === 1 ? "1 Notiz" : `${messages.length} Notizen`}</span>
+              <label class="contact-notes-query">
+                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m16 16 4.5 4.5"></path></svg>
+                <input class="contact-notes-search" type="search" value="${escapeHtml(query)}" placeholder="Notizen durchsuchen" aria-label="Notizen durchsuchen">
+              </label>
+            </header>
             ${state === "loading" ? `<div class="history-loading">Notizen werden geladen…</div>` : ""}
+            ${state === "loaded" && activeContactNoteTargetId && !entries.some(entry => entry.id === activeContactNoteTargetId) ? '<p role="status" class="detail-permission-note">Diese Notiz ist nicht mehr verfügbar.</p>' : ""}
             ${state === "error" ? `<div class="contact-note-error">Notizen konnten nicht geladen werden. <button type="button" data-retry-contact-notes>Laden erneut versuchen</button></div>` : ""}
             <div class="format-chat-list" aria-live="polite">
               ${messages.length ? messages.map((message) => {
-                const canManageMessage = canEditContacts() && !message.readonly && (currentRole() === "admin" || ownsContactNote(message));
+                const canManageMessage = canEditContacts() && message.normalized && !message.readonly && (currentRole() === "admin" || ownsContactNote(message));
                 const isEditing = canManageMessage && contactEditingNoteId === message.id;
                 const attachments = attachmentsForContactNote(contact.id, message.id);
                 const email = message.contentType === "email_text";
                 const target = activeContactNoteTargetId === message.id;
                 return `
-                  <article class="format-chat-message contact-note-message${target ? " contact-note-message--target" : ""}" data-contact-note="${escapeHtml(message.id)}" tabindex="-1">
+                  <article class="format-chat-message contact-note-message${ownsContactNote(message) ? " is-own-message" : ""}${target ? " contact-note-message--target" : ""}" data-contact-note="${escapeHtml(message.id)}" tabindex="-1">
                     <span class="format-chat-avatar" aria-hidden="true">${renderContactChatAvatar(message)}</span>
                     <div class="format-chat-content">
                       <div class="format-chat-meta">
-                        <strong>${escapeHtml(message.authorName)}</strong>
+                        <strong>${escapeHtml(message.authorName || "Profilname nicht verfügbar")}</strong>
                         ${email ? `<span class="contact-note-type">E-Mail</span>` : ""}
-                        ${message.authorRole ? `<span>${escapeHtml(roleLabel(message.authorRole))}</span>` : ""}
                         <time datetime="${escapeHtml(message.createdAt)}">${escapeHtml(formatDateTimeLabel(message.createdAt) || "Zeitpunkt offen")}</time>
                         ${message.editedAt ? `<span>bearbeitet</span>` : ""}
-                        ${canManageMessage ? `
-                          <span class="format-chat-message-actions">
-                            <button type="button" data-edit-contact-note="${escapeHtml(message.id)}">Bearbeiten</button>
-                            <button type="button" data-delete-contact-note="${escapeHtml(message.id)}" ${attachments.length ? "disabled title=\"Bitte zuerst Anhänge entfernen\"" : ""}>Löschen</button>
-                          </span>
-                        ` : ""}
                       </div>
                       ${email && (message.emailSubject || message.emailSender || message.emailRecipients?.length || message.emailOccurredAt) ? `
                         <details class="contact-note-email-meta">
@@ -29127,11 +29822,17 @@
                       ` : renderContactNoteText(message, query, { expanded: Boolean(query || target) })}
                       ${renderContactNoteAttachments(contact.id, message, query)}
                     </div>
+                    ${canManageMessage ? `
+                      <span class="format-chat-message-actions">
+                        <button type="button" data-edit-contact-note="${escapeHtml(message.id)}">Bearbeiten</button>
+                        <button type="button" data-delete-contact-note="${escapeHtml(message.id)}" ${attachments.length ? "disabled title=\"Bitte zuerst Anhänge entfernen\"" : ""}>Löschen</button>
+                      </span>
+                    ` : ""}
                   </article>
                 `;
-              }).join("") : `<div class="empty">${query ? "Keine passenden Notizen oder Anhänge." : "Noch keine Notiz im Verlauf."}</div>`}
+              }).join("") : `<div class="empty">${query ? "Keine passenden persönlichen Notizen." : "Noch keine persönliche Notiz."}</div>`}
             </div>
-            ${canEditContacts() ? renderContactNoteComposer(contact) : `<div class="detail-permission-note">${escapeHtml(viewerCreateDisabledMessage("das Schreiben von Notizen"))}</div>`}
+            ${legacyTexts.map((message) => renderUnattributedContactText(message, query)).join("")}
           </div>
         `;
       }
@@ -29332,89 +30033,659 @@
         return renderFormatOverviewTab(format);
       }
 
+      function selectFormatSection(section) {
+        const next = section === "archive" && currentProfile && !canAdministerData() ? "list" : section;
+        if (formatSection === next) return;
+        formatSection = next;
+        selectedFormatIds.clear();
+        favoriteFormatsOnly = false;
+        invitationFilters = { person: [], organization: [], status: [] };
+        invitationSort = { key: "person", direction: "asc" };
+        formatListFilters = emptyFormatFilters();
+        formatDetailExpanded = false;
+      }
+
+      function formatFavoriteIdSet() {
+        return new Set(normalizedFavoriteContactIds(userSettings?.preferences?.favoriteFormatIds));
+      }
+
+      async function saveFormatFavorites(ids, add, trigger) {
+        if (!ids.length || favoriteContactSavePending.size) return;
+        const focusKey = trigger?.dataset.favoriteFormat;
+        favoriteContactSavePending.add("formats");
+        if (trigger) trigger.disabled = true;
+        syncFavoriteContactButtons();
+        syncFavoriteOrganizationButtons();
+        try {
+          await ensureUserSettingsHydratedForWrite();
+          const favoriteFormatIds = formatFavoriteIdSet();
+          for (const id of ids) {
+            if (add) favoriteFormatIds.add(id);
+            else favoriteFormatIds.delete(id);
+          }
+          if (favoriteFormatIds.size > 2000) throw new Error("Die Höchstzahl von 2000 Favoriten wurde erreicht.");
+          const preferences = { ...userSettings?.preferences, favoriteFormatIds: [...favoriteFormatIds] };
+          const draft = { ...userSettings, preferences };
+          userSettingsWriteRevision++;
+          const saved = await window.dataService.upsertUserSettings(userSettingsWritePayload(draft));
+          userSettings = { ...draft, ...saved, preferences: { ...preferences, ...saved?.preferences } };
+          selectedFormatIds.clear();
+          setStorageStatus(add ? "Formatfavoriten hinzugefügt" : "Formatfavoriten entfernt");
+        } catch (error) {
+          console.error("Formatfavoriten konnten nicht gespeichert werden.", error);
+          setStorageStatus("Formatfavoriten konnten nicht gespeichert werden.");
+        } finally {
+          favoriteContactSavePending.delete("formats");
+          syncFavoriteContactButtons();
+          syncFavoriteOrganizationButtons();
+          if (activeView === "formats") {
+            renderFormatsView();
+            const next = focusKey && formatDetailPanel.querySelector(`[data-favorite-format="${CSS.escape(focusKey)}"]`);
+            (next || formatsTableToolbar.querySelector('[data-format-list-mode][aria-pressed="true"]'))?.focus({ preventScroll: true });
+          }
+        }
+      }
+
+      function syncFormatSelection(items) {
+        const visibleIds = new Set(items.map(format => format.id));
+        for (const id of selectedFormatIds) {
+          if (!visibleIds.has(id)) selectedFormatIds.delete(id);
+        }
+        for (const input of formatDetailPanel.querySelectorAll("[data-format-select]")) {
+          input.checked = selectedFormatIds.has(input.dataset.formatSelect);
+          input.closest("tr").classList.toggle("is-selected", input.checked);
+        }
+        const count = selectedFormatIds.size;
+        const selectAll = formatDetailPanel.querySelector("[data-format-select-all]");
+        if (selectAll) {
+          selectAll.checked = count > 0 && count === items.length;
+          selectAll.indeterminate = count > 0 && count < items.length;
+        }
+        const bulk = formatsTableToolbar.querySelector("[data-format-bulk]");
+        bulk.hidden = !count || formatSection !== "list";
+        bulk.querySelector("[data-format-selected-count]").textContent = `${count} ausgewählt`;
+        const favoriteFormatIds = formatFavoriteIdSet();
+        bulk.querySelector('[data-format-bulk-action="add"]').disabled = [...selectedFormatIds].every(id => favoriteFormatIds.has(id)) || favoriteContactSavePending.size > 0;
+        bulk.querySelector('[data-format-bulk-action="remove"]').disabled = [...selectedFormatIds].every(id => !favoriteFormatIds.has(id)) || favoriteContactSavePending.size > 0;
+      }
+
+      function bindFormatDirectory(items, favoriteFormatIds) {
+        formatDetailPanel.querySelector("[data-format-select-all]")?.addEventListener("change", event => {
+          selectedFormatIds = new Set(event.target.checked ? items.map(format => format.id) : []);
+          syncFormatSelection(items);
+        });
+        for (const input of formatDetailPanel.querySelectorAll("[data-format-select]")) {
+          input.addEventListener("change", () => {
+            if (input.checked) selectedFormatIds.add(input.dataset.formatSelect);
+            else selectedFormatIds.delete(input.dataset.formatSelect);
+            syncFormatSelection(items);
+          });
+        }
+        for (const button of formatDetailPanel.querySelectorAll("[data-favorite-format]")) {
+          button.addEventListener("click", () => {
+            const id = button.dataset.favoriteFormat;
+            void saveFormatFavorites([id], !favoriteFormatIds.has(id), button);
+          });
+        }
+      }
+
+      const invitationColumns = [
+        { key: "person", label: "Person" },
+        { key: "organization", label: "Organisation" },
+        { key: "status", label: "Beteiligungsstatus" }
+      ];
+
+      function invitationColumnHeader(column, entries) {
+        const { key, label } = column;
+        const selected = invitationFilters[key];
+        const direction = invitationSort.key === key ? invitationSort.direction : "none";
+        const menuId = `invitation-filter-${key}`;
+        const options = key === "status" ? invitationStatusOptions
+          : [...new Set(entries.map(entry => entry[key]))].sort((a, b) => a.localeCompare(b, "de"));
+        return `<th scope="col" aria-sort="${direction === "asc" ? "ascending" : direction === "desc" ? "descending" : "none"}">
+          <div class="column-head">
+            <button class="column-sort-button" type="button" data-invitation-sort="${key}" aria-label="${label} sortieren">
+              <span class="column-head__label">${label}</span>${columnSortIndicatorMarkup(direction)}
+            </button>
+            <span class="header-filter">
+              <button type="button" class="filter-icon-button ${selected.length ? "is-active" : ""}" data-header-filter-button aria-controls="${menuId}" aria-expanded="false" aria-label="${label} in Spalte filtern">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16m-13 6h10m-7 6h4"/></svg>
+              </button>
+              <div class="filter-menu" id="${menuId}" data-header-filter-menu data-invitation-menu="${key}" hidden>
+                <div class="filter-panel-head"><span class="filter-panel-title">${label}</span>
+                  <button type="button" class="filter-panel-close" data-invitation-filter-close aria-label="Filter schließen">&times;</button>
+                </div>
+                ${key !== "status" ? `<input type="search" data-invitation-query aria-label="${label} durchsuchen" placeholder="${label} suchen">` : ""}
+                <div class="filter-menu__list">
+                  <button class="filter-option ${selected.length ? "" : "is-active"}" type="button" data-invitation-value="" aria-pressed="${!selected.length}">Alle</button>
+                  ${options.map(value => `<button class="filter-option ${selected.includes(value) ? "is-active" : ""}" type="button" data-invitation-value="${escapeHtml(value)}" aria-pressed="${selected.includes(value)}">${escapeHtml(value)}</button>`).join("")}
+                </div>
+                <span data-invitation-no-match hidden>Keine Treffer</span>
+              </div>
+            </span>
+          </div>
+        </th>`;
+      }
+
+      function renderFormatInvitations(items) {
+        const format = items.find(item => item.id === activeFormatId) || items[0];
+        activeFormatId = format.id;
+        const entries = formatParticipantContacts(format).map(({ contact, participant }) => ({
+          contact, participant, person: contact.name || "Ohne Namen",
+          organization: contact.organization || "Nicht hinterlegt", status: invitationBoardStatus(participant)
+        }));
+        const { key, direction } = invitationSort;
+        const matches = entries.filter(entry => invitationColumns.every(({key}) =>
+          !invitationFilters[key].length || invitationFilters[key].includes(entry[key])
+        )).sort((a, b) => {
+          const order = key === "status" ? invitationStatusOptions.indexOf(a.status) - invitationStatusOptions.indexOf(b.status)
+            : a[key].localeCompare(b[key], "de", { sensitivity: "base", numeric: true });
+          return (direction === "asc" ? order : -order) || a.person.localeCompare(b.person, "de");
+        });
+        const canEdit = canEditFormat(format);
+        const totalLabel = entries.length === 1 ? "Person" : "Personen";
+        const countLabel = matches.length === entries.length ? `${entries.length} ${totalLabel}` : `${matches.length} von ${entries.length} ${totalLabel}`;
+        formatDetailPanel.innerHTML = `
+          <section class="invitation-desk" aria-label="Einladungsmanagement">
+            <div class="invitation-desk-controls crm-directory-bar">
+              <label class="invitation-format-choice"><span>Format</span>
+                <span class="select-shell" data-custom-select><select aria-label="Format für Einladungen" data-invitation-format>
+                  ${items.map(item => `<option value="${escapeHtml(item.id)}" ${item.id === format.id ? "selected" : ""}>${escapeHtml(item.title)}</option>`).join("")}
+                </select></span>
+              </label>
+              <span class="collection-result invitation-count" role="status">${countLabel}</span>
+              ${canEdit ? '<button class="action-button action-button--compact" type="button" id="open-participant-planner">Personen hinzufügen</button>' : ""}
+            </div>
+            <p class="format-feedback" id="format-feedback" role="status" aria-live="polite"></p>
+            <table class="invitation-management-table">
+              <caption class="visually-hidden">Einladungen für ${escapeHtml(format.title)}</caption>
+              <thead><tr>${invitationColumns.map(column => invitationColumnHeader(column, entries)).join("")}</tr></thead>
+              <tbody>${matches.map(({contact, person, organization, participant}) => `<tr>
+                <th scope="row"><span class="invitation-person">${contactAvatarMarkup(contact, "sm")}${escapeHtml(person)}</span></th>
+                <td>${escapeHtml(organization)}</td>
+                <td>${canEdit ? `<span class="select-shell" data-custom-select><select data-invitation-status-select="${escapeHtml(contact.id)}" aria-label="Beteiligungsstatus von ${escapeHtml(person)} ändern">${formatParticipationStatusOptionMarkup(participant.invitationStatus)}</select></span>`
+                  : escapeHtml(participant.invitationStatus || "Kandidat")}</td>
+              </tr>`).join("")}</tbody>
+            </table>
+            ${matches.length ? "" : `<p class="format-table-empty">${entries.length ? "Keine Personen entsprechen den gewählten Filtern." : "Für dieses Format wurden noch keine Personen ausgewählt."}</p>`}
+          </section>`;
+        const picker = formatDetailPanel.querySelector("[data-invitation-format]");
+        picker.addEventListener("change", () => {
+          activeFormatId = picker.value;
+          invitationFilters = { person: [], organization: [], status: [] };
+          renderFormatsView();
+          formatDetailPanel.querySelector(".invitation-format-choice button")?.focus();
+        });
+        bindHeaderFilterMenus(formatDetailPanel);
+        formatDetailPanel.querySelectorAll("[data-invitation-sort]").forEach(button => {
+          button.addEventListener("click", () => {
+            const key = button.dataset.invitationSort;
+            invitationSort = { key, direction: invitationSort.key === key && invitationSort.direction === "asc" ? "desc" : "asc" };
+            renderFormatsView();
+            formatDetailPanel.querySelector(`[data-invitation-sort="${key}"]`)?.focus({ preventScroll: true });
+          });
+        });
+        formatDetailPanel.querySelectorAll("[data-invitation-menu]").forEach(menu => {
+          const key = menu.dataset.invitationMenu;
+          const trigger = menu.parentNode.querySelector("[data-header-filter-button]");
+          menu.querySelector("[data-invitation-filter-close]").addEventListener("click", () => {
+            closeHeaderFilterMenus();
+            trigger.focus({ preventScroll: true });
+          });
+          menu.addEventListener("keydown", event => {
+            if (event.key !== "Escape") return;
+            event.stopPropagation();
+            closeHeaderFilterMenus();
+            trigger.focus({ preventScroll: true });
+          });
+          const search = menu.querySelector("[data-invitation-query]");
+          const filterOptions = (query = "") => {
+            const options = [...menu.querySelectorAll("[data-invitation-value]")].filter(option => option.dataset.invitationValue);
+            options.forEach(option => { option.hidden = !option.dataset.invitationValue.toLocaleLowerCase("de").includes(query.trim().toLocaleLowerCase("de")); });
+            menu.querySelector("[data-invitation-no-match]").hidden = !query || options.some(option => !option.hidden);
+          };
+          search?.addEventListener("input", () => filterOptions(search.value));
+          menu.addEventListener("click", event => {
+            const option = event.target.closest("[data-invitation-value]");
+            if (!option) return;
+            const value = option.dataset.invitationValue;
+            const selected = invitationFilters[key];
+            invitationFilters[key] = !value ? [] : selected.includes(value) ? selected.filter(item => item !== value) : [...selected, value];
+            const query = search?.value || "";
+            renderFormatsView();
+            const next = document.getElementById(menu.id);
+            next.parentNode.querySelector("[data-header-filter-button]").click();
+            const nextSearch = next.querySelector("[data-invitation-query]");
+            if (query && nextSearch) {
+              nextSearch.value = query;
+              nextSearch.dispatchEvent(new Event("input"));
+            }
+            next.querySelector(`[data-invitation-value="${CSS.escape(value)}"]`)?.focus({ preventScroll: true });
+          });
+        });
+        bindFormatDetail();
+      }
+
+      function emptyFormatFilters() {
+        return Object.fromEntries(formatDirectoryColumns.map(column => [column.key, []]));
+      }
+
+      function loadFormatDirectoryColumns() {
+        const all = formatDirectoryColumns.map(column => column.key);
+        try {
+          const saved = JSON.parse(localStorage.getItem(formatColumnStorageKey));
+          if (Array.isArray(saved)) return all.filter(key => key === "title" || saved.includes(key));
+        } catch (error) {
+          console.warn("Formatspalten konnten nicht geladen werden.", error);
+        }
+        return all;
+      }
+
+      function formatColumnValue(format, key) {
+        if (key === "startsAt") {
+          const day = format.startsAt || format.endsAt || "";
+          return day ? formatDateTimeInputValue(day).slice(0, 10) : "";
+        }
+        if (key === "ownerId") {
+          const owner = format.ownerId || format.owner || "";
+          return ownerProfileForValue(owner)?.id || owner;
+        }
+        return String(format[key] || "");
+      }
+
+      function formatColumnLabel(key, value) {
+        if (key === "startsAt") return value ? formatDateLabel(value) : "Termin offen";
+        if (key === "ownerId") return ownerBadgeLabel(ownerDisplayLabel(value)) || "Ohne Owner";
+        return value || "Nicht hinterlegt";
+      }
+
+      function formatFilterOptions(key) {
+        const values = formats.filter(item => !formatIsArchived(item)).map(item => formatColumnValue(item, key));
+        const defaults = key === "formatType" ? formatTypeOptions : key === "status" ? formatStatusOptions : [];
+        const options = [...new Set([...defaults, ...values])];
+        if (defaults.length) return options;
+        return options.sort((a, b) => {
+          if (!a || !b) return Number(!a) - Number(!b);
+          return key === "startsAt" ? a.localeCompare(b) : formatColumnLabel(key, a).localeCompare(formatColumnLabel(key, b), "de", {numeric: true});
+        });
+      }
+
+      function formatColumnHeader(column, index) {
+        const { key, label } = column;
+        const direction = formatDirectorySort.key === key ? formatDirectorySort.direction : "none";
+        const tool = key === "ownerId" ? "owner" : "filter";
+        return `<th scope="col" class="format-col-${index}" aria-sort="${direction === "asc" ? "ascending" : direction === "desc" ? "descending" : "none"}">
+          <div class="column-head"><button type="button" class="column-sort-button" data-format-sort="${key}" aria-label="${label} sortieren">
+            <span class="column-head__label">${label}</span>${columnSortIndicatorMarkup(direction)}</button>
+            <button type="button" class="filter-icon-button ${formatListFilters[key].length ? "is-active" : ""}" data-format-column-filter="${key}" aria-label="${label} in Spalte filtern" aria-controls="formats-${tool}-panel" aria-expanded="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16m-13 6h10m-7 6h4"/></svg>
+            </button></div></th>`;
+      }
+
+      function renderFormatFilterCategories() {
+        const columns = ["formatType", "status", "startsAt", "title"];
+        document.getElementById("formats-filter-categories").innerHTML = columns.map(key => {
+          const count = formatFilterDraft[key]?.length || 0;
+          const label = formatDirectoryColumns.find(column => column.key === key).label;
+          return `<button type="button" data-format-filter-category="${key}" aria-pressed="${formatFilterCategory === key}"><span>${label}</span>${count ? `<span class="filter-category-count">${count}</span>` : ""}</button>`;
+        }).join("");
+      }
+
+      function renderFormatFilterChoices() {
+        const key = formatFilterCategory;
+        const query = document.getElementById("formats-filter-query").value.trim().toLocaleLowerCase("de");
+        const options = formatFilterOptions(key).filter(value => formatColumnLabel(key, value).toLocaleLowerCase("de").includes(query));
+        const choices = document.getElementById("formats-filter-choices");
+        choices.innerHTML = options.length ? `<div class="filter-choice-list">${options.map(value => {
+          const checked = formatFilterDraft[key]?.includes(value);
+          return `<label class="filter-choice ${checked ? "is-selected" : ""}"><input type="checkbox" data-format-filter-value value="${escapeHtml(value)}" ${checked ? "checked" : ""}><span>${escapeHtml(formatColumnLabel(key, value))}</span></label>`;
+        }).join("")}</div>` : '<p class="format-no-options">Keine passenden Werte.</p>';
+      }
+
+      function renderFormatDirectoryTools() {
+        const toolbar = formatsTableToolbar;
+        const listTools = toolbar.querySelector(".format-filter-tools");
+        listTools.hidden = formatSection !== "list";
+        if (listTools.hidden) return;
+        const ready = formatDataState === "ready";
+        const filterCount = Object.entries(formatListFilters)
+          .filter(([key]) => key !== "ownerId").reduce((sum, [, values]) => sum + values.length, 0);
+        const ownerCount = formatListFilters.ownerId.length;
+        for (const [kind, count] of [["filter", filterCount], ["owner", ownerCount]]) {
+          const button = document.getElementById(`formats-${kind}-button`);
+          const badge = document.getElementById(`formats-${kind}-badge`);
+          badge.textContent = count ? String(count) : "";
+          badge.classList.toggle("is-visible", count > 0);
+          button.disabled = !ready;
+          button.setAttribute("aria-label", `${kind === "owner" ? "Owner filtern" : "Formate filtern"}${count ? `, ${count} aktiv` : ""}`);
+        }
+        const owners = formatListFilters.ownerId;
+        document.getElementById("formats-owner-options").innerHTML =
+          `<button class="view-select-option" type="button" data-format-owner-clear aria-pressed="${!owners.length}">Alle Owner</button>` +
+          formatFilterOptions("ownerId").map(value => {
+            const label = formatColumnLabel("ownerId", value);
+            return `<button class="view-select-option" type="button" data-format-owner-value="${escapeHtml(value)}" aria-pressed="${owners.includes(value)}">${value ? contactOwnerChoiceAvatar(value) || `<span class="contact-owner-choice-avatar" aria-hidden="true">${escapeHtml(initialsFromLabel(label))}</span>` : ""}<span>${escapeHtml(label)}</span></button>`;
+          }).join("");
+        document.getElementById("formats-column-options").innerHTML = formatDirectoryColumns.map(({key, label}) => `<label class="column-option">
+          <input type="checkbox" data-format-column="${key}" ${visibleFormatColumns.includes(key) ? "checked" : ""} ${key === "title" ? "disabled" : ""}>
+          <span>${label}</span></label>`).join("");
+      }
+
+      function openFormatDirectoryTool(kind, key = "", origin = null) {
+        const button = document.getElementById(`formats-${kind}-button`);
+        const panel = document.getElementById(button.getAttribute("aria-controls"));
+        const open = panel.hidden || Boolean(key && formatFilterOrigin !== origin);
+        closeMenus();
+        if (!open) return;
+        formatFilterOrigin = origin || button;
+        panel.hidden = false;
+        button.setAttribute("aria-expanded", "true");
+        formatFilterOrigin.setAttribute("aria-expanded", "true");
+        if (kind === "filter") {
+          formatFilterCategory = key || "formatType";
+          formatFilterDraft = { ...formatListFilters };
+          document.getElementById("formats-filter-query").value = "";
+          renderFormatFilterCategories();
+          renderFormatFilterChoices();
+        }
+        panel.querySelector(kind === "filter" ? "input[type=search]" : ".view-select-option, .column-option input:not(:disabled)")?.focus({preventScroll: true});
+      }
+
+      function closeFormatDirectoryTool() {
+        const origin = formatFilterOrigin;
+        closeMenus();
+        if (origin?.dataset.formatColumnFilter) {
+          const key = origin.dataset.formatColumnFilter;
+          const header = formatDetailPanel.querySelector(`[data-format-column-filter="${key}"]`);
+          const fallback = key === "ownerId" ? "formats-owner-button" : "formats-filter-button";
+          (header || document.getElementById(fallback)).focus({preventScroll: true});
+        } else origin?.focus({preventScroll: true});
+      }
+
+      function bindFormatDirectoryTools() {
+        const tools = formatsTableToolbar.querySelector(".format-filter-tools");
+        const query = document.getElementById("formats-filter-query");
+        query.addEventListener("input", renderFormatFilterChoices);
+        tools.addEventListener("keydown", event => {
+          if (event.key !== "Escape" || !formatFilterOrigin) return;
+          event.stopPropagation();
+          closeFormatDirectoryTool();
+        });
+        tools.addEventListener("click", event => {
+          event.stopPropagation();
+          const button = event.target.closest("button");
+          if (!button) return;
+          if (button.dataset.formatTool) openFormatDirectoryTool(button.dataset.formatTool);
+          else if (button.hasAttribute("data-format-tool-close")) closeFormatDirectoryTool();
+          else if (button.dataset.formatFilterCategory) {
+            formatFilterCategory = button.dataset.formatFilterCategory;
+            query.value = "";
+            renderFormatFilterCategories();
+            renderFormatFilterChoices();
+            tools.querySelector(`[data-format-filter-category="${formatFilterCategory}"]`).focus({preventScroll: true});
+          } else if (button.hasAttribute("data-format-reset") || button.hasAttribute("data-format-apply")) {
+            const reset = button.hasAttribute("data-format-reset");
+            if (reset) formatFilterDraft = { ...emptyFormatFilters(), ownerId: formatListFilters.ownerId };
+            formatListFilters = { ...formatFilterDraft };
+            formatDetailExpanded = false;
+            renderFormatsView();
+            if (reset) {
+              query.value = "";
+              renderFormatFilterCategories();
+              renderFormatFilterChoices();
+            } else closeFormatDirectoryTool();
+          } else if (button.hasAttribute("data-format-owner-clear") || button.hasAttribute("data-format-owner-value")) {
+            const owner = button.dataset.formatOwnerValue;
+            const current = formatListFilters.ownerId;
+            formatListFilters.ownerId = owner === undefined ? [] : current.includes(owner) ? current.filter(id => id !== owner) : [...current, owner];
+            formatDetailExpanded = false;
+            renderFormatsView();
+            const selector = owner === undefined ? "[data-format-owner-clear]" : `[data-format-owner-value="${CSS.escape(owner)}"]`;
+            tools.querySelector(selector)?.focus({preventScroll: true});
+          }
+        });
+        tools.addEventListener("change", event => {
+          const input = event.target;
+          if (input.hasAttribute("data-format-filter-value")) {
+            const value = input.value;
+            const values = formatFilterDraft[formatFilterCategory];
+            formatFilterDraft[formatFilterCategory] = input.checked ? [...values, value] : values.filter(item => item !== value);
+            input.closest("label").classList.toggle("is-selected", input.checked);
+            renderFormatFilterCategories();
+          } else if (input.dataset.formatColumn) {
+            const key = input.dataset.formatColumn;
+            visibleFormatColumns = formatDirectoryColumns.map(column => column.key).filter(column => column === key ? input.checked : visibleFormatColumns.includes(column));
+            try {
+              localStorage.setItem(formatColumnStorageKey, JSON.stringify(visibleFormatColumns));
+            } catch (error) {
+              console.warn("Formatspalten konnten nicht gespeichert werden.", error);
+            }
+            renderFormatsView();
+            tools.querySelector(`[data-format-column="${key}"]`)?.focus({preventScroll: true});
+          }
+        });
+        formatDetailPanel.addEventListener("click", event => {
+          const sort = event.target.closest("[data-format-sort]");
+          const filter = event.target.closest("[data-format-column-filter]");
+          if (filter) {
+            event.stopPropagation();
+            const key = filter.dataset.formatColumnFilter;
+            openFormatDirectoryTool(key === "ownerId" ? "owner" : "filter", key, filter);
+          } else if (sort) {
+            const key = sort.dataset.formatSort;
+            formatDirectorySort = { key, direction: formatDirectorySort.key === key && formatDirectorySort.direction === "asc" ? "desc" : "asc" };
+            renderFormatsView();
+            formatDetailPanel.querySelector(`[data-format-sort="${key}"]`)?.focus({preventScroll: true});
+          }
+        });
+      }
+
       function renderFormatDetail(items = filteredFormats()) {
         if (!formatDetailPanel) return;
         if (!items.length) {
           const filteredContact = contacts.find((contact) => contact.id === formatContactFilterId);
           formatDetailPanel.innerHTML = `
             <div class="format-empty-state">
-              <strong>${formatLoadErrorMessage ? "Formate konnten nicht geladen werden" : filteredContact ? `Keine Formate für ${escapeHtml(filteredContact.displayName || filteredContact.name)}` : "Kein Format ausgewählt"}</strong>
-              <span>${escapeHtml(formatLoadErrorMessage || (filteredContact ? "Hebe den Kontaktfilter auf oder verknüpfe im Kontaktprofil ein Format." : "Lege ein Format an oder passe die Suche an."))}</span>
+              <strong>${formatLoadErrorMessage ? "Formate konnten nicht geladen werden" : filteredContact ? `Keine Formate für ${escapeHtml(filteredContact.displayName || filteredContact.name)}` : formatSection === "archive" ? "Keine archivierten Formate" : formatSection === "invitations" ? "Keine geplanten oder aktiven Formate gefunden" : favoriteFormatsOnly ? "Keine favorisierten Formate gefunden" : "Keine Formate gefunden"}</strong>
+              <span>${escapeHtml(formatLoadErrorMessage || (filteredContact ? "Hebe den Kontaktfilter auf oder verknüpfe im Kontaktprofil ein Format." : formatSearchQuery() ? "Passe den Suchbegriff an." : ""))}</span>
             </div>
           `;
           return;
         }
         if (!formatTabItems.some((tab) => tab.id === formatActiveTab)) formatActiveTab = "overview";
-        formatDetailPanel.innerHTML = `
-          <div class="format-accordion-list">
-            ${items.map((format) => {
-              const isExpanded = format.id === activeFormatId && formatDetailExpanded;
-              return `
-                <div class="format-detail ${isExpanded ? "is-open" : ""} ${format.status === "Archiviert" ? "is-archived" : ""}" data-format-detail="${escapeHtml(format.id)}">
-                  <div class="format-detail-head" data-toggle-format-row="${escapeHtml(format.id)}" role="button" tabindex="0" aria-label="${isExpanded ? "Format einklappen" : "Format ausklappen"}" aria-expanded="${isExpanded}" aria-controls="format-detail-body-${escapeHtml(format.id)}">
-                    <div class="format-detail-title">
-                      ${formatTypeIconMarkup(format.formatType)}
-                      <div class="format-detail-title-main">
-                        <h3>${escapeHtml(format.title)}</h3>
-                        <div class="format-detail-meta">
-                          ${formatTypeBadgeMarkup(format.formatType)}
-                          ${formatOwnerBadgeMarkup(format)}
-                          <span class="format-participant-count" aria-label="${(format.participants || []).length} Teilnehmer">
-                            <svg viewBox="0 0 24 24" aria-hidden="true">
-                              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
-                              <circle cx="9" cy="7" r="4"></circle>
-                              <path d="M22 21v-2a4 4 0 0 0-3-3.8"></path>
-                              <path d="M16 3.2a4 4 0 0 1 0 7.6"></path>
-                            </svg>
-                            ${(format.participants || []).length}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                    <div class="format-detail-actions">
-                      ${formatStatusBadgeMarkup(format.status)}
-                      ${(canEditFormat(format) || canAdministerData()) ? `
-                        <details class="format-more-menu">
-                          <summary class="action-button format-more-menu__trigger" aria-label="Weitere Aktionen für ${escapeHtml(format.title)}">Mehr</summary>
-                          <div class="format-more-menu__popover">
-                            ${canEditFormat(format) ? `<button type="button" data-edit-format-settings="${escapeHtml(format.id)}">Bearbeiten</button>` : ""}
-                            ${canAdministerData() && format.status === "Archiviert"
-                              ? `<button type="button" data-restore-format="${escapeHtml(format.id)}">Wiederherstellen</button>`
-                              : canAdministerData()
-                                ? `<button type="button" data-archive-format="${escapeHtml(format.id)}">Archivieren</button>`
-                                : ""}
-                            ${canAdministerData() ? `<button class="is-danger" type="button" data-delete-format="${escapeHtml(format.id)}">Endgültig löschen</button>` : ""}
-                          </div>
-                        </details>
-                      ` : ""}
-                      <button class="action-button format-detail-toggle" type="button" data-toggle-format-detail="${escapeHtml(format.id)}" aria-label="${isExpanded ? "Format einklappen" : "Format ausklappen"}" aria-expanded="${isExpanded}" aria-controls="format-detail-body-${escapeHtml(format.id)}">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                          <path d="m6 9 6 6 6-6"></path>
-                        </svg>
-                      </button>
-                    </div>
-                  </div>
-                  ${isExpanded ? `
-                    <div class="format-detail-body" id="format-detail-body-${escapeHtml(format.id)}">
-                      <div class="format-detail-nav">
-                        ${renderFormatTabs(format)}
-                      </div>
-                      <p class="format-feedback" id="format-feedback" role="status" aria-live="polite"></p>
-                      ${renderFormatActiveTab(format)}
-                    </div>
-                  ` : ""}
-                </div>
-              `;
+        const isList = formatSection === "list";
+        const favoriteFormatIds = formatFavoriteIdSet();
+        const showSelection = isList && !formatIsArchived(items[0]);
+        const columns = formatDirectoryColumns.filter(column => !isList || visibleFormatColumns.includes(column.key));
+        formatDetailPanel.innerHTML = `<div class="format-directory-scroll"><table class="format-directory-table">
+          <caption class="visually-hidden">${isList ? "Formatverzeichnis" : "Archivierte Formate"}</caption>
+          <thead><tr>${showSelection ? '<th scope="col" class="format-col-0"><input type="checkbox" data-format-select-all aria-label="Alle sichtbaren Formate auswählen"></th>' : ""}
+            ${columns.map(column => {
+              const index = formatDirectoryColumns.indexOf(column) + 1;
+              return isList ? formatColumnHeader(column, index) : `<th scope="col" class="format-col-${index}">${column.label}</th>`;
             }).join("")}
+            <th scope="col" class="format-col-6">Aktionen</th>
+          </tr></thead>
+          ${items.map(format => {
+            const id = escapeHtml(format.id);
+            const title = escapeHtml(format.title);
+            const expanded = formatDetailExpanded && activeFormatId === format.id;
+            const favorite = favoriteFormatIds.has(format.id);
+            const hint = favorite ? "Aus Favoriten entfernen" : "Zu Favoriten hinzufügen";
+            return `<tbody data-format-detail="${id}" class="${expanded ? "is-open" : ""}">
+              <tr class="format-directory-row" data-toggle-format-row="${id}">
+                ${showSelection ? `<td class="format-col-0"><input type="checkbox" data-format-select="${id}" aria-label="${title} auswählen"></td>` : ""}
+                <th scope="row"><div class="format-directory-name">
+                  ${formatDirectoryTitleMarkup(format, expanded)}
+                  ${isList ? `<button class="favorite-star favorite-star--table ${favorite ? "is-active" : ""}" type="button" data-favorite-format="${id}" aria-pressed="${favorite}" aria-label="${title}: ${hint}" title="${hint}" ${favoriteContactSavePending.size ? "disabled" : ""}>
+                    <svg viewBox="0 0 24 24" fill="${favorite ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9L12 3Z"/></svg>
+                  </button>` : ""}
+                </div></th>
+                ${columns.filter(column => column.key !== "title").map(({key, label}) => {
+                  let content;
+                  if (key === "ownerId") content = formatOwnerBadgeMarkup(format);
+                  else if (key === "formatType") content = `<span class="format-directory-type">${formatTypeIconMarkup(format.formatType)}${escapeHtml(format.formatType || "Offen")}</span>`;
+                  else if (key === "startsAt") content = `<span class="format-directory-date">${contactAppointmentDateMarkup(format, "format", false, { showHours: false })}</span>`;
+                  else content = `<span class="format-list-status" data-state="${escapeHtml(format.status)}">${escapeHtml(format.status || "Offen")}</span>`;
+                  return `<td data-label="${label}">${content}</td>`;
+                }).join("")}
+                <td class="format-directory-actions">${(canEditFormat(format) || canAdministerData()) ? `
+                  <details class="format-more-menu">
+                    <summary class="action-button format-more-menu__trigger" aria-label="Weitere Aktionen für ${title}"><span aria-hidden="true">•••</span></summary>
+                    <div class="format-more-menu__popover">
+                      ${canEditFormat(format) ? `<button type="button" data-edit-format-settings="${id}">Bearbeiten</button>` : ""}
+                      ${canAdministerData() ? (formatIsArchived(format) ? `<button type="button" data-restore-format="${id}">Wiederherstellen</button>` : `<button type="button" data-archive-format="${id}">Archivieren</button>`) : ""}
+                      ${canAdministerData() ? `<button class="is-danger" type="button" data-delete-format="${id}">Endgültig löschen</button>` : ""}
+                    </div>
+                  </details>` : ""}</td>
+              </tr>
+              ${expanded ? `<tr><td colspan="${columns.length + Number(showSelection) + 1}" class="format-directory-expanded"><div class="format-detail-body" id="format-detail-body-${id}">
+                ${formatPreviewMarkup(format)}
+              </div></td></tr>` : ""}
+            </tbody>`;
+          }).join("")}</table></div>`;
+        bindFormatDetail();
+        bindFormatDirectory(items, favoriteFormatIds);
+      }
+
+      function formatPageRoute(id, tab = "overview", section = formatSection) {
+        const params = new URLSearchParams({ formatId: id, tab });
+        if (section === "archive") params.set("from", "archive");
+        if (formatContactFilterId) params.set("contactId", formatContactFilterId);
+        return `formats?${params}`;
+      }
+
+      function formatPageHref(id, tab = "overview") {
+        const token = formatPageRoute(id, tab);
+        return APP_ROUTES?.urlForRouteToken(token, { workspace: false }) || `#${token}`;
+      }
+
+      function formatDirectoryTitleMarkup(format, expanded) {
+        const id = escapeHtml(format.id);
+        const title = escapeHtml(format.title);
+        return `<button type="button" class="format-preview-toggle" data-toggle-format-detail="${id}"
+          aria-label="Kurzansicht für ${title}" aria-expanded="${expanded}" ${expanded ? `aria-controls="format-detail-body-${id}"` : ""}>
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8"><path d="m9 5 7 7-7 7"/></svg>
+        </button><a class="format-directory-title format-detail-title" data-open-format-page="${id}" href="${escapeHtml(formatPageHref(format.id))}">${title}</a>`;
+      }
+
+      function formatPreviewMarkup(format) {
+        const count = (format.participants || []).length;
+        return `<div class="format-preview" aria-label="Kurzansicht">
+          <dl>
+            <div><dt>Termin</dt><dd>${contactAppointmentDateMarkup(format, "format")}</dd></div>
+            <div><dt>Ort</dt><dd>${escapeHtml(format.location || "Noch offen")}</dd></div>
+            <div><dt>Teilnehmer</dt><dd>${count} ${count === 1 ? "Person" : "Personen"}</dd></div>
+          </dl>
+          <a class="action-button" data-open-format-page="${escapeHtml(format.id)}" href="${escapeHtml(formatPageHref(format.id))}">Format öffnen</a>
+        </div>`;
+      }
+
+      function renderFormatSidebarFavorites() {
+        const host = document.getElementById("sidebar-format-favorites");
+        const favoriteFormatIds = formatFavoriteIdSet();
+        const items = formats.filter(format => favoriteFormatIds.has(format.id) && !formatIsArchived(format));
+        host.hidden = !items.length;
+        host.innerHTML = items.length ? `<span class="format-favorites-title">Meine Favoriten</span>
+          <ul>${items.map(format => `<li><a data-open-format-page="${escapeHtml(format.id)}"
+            href="${escapeHtml(formatPageHref(format.id))}" ${formatPageId === format.id ? 'aria-current="page"' : ""}
+            title="${escapeHtml(format.title)}">${escapeHtml(format.title)}</a></li>`).join("")}</ul>` : "";
+      }
+
+      function renderFormatPage() {
+        const format = formats.find(item => item.id === formatPageId && (!formatIsArchived(item) || canAdministerData()));
+        const returnRoute = formatSection === "archive" ? "formats:archive" : "formats";
+        const returnHref = APP_ROUTES?.urlForRouteToken(returnRoute) || `#${returnRoute}`;
+        const back = `<a class="format-page-back" data-back-format-list href="${escapeHtml(returnHref)}">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m10 5-7 7 7 7M4 12h17"/></svg>
+          ${formatSection === "archive" ? "Zum Formatarchiv" : "Zur Formatliste"}</a>`;
+        formatDetailPanel.setAttribute("aria-label", "Formatdetail");
+        if (!format) {
+          const message = formatDataState === "loading" ? "Format wird geladen" : formatLoadErrorMessage || "Dieses Format ist nicht verfügbar";
+          formatDetailPanel.innerHTML = `<div class="format-page">${back}<p role="status">${escapeHtml(message)}</p></div>`;
+          return;
+        }
+        activeFormatId = format.id;
+        const edit = canEditFormat(format);
+        formatDetailPanel.innerHTML = `<article class="format-page is-open" data-format-detail="${escapeHtml(format.id)}">
+          ${back}
+          <header class="format-page-heading">
+            ${formatTypeIconMarkup(format.formatType)}
+            <div class="format-page-title">
+              <p>${escapeHtml(format.formatType || "Format")}</p>
+              <h1 tabindex="-1">${escapeHtml(format.title)}</h1>
+            </div>
+            ${edit && formatActiveTab !== "settings" ? `<div class="format-page-actions">
+              <button type="button" class="action-button" data-edit-format-title="${escapeHtml(format.id)}">Format bearbeiten</button>
+              ${["overview", "participants"].includes(formatActiveTab) ? '<button class="action-button action-button--primary" type="button" id="open-participant-planner">Teilnehmer auswählen</button>' : ""}
+            </div>` : ""}
+          </header>
+          <div class="format-detail-nav">${renderFormatTabs(format)}</div>
+          <div class="format-detail-body">
+            <p class="format-feedback" id="format-feedback" role="status" aria-live="polite"></p>
+            ${renderFormatActiveTab(format)}
           </div>
-        `;
+        </article>`;
         bindFormatDetail();
       }
 
+      function openFormatPage(id, tab = "overview") {
+        formatPageId = id;
+        activeFormatId = id;
+        formatActiveTab = tab;
+        if (!setActiveView("formats")) return;
+        updateRouteHash("formats");
+        closeMobileSidebar();
+        updateView();
+        formatDetailPanel.querySelector(".format-page h1")?.focus({ preventScroll: true });
+      }
+
+      function followFormatPageLink(event) {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const link = event.target.closest("[data-open-format-page], [data-back-format-list]");
+        if (!link) return;
+        event.preventDefault();
+        if (link.hasAttribute("data-open-format-page")) return openFormatPage(link.dataset.openFormatPage);
+        const lastId = formatPageId;
+        formatPageId = "";
+        updateRouteHash("formats");
+        updateView();
+        formatDetailPanel.querySelector(`[data-open-format-page="${CSS.escape(lastId)}"]`)?.focus({ preventScroll: true });
+      }
+
       function renderFormatsView() {
+        applyDrawerModuleLink("formats");
+        renderFormatSidebarFavorites();
+        const isFormatPage = Boolean(formatPageId);
+        formatsTableToolbar.hidden = isFormatPage;
+        document.getElementById("view-formats").dataset.formatPage = isFormatPage ? "detail" : formatSection;
+        if (isFormatPage) {
+          renderFormatPage();
+          return;
+        }
         const items = filteredFormats();
-        const archivedFilterButton = document.querySelector('[data-format-status-filter="Archiviert"]');
-        if (archivedFilterButton) archivedFilterButton.hidden = !canAdministerData();
+        const sectionLinks = document.querySelectorAll("[data-format-section]");
+        for (const link of sectionLinks) {
+          const active = activeView === "formats" && link.dataset.formatSection === formatSection;
+          link.classList.toggle("is-active", active);
+          if (active) link.setAttribute("aria-current", "page");
+          else link.removeAttribute("aria-current");
+        }
+        const listTab = document.querySelector('[data-view-tab="formats"]');
+        if (activeView === "formats" && formatSection !== "list") {
+          listTab.classList.remove("is-active");
+          listTab.removeAttribute("aria-current");
+        }
+        formatDetailPanel.setAttribute("aria-label", formatSection === "invitations" ? "Einladungen" : "Formatverzeichnis");
+        renderFormatDirectoryTools();
+        formatsTableToolbar.querySelector("[data-format-modes]").hidden = formatSection !== "list";
+        const favoriteFormatIds = formatFavoriteIdSet();
+        formatsTableToolbar.querySelector("[data-format-favorite-count]").textContent = String(formats.filter(item => !formatIsArchived(item) && favoriteFormatIds.has(item.id)).length);
+        formatsTableToolbar.querySelectorAll("[data-format-list-mode]").forEach(button => {
+          const current = favoriteFormatsOnly === (button.dataset.formatListMode === "favorites");
+          button.setAttribute("aria-pressed", String(current));
+          button.classList.toggle("is-active", current);
+        });
         const filteredContact = contacts.find((contact) => contact.id === formatContactFilterId) || null;
         if (formatContactFilter) formatContactFilter.hidden = !filteredContact;
         if (formatContactFilterName) formatContactFilterName.textContent = filteredContact?.displayName || filteredContact?.name || "";
@@ -29422,12 +30693,9 @@
           renderSummary(items);
           if (resultsCount) resultsCount.textContent = hitCountLabel(items);
         }
-        document.querySelectorAll("[data-format-status-filter]").forEach((button) => {
-          const isActive = button.dataset.formatStatusFilter === formatStatusFilter;
-          button.classList.toggle("is-active", isActive);
-          button.setAttribute("aria-pressed", isActive ? "true" : "false");
-        });
-        renderFormatDetail(items);
+        if (formatSection === "invitations" && items.length) renderFormatInvitations(items);
+        else renderFormatDetail(items);
+        syncFormatSelection(items);
       }
 
       function formatEditorPayload(form) {
@@ -29445,10 +30713,12 @@
         };
       }
 
-      function replaceFormat(updated) {
+      function replaceFormat(updated, { select = true } = {}) {
         if (!updated) return;
-        formats = [updated, ...formats.filter((format) => format.id !== updated.id)];
-        activeFormatId = updated.id;
+        const index = formats.findIndex(format => format.id === updated.id);
+        if (index < 0) formats.unshift(updated);
+        else formats[index] = updated;
+        if (select) activeFormatId = updated.id;
       }
 
       function showFormatTransientFeedback(message = "", tone = "") {
@@ -29543,10 +30813,12 @@
               ? await window.dataService.createFormat(payload)
               : await window.dataService.updateFormat(editingFormatId, payload);
             replaceFormat(saved);
-            formatDetailExpanded = true;
+            formatDetailExpanded = false;
             formatActiveTab = "overview";
             if (creatingFormat) {
-              formatStatusFilter = "";
+              favoriteFormatsOnly = false;
+              selectedFormatIds.clear();
+              formatListFilters = emptyFormatFilters();
               formatContactFilterId = "";
               if (searchInput) searchInput.value = "";
               syncSearchClearButton();
@@ -29554,8 +30826,13 @@
             }
             editingFormatId = null;
             closeFormatEditorDrawer({ rerender: false });
-            setStorageStatus(creatingFormat ? "Format angelegt · Kandidaten können jetzt ausgewählt werden" : "Format gespeichert");
-            renderFormatsView();
+            if (creatingFormat) {
+              formatPageId = saved.id;
+              updateRouteHash("formats");
+            }
+            setStorageStatus(creatingFormat ? "Format angelegt. Teilnehmer können jetzt ausgewählt werden." : "Format gespeichert");
+            if (creatingFormat) updateView();
+            else renderFormatsView();
             if (creatingFormat) {
               window.requestAnimationFrame(() => {
                 window.requestAnimationFrame(() => document.getElementById("open-participant-planner")?.focus({ preventScroll: true }));
@@ -30169,6 +31446,7 @@
             ...values.map((value) => `<option value="${escapeHtml(value)}">${escapeHtml(value)}</option>`)
           ].join("");
           select.value = values.includes(selected) ? selected : "";
+          initCustomSelect(select);
         };
         renderOptions(formatParticipantSector, [...new Set(available.map((contact) => contact.category).filter(Boolean))].sort((a, b) => a.localeCompare(b, "de")), "Alle Sektoren");
         renderOptions(formatParticipantState, [...new Set(available.map((contact) => stateLabel(contact)).filter(Boolean))].sort((a, b) => a.localeCompare(b, "de")), "Alle Bundesländer");
@@ -30451,11 +31729,15 @@
         };
         const updateInvitationStatus = async (contactId, invitationStatus, sourceControl = null) => {
           if (!contactId || !invitationStatus || !canEditFormat(format)) return;
+          const sectionAtStart = formatSection;
           const participant = (format.participants || []).find((item) => (item.contactId || item.contact_id) === contactId);
           const contact = contacts.find((item) => item.id === contactId);
           const requiresConsent = ["Eingeladen", "Zugesagt", "Teilgenommen"].includes(invitationStatus);
           if (requiresConsent && mitmachenConsentAvailability(contact).key !== "available") {
-            if (sourceControl) sourceControl.value = participant?.invitationStatus || "Kandidat";
+            if (sourceControl) {
+              sourceControl.value = participant?.invitationStatus || "Kandidat";
+              syncCustomSelect(sourceControl);
+            }
             setFormatFeedback(
               `${contact?.name || "Der Kontakt"} bleibt Kandidat: Vor „${invitationStatus}“ muss eine wirksame #Mitmachen-Einwilligung dokumentiert sein.`,
               "error"
@@ -30463,7 +31745,10 @@
             return;
           }
           try {
-            if (sourceControl) sourceControl.disabled = true;
+            if (sourceControl) {
+              sourceControl.disabled = true;
+              syncCustomSelect(sourceControl);
+            }
             setFormatFeedback("Beteiligungsstatus wird gespeichert…", "progress");
             const updated = await window.dataService.updateFormatParticipant(
               format.id,
@@ -30471,19 +31756,25 @@
               { invitationStatus },
               participant?.updatedAt || participant?.updated_at || ""
             );
-            replaceFormat(updated);
+            replaceFormat(updated, { select: false });
+            if (activeView !== "formats" || activeFormatId !== format.id || formatSection !== sectionAtStart) return;
             renderFormatsView();
+            const next = formatDetailPanel.querySelector(`[data-invitation-status-select="${CSS.escape(contactId)}"]`)
+              || formatDetailPanel.querySelector("[data-invitation-filter]");
+            if (sourceControl && next) (next.closest("[data-custom-select]")?.querySelector("button") || next).focus({ preventScroll: true });
           } catch (error) {
             console.error("Beteiligungsstatus konnte nicht gespeichert werden.", error);
             if (sourceControl) {
               sourceControl.disabled = false;
               sourceControl.value = participant?.invitationStatus || "Kandidat";
+              syncCustomSelect(sourceControl);
             }
             setFormatFeedback(`Beteiligungsstatus nicht gespeichert: ${error?.message || "Bitte versuche es erneut."}`, "error");
           }
         };
         const activateFormatTab = (button, { focus = false } = {}) => {
           formatActiveTab = button.dataset.formatTab || "overview";
+          if (formatPageId) updateRouteHash("formats", { replace: true });
           renderFormatsView();
           window.requestAnimationFrame(() => {
             const tabs = formatDetailPanel.querySelector(".format-tabs");
@@ -30513,8 +31804,7 @@
         formatDetailPanel.querySelectorAll("[data-open-format-contact]").forEach((button) => {
           button.addEventListener("click", () => {
             const contactId = button.dataset.openFormatContact;
-            const formatContacts = formatParticipantContacts(format).map(({ contact }) => contact);
-            openPersonProfile("contact", contactId, { returnTo: "formats" });
+            openPersonProfile("contact", contactId, { returnTo: "formats", fromFormat: format.id });
           });
         });
         const toggleFormatDetail = (nextFormatId) => {
@@ -30523,15 +31813,11 @@
           formatDetailExpanded = !isCurrentOpen;
           if (formatDetailExpanded) formatActiveTab = "overview";
           renderFormatsView();
+          formatDetailPanel.querySelector(`[data-toggle-format-detail="${CSS.escape(nextFormatId)}"]`)?.focus({ preventScroll: true });
         };
         formatDetailPanel.querySelectorAll("[data-toggle-format-row]").forEach((row) => {
           row.addEventListener("click", (event) => {
             if (event.target.closest("button, a, input, select, textarea, summary, details, [role='button']:not([data-toggle-format-row])")) return;
-            toggleFormatDetail(row.dataset.toggleFormatRow);
-          });
-          row.addEventListener("keydown", (event) => {
-            if (event.key !== "Enter" && event.key !== " ") return;
-            event.preventDefault();
             toggleFormatDetail(row.dataset.toggleFormatRow);
           });
         });
@@ -30599,7 +31885,7 @@
               formats = formats.map((item) => item.id === selectedFormat.id ? restored : item);
               activeFormatId = restored.id;
               formatDetailExpanded = true;
-              formatStatusFilter = "";
+              formatListFilters = emptyFormatFilters();
               setStorageStatus("Format wiederhergestellt");
               renderFormatsView();
             } catch (error) {
@@ -30627,7 +31913,13 @@
               activeFormatId = formats[0]?.id || null;
               formatDetailExpanded = false;
               setStorageStatus("Format gelöscht");
-              renderFormatsView();
+              if (formatPageId === selectedFormat.id) {
+                formatPageId = "";
+                updateRouteHash("formats", { replace: true });
+                updateView();
+              } else {
+                renderFormatsView();
+              }
             } catch (error) {
               console.error("Format konnte nicht gelöscht werden.", error);
               setFormatFeedback(`Löschen fehlgeschlagen: ${error?.message || "Bitte versuche es erneut."}`, "error");
@@ -30712,7 +32004,7 @@
           });
         });
         formatDetailPanel.querySelectorAll("[data-delete-format-note]").forEach((button) => {
-          button.addEventListener("click", async () => {
+          bindContactNoteRemoval(button, async () => {
             if (!canEditFormat(format)) {
               showPermissionDenied(formatIsArchived(format)
                 ? "Archivierte Formate sind schreibgeschützt."
@@ -30726,7 +32018,6 @@
               showPermissionDenied("Du kannst nur eigene Notizen löschen.");
               return;
             }
-            if (!window.confirm("Diese Notiz löschen?")) return;
             try {
               const updated = await window.dataService.updateFormat(format.id, {
                 notes: serializeFormatNotesThread(messages.filter((message) => message.id !== noteId))
@@ -31001,14 +32292,14 @@
         return false;
       }
 
-      function tableCellMarkup(contact, key, { sectorRing = false } = {}) {
+      function tableCellMarkup(contact, key, organizationPool = organizations) {
         if (key === "name") {
           return `
             <div class="contact-cell">
-              ${contactAvatarMarkup(contact, "sm", { sectorRing })}
+              ${contactAvatarMarkup(contact, "sm")}
               <div class="contact-meta">
                 <div class="contact-name__line">
-                  <button class="contact-name-button" type="button" data-open-detail="${contact.id}">${escapeHtml(contact.name) || "&mdash;"}</button>
+                  <button class="contact-name-button" type="button" data-open-detail="${contact.id}" title="${escapeHtml(contact.name)}">${escapeHtml(contact.name) || "&mdash;"}</button>
                   ${testMarkerMarkup(contact)}
                   ${ehcProfileBadgeMarkup(contact, { compact: true })}
                   ${favoriteContactButtonMarkup(contact)}
@@ -31018,11 +32309,11 @@
           `;
         }
         if (key === "organization") {
-          return `<div class="contact-subline contact-subline--primary">${escapeHtml(contact.organization || "Nicht dokumentiert")}</div>`;
+          return `<div class="contact-subline contact-subline--primary">${escapeHtml(linkedContactOrganization(contact, organizationPool)?.name || contact.organization || "Nicht dokumentiert")}</div>`;
         }
         if (key === "category") return sectorBadgeMarkup(contact.category);
         if (key === "specialty") return `<div class="contact-subline contact-subline--primary">${escapeHtml(specialtyLabel(contact) || "-")}</div>`;
-        if (key === "location") return `<div class="contact-subline contact-subline--primary">${escapeHtml(formatLocationDisplay(contact) || "-")}</div>`;
+        if (key === "location") return `<div class="contact-subline contact-subline--primary">${escapeHtml(contactTableCity(contact) || "-")}</div>`;
         if (key === "state") return `<div class="contact-subline contact-subline--primary">${escapeHtml(stateLabel(contact) || "-")}</div>`;
         if (key === "owner") return ownerAvatarStackMarkup(contact);
         if (key === "consent") return consentAvailabilityBadgeMarkup(contact);
@@ -31196,6 +32487,10 @@
       }
 
       function setHeaderFilterValue(filterKey, value) {
+        if (isCareDirectory()) {
+          changeDirectoryFilterSelection(filterKey, value, true);
+          return;
+        }
         activeSavedViewName = "";
         if (filterKey === "category") selectedCategories = value ? [value] : [];
         if (filterKey === "specialty") selectedSpecialties = value ? [value] : [];
@@ -31222,7 +32517,7 @@
           if (contactSort.key === "organization") return contact.organization || "";
           if (contactSort.key === "category") return contact.category || "";
           if (contactSort.key === "specialty") return specialtyLabel(contact) || "";
-          if (contactSort.key === "location") return formatLocationDisplay(contact) || "";
+          if (contactSort.key === "location") return contactTableCity(contact);
           if (contactSort.key === "state") return stateLabel(contact) || "";
           if (contactSort.key === "owner") return contactOwnerValues(contact).map(ownerOptionLabel).join(", ");
           if (contactSort.key === "consent") return mitmachenConsentAvailability(contact).key === "available" ? 1 : 0;
@@ -31287,7 +32582,10 @@
         const selectedValues = selectedHeaderFilterValues(config.filterKey);
         const isActive = selectedValues.length > 0;
         const menuId = `header-filter-${context}-${column.key}`;
-        const options = headerFilterOptions(config.filterKey).slice(0, 12);
+        const multi = isCareDirectory(context);
+        const multiOwner = multi && config.filterKey === "owner";
+        const allOptions = headerFilterOptions(config.filterKey);
+        const options = multi ? allOptions : allOptions.slice(0, 12);
         const labelMarkup = context === "contacts"
           ? contactSortButtonMarkup(column)
           : `<span class="column-head__label">${escapeHtml(column.label)}</span>`;
@@ -31303,12 +32601,12 @@
                 </svg>
               </button>
               <div class="filter-menu" id="${menuId}" data-header-filter-menu data-header-filter-key="${config.filterKey}" hidden>
-                <div class="filter-menu__hint">${escapeHtml(config.label)} filtern</div>
+                <div class="filter-menu__hint">${multiOwner ? "Owner" : escapeHtml(config.label) + " filtern"}</div>
                 <div class="filter-menu__list">
-                  <button class="filter-option ${isActive ? "" : "is-active"}" type="button" data-header-filter-value="">Alle</button>
+                  <button class="filter-option ${isActive ? "" : "is-active"}" type="button" data-header-filter-value="" ${multi ? `aria-pressed="${!isActive}"` : ""}>Alle</button>
                   ${options.map((option) => `
-                    <button class="filter-option ${selectedValues.includes(option.value) ? "is-active" : ""}" type="button" data-header-filter-value="${escapeHtml(option.value)}">
-                      <span>${escapeHtml(option.label)}</span>
+                    <button class="filter-option ${selectedValues.includes(option.value) ? "is-active" : ""}" type="button" data-header-filter-value="${escapeHtml(option.value)}" ${multi ? `aria-pressed="${selectedValues.includes(option.value)}"` : ""}>
+                      ${multiOwner ? contactOwnerChoiceAvatar(option.value) : ""}<span>${escapeHtml(option.label)}</span>
                     </button>
                   `).join("")}
                 </div>
@@ -31325,7 +32623,7 @@
             const menu = document.getElementById(button.getAttribute("aria-controls"));
             if (!menu) return;
             const shouldOpen = menu.hidden;
-            closeHeaderFilterMenus(menu);
+            if (shouldOpen) closeMenus();
             menu.hidden = !shouldOpen;
             button.setAttribute("aria-expanded", String(shouldOpen));
           });
@@ -31565,14 +32863,17 @@
         const count = selectedContactIds.size;
         bulkToolbar.hidden = count === 0;
         bulkSelectionCount.textContent = `${count} ${count === 1 ? "Kontakt" : "Kontakte"} ausgewählt`;
-        renderBulkOwnerSelect();
+        bulkOwnerAction.hidden = !canEditContacts();
+        bulkArchiveButton.hidden = !canAdministerData();
+        if (!count) bulkOwnerAction.open = false;
       }
 
-      function renderBulkOwnerSelect() {
-        if (!bulkOwnerSelect) return;
-        const selectedValue = bulkOwnerSelect.value || currentProfile?.id || "";
-        bulkOwnerSelect.innerHTML = buildOwnerSelectOptions(selectedValue);
-        bulkOwnerSelect.value = [...bulkOwnerSelect.options].some((option) => option.value === selectedValue) ? selectedValue : "";
+      function renderBulkOwnerOptions() {
+        const options = ownerOptionItems();
+        bulkOwnerOptions.innerHTML = `<legend>Owner auswählen</legend>${options.map(({ value, label }) =>
+          `<label><input type="radio" name="bulk-contact-owner" value="${escapeHtml(value)}"><span>${escapeHtml(label)}</span></label>`
+        ).join("")}`;
+        bulkAssignOwnerButton.disabled = true;
       }
 
       function selectedExpertContacts() {
@@ -31733,11 +33034,11 @@
               (contact) => `
               <article class="mobile-contact-card ${contact.id === activeId ? "is-active" : ""}" data-id="${contact.id}" tabindex="0">
                 <div class="mobile-contact-top">
-                  ${contactAvatarMarkup(contact, "sm", { sectorRing: true })}
+                  ${contactAvatarMarkup(contact, "sm")}
                   <div class="mobile-contact-copy">
                     <h3 class="mobile-contact-name">${escapeHtml(contact.name) || "&mdash;"} ${testMarkerMarkup(contact, { compact: true })}</h3>
                     ${ehcProfileBadgeMarkup(contact, { compact: true })}
-                    <div class="mobile-contact-organization">${escapeHtml(contact.organization || "Nicht dokumentiert")}</div>
+                    <div class="mobile-contact-organization">${escapeHtml(linkedContactOrganization(contact, organizations)?.name || contact.organization || "Nicht dokumentiert")}</div>
                     <div class="mobile-contact-consent">${consentAvailabilityBadgeMarkup(contact, { compact: true })}</div>
                   </div>
                   <div class="mobile-contact-actions">
@@ -31758,7 +33059,7 @@
                 <div class="cell--select">
                   <input class="table-checkbox" type="checkbox" data-row-select="${contact.id}" aria-label="${escapeHtml(contact.displayName)} auswählen" ${selectedContactIds.has(contact.id) ? "checked" : ""}>
                 </div>
-                ${columns.map((column) => `<div class="cell--${column.key}">${tableCellMarkup(contact, column.key, { sectorRing: true })}</div>`).join("")}
+                ${columns.map((column) => `<div class="cell--${column.key}">${tableCellMarkup(contact, column.key)}</div>`).join("")}
               </article>
             `
             )
@@ -32844,9 +34145,10 @@
         if (!config?.button || !config.panel || !config.fields || !config.badge) return;
         const activeCount = activeDirectoryFilterCount(config);
         config.button.disabled = !config.ready;
+        const label = { politics: "Politik", press: "Presse" }[kind];
         config.button.setAttribute("aria-label", activeCount
-          ? `${kind === "politics" ? "Politik" : "Presse"} filtern, ${activeCount} aktiv`
-          : `${kind === "politics" ? "Politik" : "Presse"} filtern`);
+          ? `${label} filtern, ${activeCount} aktiv`
+          : `${label} filtern`);
         config.badge.textContent = String(activeCount);
         config.badge.classList.toggle("is-visible", activeCount > 0);
         config.fields.innerHTML = config.columns.map((column) => directoryFilterFieldMarkup(config, column)).join("");
@@ -32866,7 +34168,7 @@
         syncBodyScrollLock();
         if (open) {
           renderDirectoryFilterPanel(kind);
-          window.requestAnimationFrame(() => config.fields?.querySelector("select")?.focus({ preventScroll: true }));
+          window.requestAnimationFrame(() => config.fields?.querySelector("select, input")?.focus({ preventScroll: true }));
         }
       }
 
@@ -33394,23 +34696,18 @@
         ]);
         aboutVersionList.innerHTML = history
           .map(
-            (release) => `
-              <details class="about-version">
+            (release, index) => `
+              <details class="about-version${release.baselineVersion ? " about-version--demo" : ""}"${index === 0 ? ' aria-current="true"' : ""}>
                 <summary>
+                  <span class="about-version__badge">${escapeHtml(release.badge || compactVersion(release.version))}</span>
                   <span class="about-version__title">
                     <span class="about-version__meta">
-                      <span class="about-version__badge">${escapeHtml(release.badge || compactVersion(release.version))}</span>
+                      ${index === 0 ? '<span class="about-version__latest">Neuester Eintrag</span>' : ""}
                       <span class="about-version__date">${escapeHtml(release.date)}</span>
                     </span>
                     <strong>${escapeHtml(release.title)}</strong>
                   </span>
-                  <span class="about-version__actions">
-                    <span class="about-version__chevron" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="m6 9 6 6 6-6"></path>
-                      </svg>
-                    </span>
-                  </span>
+                  <svg class="about-version__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
                 </summary>
                 <div class="about-version__body">
                   <p class="about-version__summary">${escapeHtml(release.summary)}</p>
@@ -33470,7 +34767,7 @@
         return ownerSelectOptionsMarkup(selectedOwner);
       }
 
-      function ownerMultiPickerMarkup(selectedOwnerIds = [], { compact = false, searchable = false } = {}) {
+      function ownerMultiPickerMarkup(selectedOwnerIds = [], { compact = false, searchable = false, profileImages = false } = {}) {
         const selected = new Set(normalizeOwnerIds(selectedOwnerIds));
         const availableOwnerProfiles = isTestAccess()
           ? ownerProfiles.filter((profile) => profile.id === currentProfile?.id)
@@ -33478,7 +34775,7 @@
         const options = availableOwnerProfiles.map((profile) => `
           <label class="owner-multi-option" data-owner-option data-owner-search-label="${escapeHtml(profile.label.toLowerCase())}">
             <input type="checkbox" value="${escapeHtml(profile.id)}" ${selected.has(profile.id) ? "checked" : ""}>
-            <span class="owner-badge__avatar" aria-hidden="true">${ownerBadgeAvatarMarkup(profile, profile.label)}</span>
+            ${profileImages ? contactOwnerChoiceAvatar(profile.id) : `<span class="owner-badge__avatar" aria-hidden="true">${ownerBadgeAvatarMarkup(profile, profile.label)}</span>`}
             <span class="owner-multi-label">${escapeHtml(profile.label)}</span>
           </label>
         `);
@@ -33536,7 +34833,7 @@
         const effectiveOwnerIds = isTestAccess()
           ? normalizeOwnerIds(currentProfile?.id || "")
           : ownerIds;
-        picker.innerHTML = ownerMultiPickerMarkup(effectiveOwnerIds, { searchable: true });
+        picker.innerHTML = ownerMultiPickerMarkup(effectiveOwnerIds, { searchable: true, profileImages: editorScope === "care" });
         bindOwnerMultiPickerSearch(picker);
         setOwnerInputValue(editorForm.elements.owner, effectiveOwnerIds);
         picker.querySelectorAll('input[type="checkbox"]').forEach((input) => {
@@ -33574,17 +34871,14 @@
         ].join("");
       }
 
-      function buildOrganizationAssignmentSelectOptions(selectedOrganizationId = "", selectedOrganizationName = "") {
-        const selectedName = normalizeOrganizationName(selectedOrganizationName);
-        return [
-          `<option value="">Organisation auswählen...</option>`,
-          ...organizationOptions().map((organization) => {
-            const isSelected =
-              (selectedOrganizationId && organization.id === selectedOrganizationId) ||
-              (!selectedOrganizationId && selectedName && normalizeOrganizationName(organization.name) === selectedName);
-            return `<option value="${escapeHtml(organization.id)}" ${isSelected ? "selected" : ""}>${escapeHtml(organization.name)}</option>`;
-          })
-        ].join("");
+      function careQueueOrganizationOptions(contact) {
+        const choices = organizations.filter(organization => storedContactOrganization(organization) && organization.name
+          && organization.status !== "archived" && (!isTestAccess() || canEditCareObject(organization)))
+          .sort((a, b) => a.name.localeCompare(b.name, "de"));
+        return `<option value="">Organisation auswählen</option>` + choices.map(organization => {
+          const label = [organization.name, organizationLocation(organization)].filter(Boolean).join(", ");
+          return `<option value="${escapeHtml(organization.id)}" ${contact.organizationId === organization.id ? "selected" : ""}>${escapeHtml(label)}</option>`;
+        }).join("");
       }
 
       function buildStateSelectOptions(selectedState = "") {
@@ -33810,9 +35104,6 @@
       function activityUserSelectProfile(option) {
         const value = customSelectOptionValue(option).trim();
         const label = customSelectOptionText(option).trim();
-        if (value === "all") {
-          return { displayName: label || "Alle Nutzer", initials: "AN" };
-        }
         return ownerProfileForValue(value) || {
           displayName: label || "Nutzer",
           initials: initialsFromLabel(label || value)
@@ -33857,16 +35148,19 @@
           return;
         }
 
-        const avatar = document.createElement("span");
-        avatar.className = "activity-user-filter-avatar";
-        avatar.setAttribute("aria-hidden", "true");
-        avatar.innerHTML = avatarMarkup(activityUserSelectProfile(option));
+        if (customSelectOptionValue(option) !== "all") {
+          const avatar = document.createElement("span");
+          avatar.className = "activity-user-filter-avatar";
+          avatar.setAttribute("aria-hidden", "true");
+          avatar.innerHTML = avatarMarkup(activityUserSelectProfile(option));
+          labelElement.append(avatar);
+        }
 
         const name = document.createElement("span");
         name.className = "activity-user-filter-name";
         name.textContent = text;
 
-        labelElement.append(avatar, name);
+        labelElement.append(name);
       }
 
       function createCustomSelectOption(option, isSelected, select) {
@@ -34731,7 +36025,7 @@
               contact.id === id ? sanitizeContact({ ...contact, ...updated }, index) : contact
             );
             contactHistoryCache.delete(id);
-            setStorageStatus("Themen über die geschützte API gespeichert");
+            setStorageStatus("Themen gespeichert");
           }
         } catch (error) {
           console.error("Themen konnten nicht gespeichert werden.", error);
@@ -34750,7 +36044,7 @@
           return;
         }
         const root = activeDetailRoot(contact.id);
-        const fields = [...root.querySelectorAll("[data-detail-field]")];
+        const fields = [...root.querySelectorAll("[data-inline-editor] [data-detail-field]")].filter(field => field.value !== field.dataset.initialValue);
         const patch = {};
         fields.forEach((field) => {
           patch[field.dataset.detailField] = String(field.value || "").trim();
@@ -34760,12 +36054,23 @@
           delete patch.sourcesText;
         }
         if (Object.prototype.hasOwnProperty.call(patch, "postalCode") || Object.prototype.hasOwnProperty.call(patch, "city")) {
-          const postalCode = patch.postalCode ?? contact.postalCode ?? "";
-          const city = patch.city ?? contact.city ?? "";
-          patch.location = deriveLocationLabel({ postalCode, city }) || contact.location || "";
+          const postalCode = root.querySelector('[data-inline-editor] [data-detail-field="postalCode"]')?.value.trim() ?? contact.postalCode ?? "";
+          const city = root.querySelector('[data-inline-editor] [data-detail-field="city"]')?.value.trim() ?? contact.city ?? "";
+          patch.location = deriveLocationLabel({ postalCode, city });
         }
-        if (Object.prototype.hasOwnProperty.call(patch, "owner")) {
-          Object.assign(patch, ownerPatchForValue(patch.owner));
+        const organizationField = root.querySelector('[data-inline-editor] [data-detail-field="organizationId"]');
+        if (fields.length && organizationField && !Object.hasOwn(patch, "organizationId") && contact.organizationId === organizationField.value) {
+          const linked = linkedContactOrganization(contact, expertScope ? expertOrganizations : organizations);
+          if (linked && linked.name !== contact.organization) patch.organizationId = linked.id;
+        }
+        if (Object.hasOwn(patch, "organizationId")) {
+          const pool = expertScope ? expertOrganizations : organizations;
+          const organization = pool.find(item => item.id === patch.organizationId && storedContactOrganization(item));
+          if (patch.organizationId && !organization) {
+            setStorageStatus("Die gewählte Organisation ist nicht mehr verfügbar.");
+            return;
+          }
+          patch.organization = organization?.name || "";
         }
         if (expertScope && Object.prototype.hasOwnProperty.call(patch, "category")) {
           const group = expertGroupByName(patch.category);
@@ -34807,7 +36112,7 @@
               item.id === contact.id ? sanitizeContact({ ...item, ...updated, id: contact.id }, index) : item
             );
             contactHistoryCache.delete(contact.id);
-            setStorageStatus("Kontakt über die geschützte API gespeichert");
+            setStorageStatus("Kontakt gespeichert");
           }
           detailEditMode = false;
           updateView();
@@ -34828,7 +36133,7 @@
         }
         if (statusElement) statusElement.textContent = "Speichern...";
         await updateContactField(contact.id, "note", value, { silent: true });
-        setStorageStatus("Notiz über die geschützte API gespeichert");
+        setStorageStatus("Notiz gespeichert");
         if (statusElement) statusElement.textContent = "Gespeichert";
         updateView();
         refreshContactDetailView(contact.id);
@@ -34864,16 +36169,7 @@
       }
 
       function contactNoteDraftFromForm(form, contactId) {
-        const data = new FormData(form);
-        const draft = {
-          contentType: String(data.get("contentType") || "free_note"),
-          text: String(data.get("message") || ""),
-          emailSubject: String(data.get("emailSubject") || ""),
-          emailSender: String(data.get("emailSender") || ""),
-          emailRecipients: String(data.get("emailRecipients") || ""),
-          emailOccurredAt: String(data.get("emailOccurredAt") || ""),
-          description: String(data.get("description") || "")
-        };
+        const draft = { text: form.elements.message.value };
         contactNoteDrafts.set(contactId, draft);
         return draft;
       }
@@ -34925,12 +36221,11 @@
           });
         });
         root.querySelectorAll("[data-delete-contact-note]").forEach((button) => {
-          button.addEventListener("click", async () => {
+          bindContactNoteRemoval(button, async () => {
             if (button.disabled) return;
             const noteId = button.dataset.deleteContactNote;
             const note = normalizedContactNotes(contact).find((item) => item.id === noteId);
             if (!note?.normalized || (currentRole() !== "admin" && !ownsContactNote(note))) return showPermissionDenied("Du kannst nur eigene Notizen löschen.");
-            if (!window.confirm("Diese Notiz unwiderruflich löschen?")) return;
             try {
               await window.dataService.deleteContactNote(noteId);
               contactEditingNoteId = null;
@@ -34980,34 +36275,9 @@
         const composer = root.querySelector("#contact-notes-composer");
         if (composer) {
           composer.addEventListener("input", () => contactNoteDraftFromForm(composer, contact.id));
-          composer.querySelector("[data-add-contact-note-attachment]")?.addEventListener("click", () => {
-            composer.elements.attachments?.click();
-          });
-          composer.elements.attachments?.addEventListener("change", () => {
-            const combinedFiles = [
-              ...(pendingContactNoteFiles.get(contact.id) || []),
-              ...(composer.elements.attachments.files || [])
-            ];
-            const uniqueFiles = [...new Map(combinedFiles.map((file) => [
-              `${file.name}:${file.size}:${file.lastModified}`,
-              file
-            ])).values()];
-            pendingContactNoteFiles.set(contact.id, uniqueFiles);
-            contactNoteDraftFromForm(composer, contact.id);
-            refreshContactDetailView(contact.id, { scope: "care" });
-          });
-          composer.querySelectorAll("[data-remove-pending-contact-note-file]").forEach((button) => {
-            button.addEventListener("click", () => {
-              const index = Number(button.dataset.removePendingContactNoteFile);
-              const files = pendingContactNoteFiles.get(contact.id) || [];
-              pendingContactNoteFiles.set(contact.id, files.filter((_file, fileIndex) => fileIndex !== index));
-              contactNoteDraftFromForm(composer, contact.id);
-              refreshContactDetailView(contact.id, { scope: "care" });
-            });
-          });
           composer.addEventListener("submit", async (event) => {
             event.preventDefault();
-            if (!canEditContacts()) return showPermissionDenied(viewerCreateDisabledMessage("das Schreiben von Notizen"));
+            if (!currentProfile?.id || !canEditContacts()) return showPermissionDenied(viewerCreateDisabledMessage("das Schreiben von Notizen"));
             const draft = contactNoteDraftFromForm(composer, contact.id);
             const text = draft.text.trim();
             if (!text) return composer.elements.message?.focus();
@@ -35017,28 +36287,16 @@
               submit.textContent = "Speichern…";
             }
             try {
-              const note = await window.dataService.createContactNote({
+              await window.dataService.createContactNote({
                 contactId: contact.id,
                 contentType: "free_note",
                 text
               });
-              const files = pendingContactNoteFiles.get(contact.id) || [];
-              const failedUploads = [];
-              for (const file of files) {
-                try {
-                  await window.dataService.uploadContactNoteAttachment(contact.id, note.id, file);
-                } catch (error) {
-                  console.error(`Anhang ${file.name} konnte nicht hochgeladen werden.`, error);
-                  failedUploads.push(`${file.name}: ${error?.message || "Upload fehlgeschlagen"}`);
-                }
-              }
               contactNoteDrafts.delete(contact.id);
-              pendingContactNoteFiles.delete(contact.id);
               contactEditingNoteId = null;
               contactHistoryCache.delete(contact.id);
               await ensureContactNotesLoaded(contact.id, { force: true });
               setStorageStatus("Notiz gespeichert");
-              if (failedUploads.length) window.alert(`Die Notiz wurde gespeichert. Einige Anhänge fehlen:\n${failedUploads.join("\n")}`);
             } catch (error) {
               console.error("Kontaktnotiz konnte nicht gespeichert werden.", error);
               window.alert(error?.message || "Die Notiz konnte nicht gespeichert werden.");
@@ -35050,9 +36308,11 @@
           });
         }
         if (activeContactNoteTargetId) {
+          const noteId = activeContactNoteTargetId;
           window.setTimeout(() => {
-            const target = root.querySelector(`[data-contact-note="${CSS.escape(activeContactNoteTargetId)}"]`);
-            target?.scrollIntoView({ block: "center", behavior: "smooth" });
+            if (noteId !== activeContactNoteTargetId || !root.querySelector("#detail-notes:not([hidden])")) return;
+            const target = root.querySelector(`[data-contact-note="${CSS.escape(noteId)}"]`);
+            target?.scrollIntoView({ block: "nearest", behavior: "instant" });
             target?.focus({ preventScroll: true });
             if (target) activeContactNoteTargetId = "";
           }, 0);
@@ -35111,7 +36371,7 @@
           });
         });
         root.querySelectorAll("[data-delete-contact-note]").forEach((button) => {
-          button.addEventListener("click", async () => {
+          bindContactNoteRemoval(button, async () => {
             if (!canEditContacts()) {
               showPermissionDenied(viewerCreateDisabledMessage("das Löschen von Notizen"));
               return;
@@ -35123,7 +36383,6 @@
               showPermissionDenied("Du kannst nur eigene Notizen löschen.");
               return;
             }
-            if (!window.confirm("Diese Notiz löschen?")) return;
             if (contactEditingNoteId === noteId) contactEditingNoteId = null;
             await saveContactNotesThread(
               contact,
@@ -35135,7 +36394,7 @@
         });
         root.querySelector("#contact-notes-composer")?.addEventListener("submit", async (event) => {
           event.preventDefault();
-          if (!canEditContacts()) {
+          if (!currentProfile?.id || !canEditContacts()) {
             showPermissionDenied(viewerCreateDisabledMessage("das Schreiben von Notizen"));
             return;
           }
@@ -35261,7 +36520,6 @@
               showPermissionDenied("Du kannst nur eigene Notizen löschen.");
               return;
             }
-            if (!window.confirm("Diese Notiz löschen?")) return;
             await saveStakeholderNotesThread(
               entityType,
               entity,
@@ -35309,11 +36567,22 @@
         );
       }
 
+      function contactTableCity(contact) {
+        if (hasMeaningfulValue(contact.city)) return contact.city;
+        const firstPart = String(contact.location || "").split(",")[0].trim();
+        return hasMeaningfulValue(firstPart) ? splitLocationLabel(firstPart).city : "";
+      }
+
       function formatLocationDisplay(contact) {
-        const cityState = [contact.city, stateLabel(contact)].filter(Boolean).join(", ");
-        if (hasMeaningfulValue(contact.location)) return contact.location;
-        if (cityState) return cityState;
-        return "";
+        const parts = hasMeaningfulValue(contact.location)
+          ? String(contact.location).split(",")
+          : [contact.city, stateLabel(contact)];
+        const labels = new Map();
+        for (const part of parts) {
+          const label = String(part || "").trim();
+          if (label) labels.set(label.toLocaleLowerCase("de"), label);
+        }
+        return [...labels.values()].join(", ");
       }
 
       function parseDateValue(value) {
@@ -35626,7 +36895,7 @@
             tone: "danger",
             icon: "×",
             label: "Abgelehnt",
-            summary: "Nicht für diesen Zweck ansprechen."
+            summary: isEhc ? "Keine Ansprache zu EHC-Themen." : "Keine #Mitmachen-Nachrichten senden."
           };
         }
         if (status === "withdrawn") {
@@ -35634,14 +36903,14 @@
             tone: "danger",
             icon: "×",
             label: "Widerrufen",
-            summary: "Nicht für diesen Zweck ansprechen."
+            summary: isEhc ? "Keine Ansprache zu EHC-Themen." : "Keine #Mitmachen-Nachrichten senden."
           };
         }
         return {
           tone: "neutral",
           icon: "–",
           label: "Nicht angefragt",
-          summary: "Nicht für diesen Zweck ansprechen."
+          summary: isEhc ? "Keine Ansprache zu EHC-Themen." : "Keine #Mitmachen-Nachrichten senden."
         };
       }
 
@@ -36102,7 +37371,6 @@
       function consentStatusRow({ key, title, state }) {
         return `
           <article class="consent-status-row consent-status-row--${escapeHtml(state.tone)}" data-consent-signal="${escapeHtml(key)}">
-            <span class="consent-status-row__icon" aria-hidden="true">${escapeHtml(state.icon)}</span>
             <div class="consent-status-row__body">
               <span class="consent-status-row__title">${escapeHtml(title)}</span>
               <strong>${escapeHtml(state.label)}</strong>
@@ -36403,25 +37671,16 @@
         const ehc = consentPurposeState(contact, "ehc");
         const mitmachen = consentPurposeState(contact, "mitmachen");
         const summary = consentScopeSummary(contact);
+        if (summary.tone === "warning" && mitmachen.tone === "warning") {
+          mitmachen.summary += " " + summary.text;
+        }
         const canEdit = editable && contact.profileAccess !== "ehc_restricted";
         return `
           <div class="consent-panel">
             <div class="consent-panel__heading">
-              <div>
-                <span class="consent-panel__eyebrow">Auf einen Blick</span>
-                <h4 class="detail-section-title">Einwilligungen</h4>
-              </div>
+              <h4 class="detail-section-title">Einwilligung</h4>
               ${canEdit ? `<button class="action-button consent-overview-edit-button" type="button" data-edit-consent-overview aria-controls="consent-overview-editor" aria-expanded="false">Einwilligungen bearbeiten</button>` : ""}
             </div>
-
-            <section class="consent-scope-summary consent-scope-summary--${escapeHtml(summary.tone)}" aria-label="${escapeHtml(summary.title)}">
-              <span class="consent-scope-summary__icon" aria-hidden="true">${escapeHtml(summary.icon)}</span>
-              <div>
-                <span>${escapeHtml(summary.eyebrow)}</span>
-                <strong>${escapeHtml(summary.title)}</strong>
-                <p>${escapeHtml(summary.text)}</p>
-              </div>
-            </section>
 
             <div class="consent-status-list" role="list" aria-label="Einwilligungsstatus">
               <div role="listitem">${consentStatusRow({ key: "relationship", title: "Profil im Versorgungskompass", state: relationship })}</div>
@@ -36435,10 +37694,11 @@
 
             <details class="consent-disclosure" data-consent-disclosure="evidence">
               <summary>
-                <span><strong>Nachweise anzeigen</strong><small>Datum, Quelle und Vermerk</small></span>
+                <span><strong>Nachweise und Vermerke</strong></span>
                 <span class="consent-disclosure__chevron" aria-hidden="true">⌄</span>
               </summary>
               <div class="consent-disclosure__body">
+                <p class="consent-scope-summary consent-evidence-summary"><strong>${escapeHtml(summary.title)}</strong> ${escapeHtml(summary.text)}</p>
                 ${consentRecordReadout("relationship", contact, canEdit)}
                 ${consentRecordReadout("ehc", contact, canEdit)}
                 ${consentRecordReadout("mitmachen", contact, canEdit)}
@@ -36993,54 +38253,7 @@
       }
 
       function historyFieldLabel(field) {
-        const labels = {
-          name: "Name",
-          organization: "Organisation",
-          sector: "Sektor",
-          specialty: "Fachrichtung",
-          role: "Rolle",
-          contactRole: "Rolle",
-          priority: "Priorität",
-          owner_id: "Owner",
-          owner_ids: "Owner",
-          postal_code: "PLZ",
-          city: "Ort",
-          federal_state: "Bundesland",
-          latitude: "Breitengrad",
-          longitude: "Längengrad",
-          email: "E-Mail",
-          phone: "Telefon",
-          linkedin: "LinkedIn",
-          relationship_basis: "Grundlage der Profilführung",
-          relationship_basis_effective_at: "Profilgrundlage – Zeitpunkt",
-          relationship_basis_recorded_by: "Profilgrundlage – erfasst von",
-          relationship_basis_note: "Profilgrundlage – Vermerk",
-          ehc_consent_status: "EHC-Einwilligungsstatus",
-          ehc_consent_effective_at: "EHC-Zeitpunkt",
-          ehc_consent_source: "EHC-Quelle",
-          ehc_consent_text_version: "EHC-Textversion",
-          ehc_consent_recorded_by: "EHC erfasst von",
-          ehc_consent_note: "EHC-Nachweisvermerk",
-          mitmachen_consent_status: "#Mitmachen-Einwilligungsstatus",
-          mitmachen_consent_effective_at: "#Mitmachen-Zeitpunkt",
-          mitmachen_consent_source: "#Mitmachen-Quelle",
-          mitmachen_consent_text_version: "#Mitmachen-Textversion",
-          mitmachen_consent_recorded_by: "#Mitmachen erfasst von",
-          mitmachen_consent_note: "#Mitmachen-Nachweisvermerk",
-          topics: "Themen",
-          notes: "Notiz",
-          source: "Quelle",
-          image_url: "Bild",
-          image_source_url: "Bildquellen-URL",
-          image_source_label: "Bildquelle",
-          image_rights_note: "Bildrechte-Hinweis",
-          image_updated_at: "Bild aktualisiert am",
-          image_updated_by: "Bild aktualisiert von",
-          status: "Status",
-          updated_at: "Aktualisiert am",
-          updated_by: "Aktualisiert von"
-        };
-        return labels[field] || field || "Kontakt";
+        return window.ActivityModel?.fieldLabel(field) || "Kontaktfeld";
       }
 
       function historyActionLabel(action, changes = []) {
@@ -37123,7 +38336,7 @@
         if (field === "relationship_basis_effective_at" || field === "ehc_consent_effective_at") return formatDateTimeLabel(normalized) || normalized;
         if (field === "ehc_consent_status") return MITMACHEN_CONSENT_STATUS_LABELS[normalizeEhcConsentStatus(normalized)];
         if (field === "ehc_consent_source") return EHC_CONSENT_SOURCE_LABELS[normalized] || normalized;
-        if (field === "topics") {
+        if (field === "topics" || field === "themes") {
           try {
             const parsed = JSON.parse(normalized.replace(/^{/, "[").replace(/}$/, "]"));
             if (Array.isArray(parsed)) return parsed.join(", ") || "leer";
@@ -37181,10 +38394,9 @@
             .map((categoryKey) => ({ key: categoryKey, label: activityCategoryDefinition(categoryKey).label }))
         ];
         const owners = [...new Map(changes.map((change) => {
-          const key = String(change.changedBy || change.user?.id || change.user?.displayName || "unknown");
-          const label = change.user?.displayName || ownerOptionLabel(change.changedBy || "") || "Unbekannter Nutzer";
-          return [key, label];
-        }))].filter(([key]) => key && key !== "unknown");
+          return [activityUserKey(change), activityUserLabel(change)];
+        }))].filter(([key]) => key && key !== "unknown")
+          .sort((a, b) => a[1].localeCompare(b[1], "de"));
         const categoryButtons = categoryFilters
           .map(
             (filter) =>
@@ -37192,10 +38404,12 @@
           )
           .join("");
         const ownerSelect = `
-          <select class="history-owner-filter" id="history-owner-filter" aria-label="Bearbeiter im Verlauf filtern">
-            <option value="all">Alle Bearbeiter</option>
-            ${owners.map(([key, label]) => `<option value="${escapeHtml(key)}" ${activeOwner === key ? "selected" : ""}>${escapeHtml(label)}</option>`).join("")}
-          </select>
+          <div class="history-owner-control detail-select-shell" data-custom-select data-select-variant="detail">
+            <select class="detail-inline-select" id="${String(contactId).startsWith("organization:") ? "organization-history-owner-filter" : "history-owner-filter"}" data-history-owner-filter aria-label="Owner im Verlauf filtern">
+              <option value="all">Owner</option>
+              ${owners.map(([key, label]) => `<option value="${escapeHtml(key)}" ${activeOwner === key ? "selected" : ""}>${escapeHtml(label)}</option>`).join("")}
+            </select>
+          </div>
         `;
         return `<div class="history-filter-group" aria-label="Aktivitätskategorie">${categoryButtons}</div>${ownerSelect}`;
       }
@@ -37203,17 +38417,17 @@
       function renderHistoryTimeline(contactId, changes = [], root = document) {
         const activeFilter = contactHistoryFilters.get(contactId) || "all";
         const activeOwner = contactHistoryOwnerFilters.get(contactId) || "all";
-        const filteredActivities = changes.filter((change) => {
-          const categoryKey = activitySemanticModel(change).categoryKey || "unknown";
-          const matchesCategory = activeFilter === "all" || categoryKey === activeFilter;
-          const ownerKey = String(change.changedBy || change.user?.id || change.user?.displayName || "unknown");
-          const matchesOwner = activeOwner === "all" || ownerKey === activeOwner;
-          return matchesCategory && matchesOwner;
-        });
-        const groups = groupHistoryChanges(filteredActivities);
-        const timeline = root.querySelector("#history-timeline");
-        const filters = root.querySelector("#history-filters");
-        if (filters) filters.innerHTML = renderHistoryFilters(contactId, changes);
+        const allGroups = groupHistoryChanges(changes);
+        const groups = allGroups.filter(group =>
+          (activeFilter === "all" || group.categoryKey === activeFilter)
+          && (activeOwner === "all" || activityUserKey(group) === activeOwner)
+        );
+        const timeline = root.querySelector("#history-timeline, [data-org-activities]");
+        const filters = root.querySelector("#history-filters, [data-organization-history-filters]");
+        if (filters) {
+          filters.innerHTML = renderHistoryFilters(contactId, allGroups);
+          refreshCustomSelects(filters);
+        }
         const bindHistoryControls = () => {
           filters?.querySelectorAll("[data-history-filter]").forEach((button) => {
             button.addEventListener("click", () => {
@@ -37221,17 +38435,16 @@
               renderHistoryTimeline(contactId, changes, root);
             });
           });
-          filters?.querySelector("#history-owner-filter")?.addEventListener("change", (event) => {
+          filters?.querySelector("[data-history-owner-filter]")?.addEventListener("change", (event) => {
             contactHistoryOwnerFilters.set(contactId, event.target.value || "all");
             renderHistoryTimeline(contactId, changes, root);
+            filters.querySelector(".history-owner-control .custom-select-trigger")?.focus({ preventScroll: true });
           });
-          timeline?.querySelectorAll("[data-activity-details-toggle]").forEach((button) => {
-            button.addEventListener("click", () => toggleActivityDetails(button));
-          });
+          bindActivityDetails(timeline, groups, "contact");
         };
         if (!timeline) return;
         if (!changes.length) {
-          timeline.innerHTML = `<div class="history-empty">Noch kein Verlauf vorhanden. Neue Stammdaten-, Einwilligungs-, Hospitations-, Format- oder Dokumentereignisse erscheinen hier chronologisch.</div>`;
+          timeline.innerHTML = `<div class="history-empty">Noch keine Aktivitäten vorhanden.</div>`;
           bindHistoryControls();
           return;
         }
@@ -37275,12 +38488,33 @@
         }
       }
 
-      function buildDetailMiniMap(contact, locationText) {
+      function profileLocationCard(record, { editing = false, expert = false, matchedLocation = null } = {}) {
+        const legacy = splitLocationLabel(record.location || "");
+        const postalCode = record.postalCode || legacy.postalCode || "";
+        const city = record.city || legacy.city || "";
+        const state = record.state || "";
+        const point = organizationCoordinates(record) || matchedLocation;
+        const address = editing
+          ? `${expert ? "" : detailEditField("PLZ", "postalCode", postalCode)}${detailEditField("Ort", "city", city)}
+             ${detailEditField("Bundesland", "state", state, { type: "select", options: buildStateSelectOptions(state) })}`
+          : `<dl class="profile-map-facts">${[["PLZ", postalCode], ["Ort", city], ["Bundesland", state]]
+              .map(([label, value]) => `<div><dt>${label}</dt><dd>${escapeHtml(value || "Nicht hinterlegt")}</dd></div>`).join("")}</dl>`;
+        return `<section class="contact-location-map" aria-label="Standort">${buildDetailMiniMap(point || {})}
+          <div class="profile-map-address${editing ? " is-editing" : ""}">
+            ${address}${matchedLocation && !organizationCoordinates(record) ? '<small>Standort eines zugeordneten Kontakts am selben Ort</small>' : ""}
+          </div></section>`;
+      }
+
+      function profileMasterLayout(fields, record, options = {}) {
+        return `<div class="detail-line-list" data-basic-rows>${fields}</div>${profileLocationCard(record, options)}`;
+      }
+
+      function buildDetailMiniMap(contact) {
         const hasCoords = Number.isFinite(contact.lat) && Number.isFinite(contact.lon);
         if (!hasCoords) {
           return `
             <div class="detail-mini-map">
-              <div class="detail-mini-map-empty">Noch keine Koordinaten für diesen Kontakt hinterlegt.</div>
+              <div class="detail-mini-map-empty">Für diesen Standort fehlen Koordinaten.</div>
             </div>
           `;
         }
@@ -37341,7 +38575,7 @@
         const tag = options.type === "select" ? "select" : options.type === "textarea" ? "textarea" : "input";
         const valueAttr = escapeHtml(value || "");
         const fieldId = `detail-field-${field}`;
-        const fieldClass = tag === "select" ? "detail-edit-select" : tag === "textarea" ? "detail-note-input" : "detail-edit-input";
+        const fieldClass = tag === "select" ? "detail-edit-select editor-select" : tag === "textarea" ? "detail-note-input" : "detail-edit-input";
         const common = `id="${fieldId}" class="${fieldClass}" data-detail-field="${field}"`;
         return `
           <div class="detail-line detail-edit-row">
@@ -37349,7 +38583,7 @@
             <span class="detail-line__value">
             ${
               tag === "select"
-                ? `<select ${common}>${options.options || ""}</select>`
+                ? `<span class="editor-select-shell" data-custom-select data-select-variant="detail" ${["specialty", "state", "organizationId"].includes(field) ? 'data-select-search="true"' : ""}><select ${common}>${options.options || ""}</select></span>`
                 : tag === "textarea"
                   ? `<textarea ${common} placeholder="${escapeHtml(options.placeholder || "")}">${valueAttr}</textarea>`
                   : `<input ${common} type="${options.inputType || "text"}" value="${valueAttr}" placeholder="${escapeHtml(options.placeholder || "")}" />`
@@ -37359,8 +38593,8 @@
         `;
       }
 
-      function sectionTitleMarkup(title, section, editingDetail, options = {}) {
-        const editable = (options.editable ?? canEditContacts()) && !editingDetail && !options.locked;
+      function sectionTitleMarkup(title, section, options = {}) {
+        const editable = (options.editable ?? canEditContacts()) && !options.locked;
         const editLabels = {
           overview: "Stammdaten bearbeiten",
           contactways: "Kontaktwege bearbeiten"
@@ -37391,8 +38625,10 @@
           : status
             ? `<span class="detail-tab__status detail-tab__status--${escapeHtml(status)}" aria-hidden="true"></span>`
             : "";
+        const tabPrefix = options.prefix || "detail";
+        const panelId = options.prefix ? `${tabPrefix}-${tab}` : detailTabPanelId(tab);
         const ariaAttributes = ariaTab
-          ? `role="tab" id="detail-tab-${escapeHtml(tab)}" aria-controls="${escapeHtml(detailTabPanelId(tab))}" aria-selected="${active ? "true" : "false"}" aria-label="${escapeHtml(accessibleDetails ? `${label}, ${accessibleDetails}` : label)}" tabindex="${active ? "0" : "-1"}"`
+          ? `role="tab" id="${escapeHtml(tabPrefix)}-tab-${escapeHtml(tab)}" aria-controls="${escapeHtml(panelId)}" aria-selected="${active ? "true" : "false"}" aria-label="${escapeHtml(accessibleDetails ? `${label}, ${accessibleDetails}` : label)}" tabindex="${active ? "0" : "-1"}"`
           : `aria-selected="${active ? "true" : "false"}"`;
         return `<button class="detail-tab ${active ? "is-active" : ""}" type="button" data-detail-tab="${escapeHtml(tab)}" data-detail-tab-label="${escapeHtml(label)}" ${ariaAttributes} ${locked ? 'aria-disabled="true" disabled' : ""}><span>${escapeHtml(label)}</span>${indicator}</button>`;
       }
@@ -37407,6 +38643,7 @@
         const tabs = [...(tablist?.querySelectorAll('[role="tab"][data-detail-tab]') || [])];
         if (!tablist || !tabs.length) return;
         const activate = (tab, focusAfterRender = false) => {
+          if (tab?.disabled) return;
           const tabName = tab?.dataset.detailTab || "overview";
           onActivate(tabName);
           if (focusAfterRender) {
@@ -37441,7 +38678,8 @@
 
       function detailHeaderOwnerControl(contact) {
         const ownerIds = contactOwnerIds(contact);
-        const canEditOwner = canEditContacts() && contact.profileAccess !== "ehc_restricted" && !detailEditMode;
+        const canEditOwner = canEditContacts() && contact.profileAccess !== "ehc_restricted";
+        const owners = contactOwnerRenderValues(contact);
         const pickerId = `detail-owner-picker-${normalizeClassPart(contact.id || "current")}`;
         const editButton = canEditOwner
           ? `
@@ -37460,7 +38698,14 @@
             </div>
             <div class="profile-owner-control__main" data-detail-owner-control>
               <div class="profile-owner-control__row">
-                <div class="profile-owner-control__badge">${ownerBadgeMarkup(contact, { firstNameOnly: ownerIds.length > 1 })}</div>
+                <div class="profile-owner-control__badge">
+                  ${owners.length ? owners.slice(0, 3).map(value => ownerBadgeSingleMarkup(value)).join("") : ownerBadgeSingleMarkup("")}
+                  ${owners.length > 3 ? `
+                    <details class="contact-owner-overflow">
+                      <summary>${owners.length - 3} weitere Owner</summary>
+                      <div class="contact-owner-overflow__list">${owners.slice(3).map(value => ownerBadgeSingleMarkup(value)).join("")}</div>
+                    </details>` : ""}
+                </div>
                 ${editButton}
               </div>
               <div class="owner-multi-select owner-multi-select--inline profile-owner-control__picker detail-owner-picker" id="${pickerId}" data-detail-owner-picker data-original-owner-ids="${escapeHtml(ownerIds.join(","))}" ${detailOwnerPickerOpen && canEditOwner ? "" : "hidden"}>
@@ -37471,43 +38716,23 @@
         `;
       }
 
-      function detailHeaderPriorityControl(contact) {
-        const priority = priorityDisplayLabel(contact.priority);
-        return contact.priority ? `<span class="contact-priority-pill contact-priority-pill--${normalizedPriorityValue(contact.priority).toLowerCase()}">${escapeHtml(priority)}</span>` : "";
-      }
-
-      function detailOwnerEditField(contact) {
-        const ownerIds = isTestAccess()
-          ? normalizeOwnerIds(currentProfile?.id || "")
-          : contactOwnerIds(contact);
-        return `
-          <div class="detail-line detail-edit-row detail-edit-owner">
-            <label class="detail-line__label" for="detail-field-owner">Owner</label>
-            <span class="detail-line__value">
-              <input id="detail-field-owner" type="hidden" data-detail-field="owner" value="${escapeHtml(ownerIds.join(","))}" />
-              <div class="owner-multi-select owner-multi-select--inline" data-detail-owner-picker aria-label="Owner auswählen">
-                ${ownerMultiPickerMarkup(ownerIds, { compact: true, searchable: true })}
-              </div>
-            </span>
-          </div>
-        `;
-      }
-
-      function renderDetailEditGrid(contact, locationText, options = {}) {
-        const expertScope = options.scope === "expert";
-        return `
-          <div class="detail-edit-grid">
-            ${detailEditField("Organisation", "organization", contact.organization, { placeholder: "Organisation" })}
-            ${detailEditField(expertScope ? "Gruppe" : "Sektor", "category", contact.category, { type: "select", options: buildContextCategorySelectOptions(contact.category, expertScope ? "expert" : "care") })}
-            ${detailEditField(expertScope ? "Fachbereich / Fokus" : "Fachrichtung", "specialty", contact.specialty, { type: "select", options: expertScope ? buildExpertFocusSelectOptions(contact.specialty) : buildSpecialtySelectOptions(contact.specialty) })}
-            ${detailEditField("Rolle", "contactRole", contact.contactRole, { placeholder: "Funktion, Beruf oder Stelle" })}
-            ${expertScope ? "" : detailEditField("PLZ", "postalCode", contact.postalCode || splitLocationLabel(locationText).postalCode, { placeholder: "PLZ" })}
-            ${detailEditField("Ort", "city", contact.city || splitLocationLabel(locationText).city, { placeholder: "Ort" })}
-            ${detailEditField("Bundesland", "state", contact.state, { type: "select", options: buildStateSelectOptions(contact.state) })}
-            ${expertScope ? "" : detailEditField("Priorität", "priority", contact.priority, { type: "select", options: buildPrioritySelectOptions(priorityDisplayLabel(contact.priority)) })}
-            ${detailOwnerEditField(contact)}
-          </div>
-        `;
+      function renderContactWays(contact, { linkedinUrl, websiteText, websiteHref }) {
+        if (contact.profileAccess === "ehc_restricted") {
+          return detailLineHtml("Kontaktwege", contactChannelRestrictedMarkup());
+        }
+        const restricted = contactChannelsRestricted(contact);
+        const email = accessibleContactEmail(contact);
+        const phone = accessibleContactPhone(contact);
+        const rows = [
+          { label: "E-Mail", value: email, href: email && `mailto:${email}`, restricted },
+          { label: "Telefon", value: phone, href: phone && `tel:${phone}`, restricted },
+          { label: "LinkedIn", value: linkedinUrl && "Profil öffnen", href: linkedinUrl },
+          { label: "Website", value: websiteText, href: websiteHref }
+        ];
+        return rows.map((row) => row.restricted
+          ? detailLineHtml(row.label, contactChannelRestrictedMarkup())
+          : detailContactLine(row.label, row.value, row.href)
+        ).join("");
       }
 
       function renderContactwaysEditGrid(contact) {
@@ -37586,7 +38811,7 @@
                     ? themeTags
                         .map(
                           (tag) => `
-                            <button class="theme-tag theme-tag--editable" type="button" data-detail-theme-remove="${escapeHtml(tag)}">
+                            <button class="theme-tag theme-tag--editable" type="button" data-detail-theme-remove="${escapeHtml(tag)}" aria-label="${escapeHtml(tag)} entfernen">
                               ${escapeHtml(tag)}<span class="theme-tag__remove" aria-hidden="true">&times;</span>
                             </button>
                           `
@@ -37602,7 +38827,7 @@
                 ${suggestions
                   .map(
                     (tag) => `
-                      <button class="theme-tag theme-tag--preset ${active.has(tag) ? "is-active" : ""}" type="button" data-detail-theme-toggle="${escapeHtml(tag)}">
+                      <button class="theme-tag theme-tag--preset ${active.has(tag) ? "is-active" : ""}" type="button" data-detail-theme-toggle="${escapeHtml(tag)}" aria-pressed="${active.has(tag)}">
                         ${escapeHtml(tag)}
                       </button>
                     `
@@ -37611,7 +38836,7 @@
               </div>
             </div>
             <div class="detail-theme-add">
-              <input class="detail-theme-input" id="detail-theme-input" type="text" placeholder="Neues Thema hinzufügen" />
+              <input class="detail-theme-input" id="detail-theme-input" type="text" aria-label="Eigenes Thema" placeholder="Eigenes Thema" />
               <button class="action-button" type="button" id="detail-theme-add">Hinzufügen</button>
             </div>
           </div>
@@ -37692,7 +38917,8 @@
       function stateLabel(contact) {
         if (contact.state) return contact.state;
         const location = String(contact.location || "");
-        return location.replace(/^\d{5}\s*/, "").trim() || "Unbekannt";
+        const region = location.replace(/^\d{5}\s*/, "").trim();
+        return germanStates.includes(region) ? region : "Unbekannt";
       }
 
       function categoryLabel(contact) {
@@ -37770,9 +38996,7 @@
           .join("");
       }
 
-      function buildDonutChart(items) {
-        const total = items.reduce((sum, item) => sum + item.count, 0);
-        if (!total) return "";
+      function buildDonutChart(items, total) {
 
         const radius = 78;
         const circumference = 2 * Math.PI * radius;
@@ -37783,63 +39007,42 @@
             const length = (item.count / total) * circumference;
             const dashOffset = -offset;
             offset += length;
-            if (!item.count) return "";
             return `<circle cx="100" cy="100" r="${radius}" fill="none" stroke="${item.color}" stroke-width="22" stroke-linecap="butt" stroke-dasharray="${length} ${circumference - length}" stroke-dashoffset="${dashOffset}" transform="rotate(-90 100 100)"></circle>`;
           })
           .join("");
 
         return `
-          <svg class="category-donut" viewBox="0 0 200 200" aria-hidden="true">
+          <svg class="category-donut" viewBox="0 0 200 200" role="img" aria-label="${items.length} ${items.length === 1 ? "Sektor" : "Sektoren"} mit ${total} ${total === 1 ? "Kontakt" : "Kontakten"}">
             <circle cx="100" cy="100" r="${radius}" fill="none" stroke="var(--surface-muted)" stroke-width="22"></circle>
             ${segments}
-            <text x="100" y="100" text-anchor="middle" font-size="32" font-weight="800" fill="var(--text-primary)">${total}</text>
-            <text x="100" y="122" text-anchor="middle" font-size="14" font-weight="650" fill="var(--text-muted)">Kontakte</text>
+            <text x="100" y="100" text-anchor="middle" font-size="32" font-weight="800" fill="var(--text-primary)">${items.length.toLocaleString("de-DE")}</text>
+            <text x="100" y="122" text-anchor="middle" font-size="14" font-weight="650" fill="var(--text-muted)">${items.length === 1 ? "Sektor" : "Sektoren"}</text>
           </svg>
         `;
       }
 
       function renderDashboard(items = filteredContacts()) {
-        const dashboardCategories = [
-          ...defaultCategories,
-          ...items.map((contact) => categoryLabel(contact)).filter((label) => label && label !== "Nicht dokumentiert")
-        ];
-        const categoryCounts = [...new Set(dashboardCategories)]
-          .map((category) => ({
-            label: category,
-            count: items.filter((contact) => categoryLabel(contact) === category).length,
-            color: categoryChartColors[category] || sectorRegistry.colorFor(category)
-          }))
-          .sort((a, b) => {
-            const countOrder = b.count - a.count;
-            if (countOrder) return countOrder;
-            const leftIndex = defaultCategories.indexOf(a.label);
-            const rightIndex = defaultCategories.indexOf(b.label);
-            if (leftIndex >= 0 || rightIndex >= 0) return (leftIndex < 0 ? Number.MAX_SAFE_INTEGER : leftIndex) - (rightIndex < 0 ? Number.MAX_SAFE_INTEGER : rightIndex);
-            return a.label.localeCompare(b.label, "de");
-          });
-
-        const categoryTotal = categoryCounts.reduce((sum, item) => sum + item.count, 0);
+        const sectorCounts = new Map();
+        for (const contact of items) {
+          const label = categoryLabel(contact);
+          if (label !== "Nicht dokumentiert") sectorCounts.set(label, (sectorCounts.get(label) || 0) + 1);
+        }
+        const sectors = [...sectorCounts]
+          .map(([label, count]) => ({ label, count, color: sectorRegistry.colorFor(label) }))
+          .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "de"));
+        const categoryTotal = sectors.reduce((sum, sector) => sum + sector.count, 0);
         categoryChart.innerHTML = categoryTotal ? `
           <div class="care-analytics-sector-layout">
-            ${buildDonutChart(categoryCounts)}
+            ${buildDonutChart(sectors, categoryTotal)}
             <ul class="care-analytics-sector-list" aria-label="Anzahl und Anteil je Sektor">
-              ${categoryCounts
-                .map(
-                  (item) => `
-                    <li class="care-analytics-sector-row${item.count ? "" : " is-empty"}">
-                      <span class="metric-label">
-                        <span class="metric-dot" style="background:${item.color}" aria-hidden="true"></span>
-                        <span>${escapeHtml(item.label)}</span>
-                      </span>
-                      <span class="value-count-cell" aria-label="${item.count} Kontakte">${item.count}</span>
-                      <span class="care-analytics-share" aria-label="${formatPercent(item.count, categoryTotal)} Anteil">${formatPercent(item.count, categoryTotal)}</span>
-                    </li>
-                  `
-                )
-                .join("")}
+              ${sectors.map(({ label, count, color }) => `
+                <li class="care-analytics-sector-row">
+                  <span class="metric-label"><i class="metric-dot" aria-hidden="true" style="background:${color}"></i>${escapeHtml(label)}</span>
+                  <span class="value-count-cell" aria-label="${count} ${count === 1 ? "Kontakt" : "Kontakte"}">${count}</span>
+                  <span class="care-analytics-share">${formatPercent(count, categoryTotal)}</span>
+                </li>`).join("")}
             </ul>
-          </div>
-        ` : `<div class="dashboard-empty">Keine Kontakte mit dokumentiertem Sektor in der aktuellen Auswahl.</div>`;
+          </div>` : `<div class="dashboard-empty">Keine Kontakte mit dokumentiertem Sektor in der aktuellen Auswahl.</div>`;
 
         const states = [...new Map(items.map((contact) => [stateLabel(contact), stateLabel(contact)])).values()]
           .filter(Boolean)
@@ -37849,8 +39052,6 @@
           }))
           .sort((a, b) => (b.count - a.count) || a.label.localeCompare(b.label, "de"));
 
-        if (careKpiContacts) careKpiContacts.textContent = items.length.toLocaleString("de-DE");
-        if (careKpiSectors) careKpiSectors.textContent = categoryCounts.filter((item) => item.count > 0).length.toLocaleString("de-DE");
 
         if (!states.length) {
           stateChart.innerHTML = `<div class="dashboard-empty">Für die aktuelle Filterung sind keine Bundesländer auswertbar.</div>`;
@@ -37949,12 +39150,12 @@
       }
 
       function cityIconSvg(label) {
-        const normalized = String(label || "").toLowerCase();
+        const normalized = String(label || "").trim().toLowerCase();
         const common = `fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"`;
-        if (normalized.includes("münchen") || normalized.includes("munich")) {
+        if (normalized === "münchen" || normalized === "munich") {
           return `<svg viewBox="0 0 96 84" aria-hidden="true"><path ${common} d="M17 72V36l8-7 8 7v36M25 29V17M20 17h10M39 72V28h18v44M43 28v-8h10v8M47 20V11M62 72V38l7-6 7 6v34M69 32V19M65 19h8M11 72h74M23 46h5M23 57h5M45 39h7M45 51h7M67 48h4M67 59h4"/></svg>`;
         }
-        if (normalized.includes("berlin")) {
+        if (normalized === "berlin") {
           return `<svg viewBox="0 0 96 84" aria-hidden="true">
           <circle cx="49" cy="37" r="28" class="city-icon-sky"/>
           <path class="city-icon-base" d="M16 69V58h10v-8h9v19m27 0V52h9v7h10v10M12 69h73"/>
@@ -37964,10 +39165,10 @@
           <path ${common} d="M41 31h18M44 35h12M39 69h22"/>
           </svg>`;
         }
-        if (normalized.includes("köln") || normalized.includes("cologne")) {
+        if (normalized === "köln" || normalized === "cologne") {
           return `<svg viewBox="0 0 96 84" aria-hidden="true"><path ${common} d="M20 72V30l9-13 9 13v42M58 72V30l9-13 9 13v42M29 17V8M67 17V8M24 40h10M62 40h10M24 53h10M62 53h10M39 72V45l9-10 9 10v27M15 72h66M44 52h8M44 62h8"/></svg>`;
         }
-        if (normalized.includes("hamburg")) {
+        if (normalized === "hamburg") {
           return `<svg viewBox="0 0 96 84" aria-hidden="true">
           <circle cx="50" cy="37" r="27" class="city-icon-sky"/>
           <path class="city-icon-base" d="M16 57V24h54l-11 6H22v27z"/>
@@ -37976,7 +39177,7 @@
           <path class="city-icon-wave" d="M10 69c6 0 7-3 13-3s7 3 13 3 7-3 13-3 7 3 13 3 7-3 13-3 7 3 12 3M26 75c6 0 7-3 13-3s7 3 13 3 7-3 13-3 7 3 12 3"/>
           </svg>`;
         }
-        if (normalized.includes("saarbrücken")) {
+        if (normalized === "saarbrücken") {
           return `<svg viewBox="0 0 96 84" aria-hidden="true">
           <circle cx="47" cy="36" r="27" class="city-icon-sky"/>
           <path class="city-icon-base" d="M27 48V33h15v15m-18-15 10.5-9L45 33m7 15V37h17v11"/>
@@ -37984,7 +39185,7 @@
           <path class="city-icon-wave" d="M12 72c6 0 6-3 12-3s6 3 12 3 6-3 12-3 6 3 12 3 6-3 12-3 6 3 12 3"/>
           </svg>`;
         }
-        if (normalized.includes("bremen")) {
+        if (normalized === "bremen") {
           return `<svg viewBox="0 0 96 84" aria-hidden="true">
           <circle cx="48" cy="37" r="27" class="city-icon-sky"/>
           <path class="city-icon-base" d="M33 68V47l15-11 15 11v21z"/>
@@ -37992,7 +39193,7 @@
           <path ${common} d="M26 23v-7m44 7v-7M12 68h72M23 42h6m-6 9h6m38-9h6m-6 9h6M43 68V56a5 5 0 0 1 10 0v12"/>
           </svg>`;
         }
-        if (normalized.includes("dresden")) {
+        if (normalized === "dresden") {
           return `<svg viewBox="0 0 96 84" aria-hidden="true">
           <circle cx="48" cy="37" r="28" class="city-icon-sky"/>
           <path class="city-icon-base" d="M20 68V52h56v16z"/>
@@ -38000,16 +39201,16 @@
           <path ${common} d="M48 20V11m-4 4h8M13 68h70M29 57v6m9-6v6m10-6v6m10-6v6m9-6v6"/>
           </svg>`;
         }
-        if (normalized.includes("frankfurt")) {
+        if (["frankfurt", "frankfurt am main"].includes(normalized)) {
           return `<svg viewBox="0 0 96 84" aria-hidden="true"><path ${common} d="M13 72h70M20 72V42h10v30M36 72V26h13v46M55 72V34h10v38M70 72V48h9v24M39 34h7M39 43h7M39 52h7M39 61h7M58 43h4M58 53h4M23 50h4M23 59h4M73 56h3M73 64h3"/></svg>`;
         }
-        if (normalized.includes("wiesbaden")) {
+        if (normalized === "wiesbaden") {
           return `<svg viewBox="0 0 96 84" aria-hidden="true"><path ${common} d="M15 72h66M24 72V42h48v30M30 42c5-10 13-15 18-15s13 5 18 15M48 27V15M42 15h12M31 52h7M44 52h8M58 52h7M31 62h7M44 62h8M58 62h7M22 42h52"/></svg>`;
         }
-        if (normalized.includes("essen")) {
+        if (normalized === "essen") {
           return `<svg viewBox="0 0 96 84" aria-hidden="true"><path ${common} d="M15 72h66M22 72V45h16v27M44 72V34h16v38M66 72V50h12v22M29 45V31l8 5 8-5v14M48 34V22l8 5 8-5v12M26 54h8M26 63h8M48 44h8M48 54h8M48 64h8M69 58h5M69 65h5"/></svg>`;
         }
-        if (normalized.includes("altötting") || normalized.includes("altoetting")) {
+        if (normalized === "altötting" || normalized === "altoetting") {
           return `<svg viewBox="0 0 96 84" aria-hidden="true"><path ${common} d="M18 72h60M28 72V42l20-14 20 14v30M36 72V52h24v20M48 28V14M43 18h10M38 42h20M43 52v20M53 52v20M26 42h44"/></svg>`;
         }
         return `<svg viewBox="0 0 96 84" aria-hidden="true"><path ${common} d="M15 72h66M22 72V46h12v26M40 72V30h14v42M60 72V40h14v32M25 54h6M25 63h6M44 39h6M44 49h6M44 59h6M64 49h6M64 59h6M47 30v-8M43 22h8"/></svg>`;
@@ -38038,9 +39239,9 @@
               .map(
                 ({ city, state, count }, index) => `
                   <li class="city-rank-row">
-                    <span class="city-rank-number" aria-hidden="true">${String(index + 1).padStart(2, "0")}</span>
+                    <span class="city-rank-number" aria-hidden="true">${index + 1}</span>
                     <span class="city-rank-icon" aria-hidden="true">${cityIconSvg(city)}</span>
-                    <span class="city-rank-name"${state && state !== "Unbekannt" ? ` title="${escapeHtml(state)}"` : ""}>${escapeHtml(city)}</span>
+                    <span class="city-rank-name">${escapeHtml(city)}${state && state !== "Unbekannt" && state !== city ? `<small>${escapeHtml(state)}</small>` : ""}</span>
                     <span class="city-rank-count">
                       <strong>${count.toLocaleString("de-DE")}</strong>
                       <span>${count === 1 ? "Kontakt" : "Kontakte"}</span>
@@ -38451,22 +39652,21 @@
         const name = escapeHtml(contact.displayName || contact.name);
         const ruleKey = item.ruleKey || item.key.replace(/^missing-/, "");
         const field =
-          ruleKey === "owner" ? `<select class="care-queue-field" data-care-inline-field="owner" data-care-inline-contact="${id}">${buildOwnerSelectOptions(contact.ownerId || contact.owner || "")}</select>`
-          : ruleKey === "email" ? contactChannelsRestricted(contact) ? contactChannelRestrictedMarkup() : `<input class="care-queue-field" data-care-inline-field="email" data-care-inline-contact="${id}" type="email" value="${escapeHtml(accessibleContactEmail(contact))}" placeholder="E-Mail ergänzen" />`
-          : ruleKey === "phone" ? contactChannelsRestricted(contact) ? contactChannelRestrictedMarkup() : `<input class="care-queue-field" data-care-inline-field="phone" data-care-inline-contact="${id}" type="tel" value="${escapeHtml(accessibleContactPhone(contact))}" placeholder="Telefon ergänzen" />`
-          : ruleKey === "specialty" ? `<select class="care-queue-field" data-care-inline-field="specialty" data-care-inline-contact="${id}">${buildSpecialtySelectOptions(contact.specialty || "")}</select>`
+          ruleKey === "owner" ? `<select class="care-queue-field" aria-label="Owner für ${name}" data-care-inline-field="owner" data-care-inline-contact="${id}">${buildOwnerSelectOptions(contact.ownerId || contact.owner || "")}</select>`
+          : ruleKey === "email" ? contactChannelsRestricted(contact) ? contactChannelRestrictedMarkup() : `<input class="care-queue-field" aria-label="E-Mail für ${name}" data-care-inline-field="email" data-care-inline-contact="${id}" type="email" value="${escapeHtml(accessibleContactEmail(contact))}" placeholder="E-Mail ergänzen" />`
+          : ruleKey === "phone" ? contactChannelsRestricted(contact) ? contactChannelRestrictedMarkup() : `<input class="care-queue-field" aria-label="Telefon für ${name}" data-care-inline-field="phone" data-care-inline-contact="${id}" type="tel" value="${escapeHtml(accessibleContactPhone(contact))}" placeholder="Telefon ergänzen" />`
+          : ruleKey === "specialty" ? `<select class="care-queue-field" aria-label="Fachrichtung für ${name}" data-care-inline-field="specialty" data-care-inline-contact="${id}">${buildSpecialtySelectOptions(contact.specialty || "")}</select>`
           : ruleKey === "location" ? `
               <span class="care-queue-field-grid">
-                <input class="care-queue-field" data-care-inline-field="postalCode" data-care-inline-contact="${id}" value="${escapeHtml(meaningfulOrEmpty(contact.postalCode))}" placeholder="PLZ" />
-                <input class="care-queue-field" data-care-inline-field="city" data-care-inline-contact="${id}" value="${escapeHtml(meaningfulOrEmpty(contact.city))}" placeholder="Ort" />
+                <input class="care-queue-field" aria-label="Postleitzahl für ${name}" data-care-inline-field="postalCode" data-care-inline-contact="${id}" value="${escapeHtml(meaningfulOrEmpty(contact.postalCode))}" placeholder="PLZ" />
+                <input class="care-queue-field" aria-label="Ort für ${name}" data-care-inline-field="city" data-care-inline-contact="${id}" value="${escapeHtml(meaningfulOrEmpty(contact.city))}" placeholder="Ort" />
               </span>
             `
-          : ruleKey === "organization" ? `<input class="care-queue-field" data-care-inline-field="organization" data-care-inline-contact="${id}" value="${escapeHtml(meaningfulOrEmpty(contact.organization))}" placeholder="Organisation ergänzen" />`
-          : ruleKey === "organization-assignment" ? `<select class="care-queue-field" data-care-inline-field="organizationId" data-care-inline-contact="${id}">${buildOrganizationAssignmentSelectOptions(contact.organizationId || "", contact.organization || "")}</select>`
-          : ruleKey === "sector" ? `<select class="care-queue-field" data-care-inline-field="category" data-care-inline-contact="${id}"><option value="">Sektor auswählen...</option>${buildCategorySelectOptions(contact.category || "")}</select>`
-          : ruleKey === "role" ? `<input class="care-queue-field" data-care-inline-field="contactRole" data-care-inline-contact="${id}" value="${escapeHtml(meaningfulOrEmpty(contact.contactRole))}" placeholder="Rolle ergänzen" />`
-          : ruleKey === "priority" ? `<select class="care-queue-field" data-care-inline-field="priority" data-care-inline-contact="${id}"><option value="">Priorität auswählen...</option>${buildPrioritySelectOptions(hasMeaningfulValue(contact.priority) ? priorityDisplayLabel(contact.priority) : "")}</select>`
-          : ruleKey === "name" ? `<input class="care-queue-field" data-care-inline-field="name" data-care-inline-contact="${id}" value="${escapeHtml(meaningfulOrEmpty(contact.name || contact.displayName))}" placeholder="Name ergänzen" />`
+          : ["organization", "organization-assignment"].includes(ruleKey) ? `<select class="care-queue-field" aria-label="Organisation für ${name}" required data-care-inline-field="organizationId" data-care-inline-contact="${id}">${careQueueOrganizationOptions(contact)}</select>`
+          : ruleKey === "sector" ? `<select class="care-queue-field" aria-label="Sektor für ${name}" data-care-inline-field="category" data-care-inline-contact="${id}"><option value="">Sektor auswählen...</option>${buildCategorySelectOptions(contact.category || "")}</select>`
+          : ruleKey === "role" ? `<input class="care-queue-field" aria-label="Rolle für ${name}" data-care-inline-field="contactRole" data-care-inline-contact="${id}" value="${escapeHtml(meaningfulOrEmpty(contact.contactRole))}" placeholder="Rolle ergänzen" />`
+          : ruleKey === "priority" ? `<select class="care-queue-field" aria-label="Priorität für ${name}" data-care-inline-field="priority" data-care-inline-contact="${id}"><option value="">Priorität auswählen...</option>${buildPrioritySelectOptions(hasMeaningfulValue(contact.priority) ? priorityDisplayLabel(contact.priority) : "")}</select>`
+          : ruleKey === "name" ? `<input class="care-queue-field" aria-label="Name für ${name}" data-care-inline-field="name" data-care-inline-contact="${id}" value="${escapeHtml(meaningfulOrEmpty(contact.name || contact.displayName))}" placeholder="Name ergänzen" />`
           : `<span class="care-queue-note">Profil prüfen und bei Bedarf aktualisieren.</span>`;
         const hasInlineFields = field.includes("data-care-inline-field");
         return `
@@ -38474,15 +39674,25 @@
             ${contactAvatarMarkup(contact, "sm")}
             <button class="care-queue-edit-name" type="button" data-care-contact="${id}" data-care-archived="${archived}">${name}</button>
             ${field}
-            ${hasInlineFields ? `<button class="care-queue-confirm" type="button" data-care-inline-save="${id}" aria-label="Eingabe bestätigen">${qualityIconSvg("complete")}</button>` : ""}
+            ${hasInlineFields ? `<button class="care-queue-confirm" type="button" data-care-inline-save="${id}" aria-label="Änderung für ${name} speichern">${qualityIconSvg("complete")}</button>` : ""}
           </div>
         `;
       }
 
+      const careQueueBatchSize = 10;
+
+      function careQueueMoreButton(key, remaining) {
+        if (remaining <= 0) return "";
+        const count = Math.min(careQueueBatchSize, remaining);
+        return `<button type="button" class="action-button care-queue-more" data-care-more="${escapeHtml(key)}">${count === 1 ? "Einen weiteren Kontakt" : `Weitere ${count} Kontakte`} anzeigen</button>`;
+      }
+
       function renderCareQueueInlineList(item) {
+        const firstContacts = item.contacts.slice(0, careQueueBatchSize);
         return `
           <div class="care-queue-inline-list">
-            ${item.contacts.map((contact) => careQueueInlineFieldMarkup(item, contact)).join("")}
+            ${firstContacts.map(contact => careQueueInlineFieldMarkup(item, contact)).join("")}
+            ${careQueueMoreButton(item.key, item.contacts.length - firstContacts.length)}
           </div>
         `;
       }
@@ -39104,7 +40314,7 @@
           });
         });
         panel.querySelectorAll("[data-delete-contact-note]").forEach((button) => {
-          button.addEventListener("click", async () => {
+          bindContactNoteRemoval(button, async () => {
             if (!canEditContacts()) {
               showPermissionDenied(viewerCreateDisabledMessage("das Löschen von Notizen"));
               return;
@@ -39115,7 +40325,6 @@
               showPermissionDenied("Du kannst nur eigene Notizen löschen.");
               return;
             }
-            if (!window.confirm("Diese Notiz löschen?")) return;
             await savePoliticsProfileRecord(
               member,
               {
@@ -39277,7 +40486,7 @@
               </section>
 
               <section ${panelAttrs("notes")} id="detail-notes">
-                <h4 class="detail-section-title">Notizen</h4>
+                <h4 class="detail-section-title profile-note-heading">${activityCategoryIcon("note")}Notizen</h4>
                 ${renderPoliticsNotesThread(member, profileData)}
               </section>
             </div>
@@ -39491,7 +40700,7 @@
               </section>
 
               <section ${panelAttrs("notes")} id="stakeholder-person-notes">
-                <h4 class="detail-section-title">Notizen</h4>
+                <h4 class="detail-section-title profile-note-heading">${activityCategoryIcon("note")}Notizen</h4>
                 ${renderStakeholderNotesThread(person, "person")}
               </section>
             </div>
@@ -39577,24 +40786,40 @@
         } else if (options.tab) {
           detailActiveTab = options.tab;
         }
-        activeContactNoteTargetId = String(options.noteId || "");
         activePersonProfile = {
           kind: normalizedKind,
           id,
           returnTo: options.returnTo || personProfileParentView(normalizedKind),
           title: options.title || viewLabels.personProfile.title,
           tab: options.tab || (sameProfile ? activePersonProfile.tab : ""),
-          noteId: options.noteId || (sameProfile ? activePersonProfile.noteId : "")
+          noteId: options.noteId || (sameProfile ? activePersonProfile.noteId : ""),
+          fromFormat: options.fromFormat || (sameProfile ? activePersonProfile.fromFormat : ""),
+          fromOrganization: options.fromOrganization || (sameProfile ? activePersonProfile.fromOrganization : null)
         };
         closeMenus();
         closeMobileSidebar();
         if (detailDrawer?.classList.contains("is-open")) closeDetail();
+        activeContactNoteTargetId = String(options.noteId || "");
         setActiveView("personProfile");
         updateRouteHash(personProfileRoute(normalizedKind, id, options));
         updateView();
       }
 
       function openPersonProfileParent(preferredView = "") {
+        if (!preferredView && activePersonProfile.fromFormat) return openFormatPage(activePersonProfile.fromFormat, "participants");
+        const origin = !preferredView && activePersonProfile.fromOrganization;
+        if (origin) {
+          if (origin.mode === "page") openOrganizationProfile("care", origin.id, { returnTo: origin.returnTo });
+          else {
+            setActiveView("organizations");
+            updateRouteHash("organizations");
+            openOrganizationDetail(origin.id);
+          }
+          activeOrganizationId = origin.id;
+          organizationDetailActiveTab = "contacts";
+          openOrganizationDetail(origin.id, filteredOrganizations(), { mode: origin.mode, returnTo: origin.returnTo });
+          return;
+        }
         const parentView = preferredView || activePersonProfile.returnTo || personProfileParentView();
         if (parentView === "experts") activeExpertMode = "contacts";
         if (parentView === "patients") activePatientMode = "people";
@@ -39698,7 +40923,7 @@
               </section>
 
               <section ${panelAttrs("notes")} id="stakeholder-person-notes">
-                <h4 class="detail-section-title">Notizen</h4>
+                <h4 class="detail-section-title profile-note-heading">${activityCategoryIcon("note")}Notizen</h4>
                 ${renderStakeholderNotesThread(person, "person")}
               </section>
             </div>
@@ -39949,7 +41174,7 @@
             activeStakeholderMode = "organizations";
             openStakeholderOrganizationDetail(record.id, stakeholderOrganizations, { mode: "page" });
           } else {
-            openOrganizationDetail(record.id, organizations, { mode: "page" });
+            openOrganizationDetail(record.id, organizations, { mode: "page", preserveInput: true });
           }
           renderViewChrome();
         } catch (error) {
@@ -40071,7 +41296,8 @@
             : viewLabels[activeView] || viewLabels.contacts;
         if (topbarViewTitle) topbarViewTitle.textContent = view.title;
         if (topbarViewMeta) topbarViewMeta.textContent = greetingLabel;
-        if (workspaceViewTitle) workspaceViewTitle.textContent = view.title;
+        if (workspaceViewTitle) workspaceViewTitle.textContent = activeView === "formats" && formatSection !== "list"
+          ? (formatSection === "invitations" ? "Einladungen" : "Formatarchiv") : view.title;
         if (workspaceViewSubtitle) workspaceViewSubtitle.textContent = view.subtitle;
         const brand = workspaceBrandConfig(activeView);
         if (workspaceBrand) workspaceBrand.hidden = activeView === "home";
@@ -40183,8 +41409,7 @@
 
       function openProfileTab(tab = "profile") {
         if (tab === "about" || tab === "changelog") {
-          if (tab === "changelog") openChangelog();
-          else openAboutApp();
+          openAboutApp(tab);
           return;
         }
         setProfileTab(tab);
@@ -40192,61 +41417,91 @@
         updateRouteHash(profileRouteForTab());
       }
 
-      function isAboutAppRoute(route = routeTokenFromLocation()) {
-        return route === "about" || route === "profile-about";
+      function appInfoTabForRoute(route = routeTokenFromLocation()) {
+        if (route === "about" || route === "profile-about") return "about";
+        if (route === "changelog" || route === "profile-changelog") return "changelog";
+        return null;
       }
 
-      function openAboutApp() {
-        if (!aboutApp || !aboutApp.hidden) return;
-        closeChangelog({ restoreRoute: false });
-        const returnFocus = isMobileLayout() && appShell?.classList.contains("is-mobile-sidebar-expanded")
-          ? sidebarCollapseButton
-          : document.activeElement;
+      function selectedAppTourGroup() {
+        return appTourFilters.querySelector("input:checked")?.value || "";
+      }
+
+      function resetAppTourSelection() {
+        const tours = [...homeTourModules, { group: "home", shortTitle: "Gesamtüberblick" }];
+        const available = tours.filter(({ group }) => visibleProductTourSteps("sidebar", group).length);
+        const currentGroup = productTourGroup(activeView);
+        const selected = available.find(({ group }) => group === currentGroup) || available[0];
+        const filters = available.map(tour => {
+          const label = document.createElement("label");
+          const radio = document.createElement("input");
+          radio.type = "radio";
+          radio.name = "app-tour-module";
+          radio.value = tour.group;
+          radio.checked = tour === selected;
+          radio.setAttribute("aria-controls", "app-tour-cover app-tour-stops");
+          label.append(radio, tour.shortTitle);
+          return label;
+        });
+        appTourFilters.querySelector(".app-tour-filters__options").replaceChildren(...filters);
+        appTourFilters.hidden = filters.length < 2;
+      }
+
+      function renderAppTourPreview() {
+        const group = selectedAppTourGroup();
+        const steps = visibleProductTourSteps("sidebar", group);
+        const cover = document.getElementById("app-tour-cover");
+        cover.dataset.group = group;
+        for (const image of cover.querySelectorAll("[data-tour-group]")) {
+          image.hidden = image.dataset.tourGroup !== group;
+        }
+        const module = homeTourModules.find(item => item.group === group);
+        document.getElementById("app-tour-name").textContent = module?.title || "Die vier Module";
+        document.getElementById("app-tour-length").textContent = steps.length === 1 ? "1 Station" : `${steps.length} Stationen`;
+        document.getElementById("app-tour-stops").replaceChildren(...steps.map(step => {
+          const item = document.createElement("li");
+          item.dataset.tourStepId = step.id;
+          item.textContent = step.title;
+          return item;
+        }));
+      }
+
+      function selectAppInfoTab(tab) {
+        appInfoTabs.forEach((button) => {
+          const selected = button.dataset.appInfoTab === tab;
+          button.setAttribute("aria-selected", String(selected));
+          button.tabIndex = selected ? 0 : -1;
+        });
+        appInfoPanels.forEach((panel) => {
+          panel.hidden = panel.dataset.appInfoPanel !== tab;
+        });
+        if (tab === "changelog" && !aboutVersionList.childElementCount) renderAboutApp();
+        if (tab === "tour") renderAppTourPreview();
+      }
+
+      function openAboutApp(tab = "about", opener = document.activeElement) {
+        if (aboutApp.hidden) resetAppTourSelection();
+        selectAppInfoTab(tab);
+        if (!aboutApp.hidden) return;
+        const mobileDrawerOpen = isMobileLayout() && appShell.classList.contains("is-mobile-sidebar-expanded");
+        const returnFocus = mobileDrawerOpen ? sidebarCollapseButton : opener;
         closeMenus();
-        closeMobileSidebar();
-        lastFocusOutsideModal = returnFocus instanceof HTMLElement ? returnFocus : sidebarAboutButton;
+        closeNotificationPopover();
+        closeMobileSidebar({ preserveModulePicker: true });
+        lastFocusOutsideModal = returnFocus instanceof HTMLElement && returnFocus !== document.body ? returnFocus : mainContent;
         aboutApp.hidden = false;
         aboutApp.setAttribute("aria-hidden", "false");
-        sidebarAboutButton?.setAttribute("aria-expanded", "true");
+        sidebarInfoToggle.setAttribute("aria-expanded", "true");
         syncBodyScrollLock();
       }
 
       function closeAboutApp({ restoreRoute = true } = {}) {
-        if (!aboutApp || aboutApp.hidden) return;
+        if (aboutApp.hidden) return;
         aboutApp.hidden = true;
         aboutApp.setAttribute("aria-hidden", "true");
-        sidebarAboutButton?.setAttribute("aria-expanded", "false");
+        sidebarInfoToggle.setAttribute("aria-expanded", "false");
         syncBodyScrollLock();
-        if (restoreRoute && isAboutAppRoute()) updateRouteHash(activeView, { replace: true });
-      }
-
-      function isChangelogRoute(route = routeTokenFromLocation()) {
-        return route === "changelog" || route === "profile-changelog";
-      }
-
-      function openChangelog() {
-        if (!appChangelog || !appChangelog.hidden) return;
-        closeAboutApp({ restoreRoute: false });
-        const returnFocus = isMobileLayout() && appShell?.classList.contains("is-mobile-sidebar-expanded")
-          ? sidebarCollapseButton
-          : document.activeElement;
-        closeMenus();
-        closeMobileSidebar();
-        lastFocusOutsideModal = returnFocus instanceof HTMLElement ? returnFocus : sidebarChangelogButton;
-        renderAboutApp();
-        appChangelog.hidden = false;
-        appChangelog.setAttribute("aria-hidden", "false");
-        sidebarChangelogButton?.setAttribute("aria-expanded", "true");
-        syncBodyScrollLock();
-      }
-
-      function closeChangelog({ restoreRoute = true } = {}) {
-        if (!appChangelog || appChangelog.hidden) return;
-        appChangelog.hidden = true;
-        appChangelog.setAttribute("aria-hidden", "true");
-        sidebarChangelogButton?.setAttribute("aria-expanded", "false");
-        syncBodyScrollLock();
-        if (restoreRoute && isChangelogRoute()) updateRouteHash(activeView, { replace: true });
+        if (restoreRoute && appInfoTabForRoute()) updateRouteHash(activeView, { replace: true });
       }
 
       function resetHomeScrollPosition() {
@@ -40282,12 +41537,73 @@
           activePanel?.querySelectorAll(".table-wrap").forEach((tableWrap) => {
             tableWrap.scrollLeft = 0;
           });
-          if (focus) focusTarget?.focus({ preventScroll: true });
+          if (focus && sidebarModulePicker.hidden) focusTarget?.focus({ preventScroll: true });
         });
       }
 
+      function setSidebarModulePickerOpen(open, { opener, restoreFocus = false } = {}) {
+        if (open && !isMobileLayout() && appShell.classList.contains("is-sidebar-collapsed")) {
+          setSidebarCollapsed(false, { persist: false });
+        }
+        sidebarModulePicker.hidden = !open;
+        if (!isHospitationWorkspace) sidebarBrandButton.setAttribute("aria-expanded", String(open));
+        sidebarModulesToggle.setAttribute("aria-expanded", String(open));
+        appSidebar.classList.toggle("is-module-picker-open", open);
+        if (open && opener) {
+          sidebarModuleOpener = opener;
+          const initialLink = sidebarModulePicker.querySelector('[aria-current="true"]:not([hidden])')
+            || sidebarModulePicker.querySelector(".sidebar-module-link:not([hidden])");
+          initialLink?.focus({ preventScroll: true });
+        } else if (restoreFocus) {
+          sidebarModuleOpener.focus({ preventScroll: true });
+        }
+      }
+
+      function setSidebarTheme(theme, remember = false) {
+        const light = theme === "hell";
+        appSidebar.dataset.sidebarTheme = light ? "hell" : "blau";
+        for (const radio of sidebarThemeOptions.elements) radio.checked = radio.value === appSidebar.dataset.sidebarTheme;
+        sidebarThemeToggle.setAttribute("aria-checked", String(!light));
+        sidebarThemeToggle.title = light ? "Zur dunklen Sidebar wechseln" : "Zur hellen Sidebar wechseln";
+        appSidebar.querySelectorAll(".sidebar-brand img, .sidebar-module-icon img").forEach((image) => {
+          const src = image.getAttribute("src");
+          const themed = src.replace(/mark(?:-on-dark)?\.svg(?=[?#]|$)/, light ? "mark.svg" : "mark-on-dark.svg");
+          if (src !== themed) image.setAttribute("src", themed);
+        });
+        if (remember) {
+          try {
+            window.localStorage.setItem(sidebarThemeKey, appSidebar.dataset.sidebarTheme);
+          } catch {
+            // The theme still applies to this document.
+          }
+        }
+      }
+
+      function restoreSidebarTheme() {
+        const url = new URL(window.location.href);
+        const requested = url.searchParams.get("sidebar");
+        if (requested !== null) {
+          url.searchParams.delete("sidebar");
+          window.history.replaceState(window.history.state, "", url);
+        }
+        if (requested === "hell" || requested === "blau") {
+          setSidebarTheme(requested, true);
+          return;
+        }
+        let theme = "blau";
+        try {
+          theme = window.localStorage.getItem(sidebarThemeKey) || "blau";
+        } catch {
+          // Use the standard theme when browser storage is unavailable.
+        }
+        setSidebarTheme(theme);
+      }
+
       function setSidebarCollapsed(collapsed, { persist = true } = {}) {
-        if (collapsed) closeDemoProfileSwitcher();
+        if (collapsed) {
+          closeDemoProfileSwitcher();
+          if (!sidebarModulePicker.hidden) setSidebarModulePickerOpen(false);
+        }
         appShell?.classList.toggle("is-sidebar-collapsed", collapsed);
         syncStakeholderSubnavsForSidebarCollapse(collapsed);
         if (sidebarCollapseButton) {
@@ -40306,69 +41622,79 @@
         }
       }
 
-      function preferredSidebarWidth() {
-        return Number.parseFloat(appShell?.style.getPropertyValue("--sidebar-width")) || sidebarWidthLimits.default;
+      function sidebarWidthRange(mobile) {
+        const max = mobile ? Math.min(sidebarWidthLimits.max, window.innerWidth - 24) : sidebarWidthLimits.max;
+        return { min: Math.min(sidebarWidthLimits.min, max), max };
+      }
+
+      function preferredSidebarWidth(mobile = isMobileLayout()) {
+        const property = mobile ? "--mobile-sidebar-width" : "--sidebar-width";
+        const width = Number.parseFloat(appShell.style.getPropertyValue(property)) || sidebarWidthLimits.default;
+        const { min, max } = sidebarWidthRange(mobile);
+        return Math.max(min, Math.min(max, width));
       }
 
       function syncSidebarResizeHandle() {
-        const collapsed = appShell?.classList.contains("is-sidebar-collapsed");
-        const width = collapsed ? 76 : preferredSidebarWidth();
-        sidebarResizeHandle?.setAttribute("aria-valuenow", String(width));
-        sidebarResizeHandle?.setAttribute("aria-valuetext", collapsed ? "Eingeklappt. Klicken zum Ausklappen." : `${width} Pixel. Klicken zum Einklappen oder ziehen.`);
+        if (!sidebarResizeHandle) return;
+        const mobile = isMobileLayout();
+        const { min, max } = sidebarWidthRange(mobile);
+        const width = preferredSidebarWidth(mobile);
+        sidebarResizeHandle.hidden = mobile
+          ? !appShell.classList.contains("is-mobile-sidebar-expanded")
+          : appShell.classList.contains("is-sidebar-collapsed");
+        sidebarResizeHandle.setAttribute("aria-valuemin", String(min));
+        sidebarResizeHandle.setAttribute("aria-valuemax", String(max));
+        sidebarResizeHandle.setAttribute("aria-valuenow", String(width));
+        sidebarResizeHandle.setAttribute("aria-valuetext", `${width} Pixel`);
       }
 
-      function setSidebarWidth(width, { persist = true } = {}) {
-        const value = Math.round(Math.max(sidebarWidthLimits.min, Math.min(sidebarWidthLimits.max, width)));
-        appShell?.style.setProperty("--sidebar-width", `${value}px`);
+      function setSidebarWidth(width, { mobile = isMobileLayout(), persist = true } = {}) {
+        const { min, max } = sidebarWidthRange(mobile);
+        const value = Math.round(Math.max(min, Math.min(max, width)));
+        const property = mobile ? "--mobile-sidebar-width" : "--sidebar-width";
+        appShell.style.setProperty(property, `${value}px`);
         syncSidebarResizeHandle();
         if (persist) {
           try {
-            window.localStorage.setItem("versorgungs-kompass-sidebar-width", String(value));
+            window.localStorage.setItem(mobile ? "versorgungs-kompass-mobile-sidebar-width" : "versorgungs-kompass-sidebar-width", String(value));
           } catch {
             // The adjusted width remains usable when browser storage is unavailable.
           }
         }
-        return value;
       }
 
       function restoreSidebarWidth() {
-        let width = sidebarWidthLimits.default;
-        try {
-          const stored = Number(window.localStorage.getItem("versorgungs-kompass-sidebar-width"));
-          if (Number.isFinite(stored) && stored >= sidebarWidthLimits.min && stored <= sidebarWidthLimits.max) width = stored;
-        } catch {
-          // Keep the standard width when browser storage is unavailable.
+        for (const [property, key] of [
+          ["--sidebar-width", "versorgungs-kompass-sidebar-width"],
+          ["--mobile-sidebar-width", "versorgungs-kompass-mobile-sidebar-width"]
+        ]) {
+          let width = sidebarWidthLimits.default;
+          try {
+            const stored = Number(window.localStorage.getItem(key));
+            // Older versions allowed widths starting at 220 px.
+            if (Number.isFinite(stored) && stored >= 220 && stored <= sidebarWidthLimits.max) {
+              width = Math.max(sidebarWidthLimits.min, stored);
+            }
+          } catch {
+            // Keep the standard width when browser storage is unavailable.
+          }
+          appShell.style.setProperty(property, `${width}px`);
         }
-        setSidebarWidth(width, { persist: false });
+        syncSidebarResizeHandle();
       }
 
       function finishSidebarResize({ cancel = false } = {}) {
-        if (!sidebarResizeSession) return;
         const session = sidebarResizeSession;
+        if (!session) return;
         sidebarResizeSession = null;
-        appShell?.classList.remove("is-sidebar-resizing");
-        if (cancel) {
-          setSidebarWidth(session.initialWidth, { persist: false });
-          setSidebarCollapsed(session.wasCollapsed, { persist: false });
-        } else if (session.moved) {
-          setSidebarWidth(preferredSidebarWidth());
-          setSidebarCollapsed(false);
-        } else {
-          setSidebarCollapsed(!session.wasCollapsed);
+        if (session.moved) {
+          const width = cancel ? session.initialWidth : preferredSidebarWidth(session.mobile);
+          setSidebarWidth(width, { mobile: session.mobile, persist: !cancel });
         }
-        if (sidebarResizeHandle?.hasPointerCapture(session.pointerId)) sidebarResizeHandle.releasePointerCapture(session.pointerId);
+        appShell.classList.remove("is-sidebar-resizing");
+        if (sidebarResizeHandle.hasPointerCapture(session.pointerId)) sidebarResizeHandle.releasePointerCapture(session.pointerId);
         scheduleProductTourLayout();
         positionNotificationPopover();
-      }
-
-      function syncSidebarCollapseButtonPlacement() {
-        const homeEntry = appSidebar?.querySelector(".sidebar-home-entry");
-        if (!appSidebar || !sidebarCollapseButton || !sidebarBrandLink || !homeEntry) return;
-        if (sidebarLayoutMediaQuery.matches) {
-          appSidebar.insertBefore(sidebarCollapseButton, sidebarBrandLink);
-          return;
-        }
-        homeEntry.append(sidebarCollapseButton);
       }
 
       function restoreSidebarState() {
@@ -40380,9 +41706,14 @@
         }
       }
 
-      function setMobileSidebarExpanded(expanded) {
-        if (!expanded) closeDemoProfileSwitcher();
+      function setMobileSidebarExpanded(expanded, { preserveModulePicker = false } = {}) {
+        if (!expanded) {
+          closeDemoProfileSwitcher();
+          if (!preserveModulePicker && !sidebarModulePicker.hidden) setSidebarModulePickerOpen(false);
+          closeNotificationPopover();
+        }
         appShell?.classList.toggle("is-mobile-sidebar-expanded", expanded);
+        syncSidebarResizeHandle();
         if (sidebarCollapseButton && isMobileLayout()) {
           sidebarCollapseButton.setAttribute("aria-expanded", String(expanded));
           sidebarCollapseButton.setAttribute("aria-label", expanded ? "Navigation einklappen" : "Navigation ausklappen");
@@ -40399,8 +41730,8 @@
         }
       }
 
-      function closeMobileSidebar() {
-        if (isMobileLayout()) setMobileSidebarExpanded(false);
+      function closeMobileSidebar(options) {
+        if (isMobileLayout()) setMobileSidebarExpanded(false, options);
       }
 
       function openSidebarForHomeDestination() {
@@ -40528,7 +41859,12 @@
           if (routeView === "hospitationOverview") return `hospitation-overview?tab=${window.HospitationWorkspace?.getOverviewTab() || "overview"}`;
         }
         if (routeView === "hospitationOverview") return "hospitation-overview";
+        if (routeView === "formats" && formatPageId) return formatPageRoute(formatPageId, formatActiveTab);
+        if (routeView === "formats" || routeView === "formats:archive" || routeView === "formats:invitations") {
+          return formatSection === "list" ? "formats" : `formats:${formatSection}`;
+        }
         if (routeView === "stakeholderOverview") return "stakeholders";
+        if (String(routeView).startsWith("stakeholders?gruppe=")) return routeView;
         if (routeView === "stakeholders") return stakeholderRouteForType();
         if (String(routeView).startsWith("stakeholders/")) {
           return parseStakeholderRoute(routeView)?.route || stakeholderRouteForType();
@@ -40636,8 +41972,13 @@
         if (requestedView !== view) updateRouteHash(view, { replace: true });
         const previousView = activeView;
         const viewChanged = activeView !== view;
+        if (viewChanged && !sidebarModulePicker.hidden) setSidebarModulePickerOpen(false);
         if (viewChanged && previousView === "patients") {
           capturePatientModeState(activePatientMode);
+        }
+        if (viewChanged && previousView === "formats") {
+          formatPageId = "";
+          selectFormatSection("list");
         }
         if (viewChanged && previousView === "userAdmin") window.VKUserAdministration?.close();
         if (viewChanged) currentPage = 1;
@@ -40650,12 +41991,19 @@
             return false;
           }
         }
-        if (viewChanged) hospitationObservationOpenRequest += 1;
+        if (viewChanged) {
+          hospitationObservationOpenRequest += 1;
+          if (pendingDrawerModuleRoute && view !== pendingDrawerModuleRoute.module) pendingDrawerModuleRoute = null;
+        }
         if (viewChanged && searchContextForView(previousView) !== searchContextForView(view)) {
           clearSearchInput({ update: false });
           if (view === "patients") restorePatientModeState(activePatientMode);
         }
-        const returnFocus = view === "home" ? moduleEntry?.trigger : null;
+        let returnFocus = view === "home" ? moduleEntry?.trigger : null;
+        if (view === "home" && !returnFocus && window.history.state?.atlasChapterRoute) {
+          returnFocus = routeLinks.find(link => link.matches(".chapter-link")
+            && link.dataset.routeLink === window.history.state.atlasChapterRoute);
+        }
         if (moduleEntryLoader && viewChanged) {
           closeModuleEntry();
           if (previousView === "home" && moduleTrigger) {
@@ -40741,7 +42089,8 @@
         if (appShell) appShell.dataset.activeView = view;
         if (view !== "home") homeScroller?.removeAttribute("data-home-intro");
         if (view === "home" && (viewChanged || appShell?.classList.contains("is-initializing"))) {
-          resetHomeScrollPosition();
+          if (returnFocus?.matches(".chapter-link")) returnFocus.scrollIntoView({ block: "center", behavior: "instant" });
+          else resetHomeScrollPosition();
         }
         renderViewChrome();
         renderAnalyticsModeTabs();
@@ -40803,7 +42152,7 @@
               id: currentProfile.id || "",
               displayName: currentProfile.display_name || currentProfile.displayName || currentProfile.email || "",
               email: currentProfile.email || "",
-              avatarUrl: versionedImageUrl(profileAvatarUrl(currentProfile), currentProfile.updated_at || currentProfile.updatedAt || "")
+              avatarUrl: contactProfileImageUrl(versionedImageUrl(profileAvatarUrl(currentProfile), currentProfile.updated_at || currentProfile.updatedAt || ""))
             } : null,
             contacts: items.map((contact) => {
               const ownerIds = contactOwnerIds(contact);
@@ -40837,12 +42186,13 @@
                 mapPositionSource: hasContactCoordinates ? "contact" : hasOrganizationCoordinates ? "organization" : "",
                 note: contact.note,
                 nextStep: contact.nextStep,
-                image: contact.image,
+                image: contactProfileImageUrl(contact.image),
+                initials: contact.initials,
                 owner: contactOwnerDisplayNames(contact).join(", "),
                 ownerId: ownerIds[0] || "",
                 ownerIds,
-                owners: ownerSummariesForIds(ownerIds),
-                ownerAvatar: versionedImageUrl(profileAvatarUrl(firstOwnerProfile), firstOwnerProfile?.updated_at || firstOwnerProfile?.updatedAt || ""),
+                owners: ownerSummariesForIds(ownerIds).map(owner => ({ ...owner, avatarUrl: contactProfileImageUrl(owner.avatarUrl) })),
+                ownerAvatar: contactProfileImageUrl(versionedImageUrl(profileAvatarUrl(firstOwnerProfile), firstOwnerProfile?.updated_at || firstOwnerProfile?.updatedAt || "")),
                 sources: contact.sources
               };
             }),
@@ -40856,6 +42206,7 @@
       function syncBodyScrollLock() {
         const detailOpen = detailDrawer.classList.contains("is-open");
         document.body.classList.toggle("detail-open", detailOpen);
+        if (detailOpen && contactContentSearchResultsNode) contactContentSearchResultsNode.hidden = true;
         document.body.classList.toggle(
           "politics-detail-open",
           detailOpen && detailPanel.dataset.detailKind === "politics"
@@ -40871,8 +42222,7 @@
           observationDetailDrawer?.classList.contains("is-open") ||
           document.getElementById("synthesis-detail-drawer")?.classList.contains("is-open") ||
           profilePhotoModal?.classList.contains("is-open") ||
-          Boolean(aboutApp && !aboutApp.hidden) ||
-          Boolean(appChangelog && !appChangelog.hidden);
+          Boolean(aboutApp && !aboutApp.hidden);
         document.body.style.overflow = overlayOpen ? "hidden" : "";
       }
 
@@ -40924,7 +42274,7 @@
           [...new FormData(form).entries()].map(([key, value]) => [
             formIndex,
             key,
-            value instanceof File ? `${value.name}:${value.size}:${value.lastModified}` : String(value)
+            value instanceof File ? (value.name ? `${value.name}:${value.size}:${value.lastModified}` : "") : String(value)
           ])
         );
         return JSON.stringify(entries);
@@ -40958,6 +42308,11 @@
         if (dialog.closest("#observation-detail-drawer") && hospitationObservationCodeSave) return confirmObservationInlineDiscard();
         if (dialog.closest("#observation-detail-drawer") && hospitationObservationInlineEdit) return confirmObservationInlineDiscard();
         if (!managedDialogHasUnsavedChanges(dialog)) return true;
+        if (dialog.closest("#editor-drawer") && editorScope === "care") {
+          const prompt = document.getElementById("contact-discard-dialog");
+          if (!prompt.open) prompt.showModal();
+          return false;
+        }
         const confirmed = window.confirm("Ungespeicherte Änderungen verwerfen?");
         if (confirmed) {
           const state = managedDialogState.get(dialog);
@@ -41074,6 +42429,12 @@
       }
 
       function initializeManagedDialogFocus() {
+        const discardPrompt = document.getElementById("contact-discard-dialog");
+        document.getElementById("contact-discard-keep").addEventListener("click", () => discardPrompt.close());
+        document.getElementById("contact-discard-confirm").addEventListener("click", () => {
+          discardPrompt.close();
+          closeEditor();
+        });
         managedModalDialogs().forEach((dialog) => {
           managedDialogState.set(dialog, { open: isManagedDialogOpen(dialog), returnFocus: null });
         });
@@ -41089,6 +42450,14 @@
         }, true);
         document.addEventListener("keydown", (event) => {
           if (event.defaultPrevented) return;
+          if (discardPrompt.open) {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              event.stopImmediatePropagation();
+              discardPrompt.close();
+            }
+            return;
+          }
           const dialog = activeManagedDialog();
           if (!dialog) return;
           if (event.key === "Escape" && managedDialogHasOpenTransientControl(dialog)) return;
@@ -41179,7 +42548,7 @@
             <div class="detail-profile">
               <section class="detail-profile-top">
                 <div class="detail-profile-main">
-                  ${organizationLogoMarkup(organization, "lg", "organization-profile-logo")}
+                  ${organizationLogoMarkup(organization, "lg", "organization-profile-logo", { allowGenerated: false })}
                   <div class="detail-profile-copy">
                     <h3>${escapeHtml(organization.name)}</h3>
                     <div class="detail-profile-role">${escapeHtml(typeLabel || organization.sector || "Organisation")}</div>
@@ -41265,7 +42634,7 @@
               </section>
 
               <section ${panelAttrs("notes")} id="expert-organization-notes">
-                <h4 class="detail-section-title">Notizen</h4>
+                <h4 class="detail-section-title profile-note-heading">${activityCategoryIcon("note")}Notizen</h4>
                 <div class="detail-note-block ${organization.notes ? "" : "detail-note-block--empty"}">${escapeHtml(organization.notes || "Noch keine Notiz hinterlegt.")}</div>
               </section>
 
@@ -41346,7 +42715,7 @@
             <div class="detail-profile">
               <section class="detail-profile-top">
                 <div class="detail-profile-main">
-                  ${organizationLogoMarkup(organization, "lg", "organization-profile-logo")}
+                  ${organizationLogoMarkup(organization, "lg", "organization-profile-logo", { allowGenerated: false })}
                   <div class="detail-profile-copy">
                     <h3>${escapeHtml(organization.name)}</h3>
                     <div class="detail-profile-role">${escapeHtml(typeLabel || organization.sector || "Patientenorganisation")}</div>
@@ -41403,7 +42772,7 @@
               </section>
 
               <section ${panelAttrs("notes")} id="patient-organization-notes">
-                <h4 class="detail-section-title">Notizen</h4>
+                <h4 class="detail-section-title profile-note-heading">${activityCategoryIcon("note")}Notizen</h4>
                 <div class="detail-note-block ${organization.notes ? "" : "detail-note-block--empty"}">${escapeHtml(organization.notes || "Noch keine Notiz hinterlegt.")}</div>
               </section>
 
@@ -41437,139 +42806,460 @@
         });
       }
 
+      function careOrganizationFields(organization, section) {
+        if (section === "notes") return [["Notiz", "notes", { type: "textarea" }]];
+        if (section === "channels") return [
+          ["Website", "website", { inputType: "url" }], ["Telefon", "phone", { inputType: "tel" }],
+          ["E-Mail", "email", { inputType: "email" }]
+        ];
+        return [
+          ["Name", "name"], ["Sektor", "sector", { type: "select", options: buildContextCategorySelectOptions(organization.sector, "care") }],
+          ["Organisationstyp", "organizationType"], ["Quelle", "source"]
+        ];
+      }
+
+      function careOrganizationSection(title, key, contents, editable) {
+        const editButton = editable ? `<button type="button" class="action-button detail-section-edit" data-org-edit="${key}"${key === "master" ? ' id="organization-detail-edit"' : ""}>${title} bearbeiten</button>` : "";
+        return `<section class="care-org-section" data-org-section="${key}">
+          <div class="detail-section-head"><h4 class="detail-section-title${key === "notes" ? " profile-note-heading" : ""}">${key === "notes" ? activityCategoryIcon("note") : ""}${title}</h4>
+            ${editButton}
+          </div><div class="care-org-section-body">${contents}</div>
+        </section>`;
+      }
+
+      function organizationNoteKey(organization) {
+        return JSON.stringify([currentProfile?.id, organization.id]);
+      }
+
+      function renderOrganizationNote(organization, editable) {
+        const saved = organization.notes || "";
+        if (!editable || !storedContactOrganization(organization)) {
+          return saved ? `<article class="organization-note-sheet"><p class="care-org-note">${escapeHtml(saved)}</p></article>`
+            : '<p class="care-org-empty">Für diese Organisation ist noch keine Notiz hinterlegt.</p>';
+        }
+        const text = organizationNoteDrafts.get(organizationNoteKey(organization)) ?? saved;
+        return `<form class="format-chat-composer contact-note-composer" data-org-note-composer>
+          <div class="contact-note-writing-area">
+            <textarea rows="4" name="notes" aria-label="Gemeinsame Organisationsnotiz" placeholder="Zum Beispiel eine Absprache mit der Organisation">${escapeHtml(text)}</textarea>
+            <div class="format-chat-composer-footer"><span class="format-chat-meta">Gemeinsame Organisationsnotiz</span>
+              <button class="action-button action-button--primary" type="submit" ${text === saved ? "disabled" : ""}>Notiz speichern</button></div>
+          </div><p class="care-org-note-feedback" role="status"></p></form>`;
+      }
+
+      function bindOrganizationNote(panel, organization) {
+        const form = panel.querySelector("[data-org-note-composer]");
+        if (!form) return;
+        const key = organizationNoteKey(organization);
+        const field = form.elements.notes;
+        const submit = form.querySelector("[type=submit]");
+        const feedback = form.querySelector("[role=status]");
+        form.dataset.original = organization.notes || "";
+        field.readOnly = pendingOrganizationNotes.has(key);
+        submit.disabled = field.readOnly || field.value === form.dataset.original;
+        field.addEventListener("input", () => {
+          if (field.value === form.dataset.original) organizationNoteDrafts.delete(key);
+          else organizationNoteDrafts.set(key, field.value);
+          submit.disabled = field.value === form.dataset.original;
+          feedback.textContent = "";
+        });
+        form.addEventListener("submit", async event => {
+          event.preventDefault();
+          if (submit.disabled || pendingOrganizationNotes.has(key) || !canEditCareObject(organization)) return;
+          const draft = field.value;
+          const value = draft.trim();
+          pendingOrganizationNotes.add(key);
+          submit.disabled = true;
+          field.readOnly = true;
+          let success = false;
+          try {
+            const result = await window.dataService.updateOrganization(organization.id, { notes: value });
+            organizations = organizations.map(item => item.id === organization.id ? { ...item, ...result, notes: value } : item);
+            organization.notes = value;
+            if (organizationNoteDrafts.get(key) === draft) organizationNoteDrafts.delete(key);
+            success = true;
+          } catch {
+            // Keep the draft available in the current profile for a retry.
+          } finally {
+            pendingOrganizationNotes.delete(key);
+            if (organizationNoteKey(organization) === key) {
+              document.querySelectorAll(`[data-organization-id="${CSS.escape(organization.id)}"] [data-org-note-composer]`).forEach(active => {
+                const input = active.elements.notes;
+                input.readOnly = false;
+                if (success) {
+                  active.dataset.original = value;
+                  input.value = organizationNoteDrafts.get(key) ?? value;
+                }
+                active.querySelector("[type=submit]").disabled = input.value === active.dataset.original;
+                active.querySelector("[role=status]").textContent = success ? "Notiz gespeichert."
+                  : "Die Notiz konnte nicht gespeichert werden. Bitte erneut versuchen.";
+              });
+            }
+          }
+        });
+      }
+
+      function bindProfilePrimarySystems(form, organization) {
+        const rows = form.querySelector("[data-org-system-rows]");
+        const saved = new Map((organization.primarySystems || []).map(system => [system.id, system]));
+        renderOrganizationPrimarySystemsEditor(rows, [...saved.values()]);
+        form.addEventListener("click", event => {
+          const remove = event.target.closest("[data-remove-primary-system]");
+          if (!remove && !event.target.closest("[data-org-system-add]")) return;
+          const drafts = readOrganizationPrimarySystemsEditor(rows);
+          if (remove) drafts.splice(Number(remove.dataset.removePrimarySystem), 1);
+          else drafts.push({ systemType: "PVS" });
+          renderOrganizationPrimarySystemsEditor(rows, drafts);
+          if (!remove) rows.lastElementChild?.querySelector("select")?.focus();
+        });
+        return async (recordSave) => {
+          const drafts = readOrganizationPrimarySystemsEditor(rows);
+          const retained = new Set(drafts.map(draft => draft.id).filter(Boolean));
+          const removed = [...saved.keys()].filter(id => !retained.has(id));
+          const modified = drafts.map((draft, index) => {
+            const original = saved.get(draft.id);
+            const fields = Object.fromEntries(Object.entries(draft).filter(([key, value]) => key !== "id" && value !== (original?.[key] || "")));
+            return { draft, index, fields };
+          }).filter(({ draft, fields }) => !draft.id || Object.keys(fields).length);
+          if (!removed.length && !modified.length) return;
+          const service = window.dataService;
+          await service.loadOrganizationPrimarySystems({ organizationIds: [organization.id] });
+          for (const { draft, index, fields } of modified) {
+            const result = draft.id ? await service.updateOrganizationPrimarySystem(draft.id, fields)
+              : await service.createOrganizationPrimarySystem(organization.id, draft);
+            rows.children[index].querySelector('[data-primary-system-field="id"]').value = result.id;
+            saved.set(result.id, result);
+            recordSave([...saved.values()]);
+          }
+          for (const id of removed) {
+            await service.deleteOrganizationPrimarySystem(id);
+            saved.delete(id);
+            recordSave([...saved.values()]);
+          }
+        };
+      }
+
+      function bindCareOrganizationEditors(panel, organization, refresh, matchedLocation) {
+        const profile = panel.querySelector(".care-organization-profile");
+        for (const button of profile.querySelectorAll("[data-org-edit]")) {
+          button.addEventListener("click", () => {
+            if (!canEditCareObject(organization)) return;
+            const key = button.dataset.orgEdit;
+            const section = button.closest("[data-org-section]");
+            if (!storedContactOrganization(organization)) {
+              openOrganizationEditor(organization);
+              return;
+            }
+            const includeSystems = key === "master" && !isTestAccess();
+            let savedOrganization = organization;
+            let partialSave = false;
+            const content = section.querySelector(".care-org-section-body");
+            const form = document.createElement("form");
+            form.className = "care-org-editor";
+            form.id = `care-org-editor-${key}`;
+            const restore = () => {
+              form.remove();
+              actions.remove();
+              content.hidden = false;
+              for (const control of locked) control.disabled = false;
+              button.hidden = false;
+              button.focus({ preventScroll: true });
+              if (partialSave) refresh();
+            };
+            const locked = [...profile.querySelectorAll("[data-org-edit], .detail-tab:not(.is-active)")];
+            const actions = document.createElement("div");
+            actions.className = "care-org-editor-actions";
+            actions.innerHTML = `<button class="action-button" type="button" data-org-cancel>Abbrechen</button>
+              <button class="action-button action-button--primary" type="submit" form="${form.id}">Speichern</button>`;
+            button.after(actions);
+            button.hidden = true;
+            for (const control of locked) control.disabled = true;
+            content.hidden = true;
+            content.after(form);
+            const fields = careOrganizationFields(organization, key).map(([label, field, options]) =>
+              detailEditField(label, field, organization[field] || "", options)).join("");
+            form.innerHTML = key === "master"
+              ? `<div class="contact-master-layout contact-inline-fields">${profileMasterLayout(fields, organization, { editing: true, matchedLocation })}</div>`
+              : `<div class="detail-line-list contact-inline-fields">${fields}</div>`;
+            let saveSystems;
+            if (includeSystems) {
+              form.insertAdjacentHTML("beforeend", `<fieldset class="profile-system-editor"><legend>Primärsysteme</legend>
+                <div data-org-system-rows></div><button type="button" class="action-button" data-org-system-add>Primärsystem hinzufügen</button></fieldset>`);
+              saveSystems = bindProfilePrimarySystems(form, organization);
+            }
+            form.querySelector('[data-detail-field="name"]')?.setAttribute("required", "");
+            form.querySelectorAll("[data-detail-field]").forEach(field => { field.dataset.original = field.value; });
+            refreshCustomSelects(form);
+            form.insertAdjacentHTML("beforeend", '<p class="care-org-error" role="alert" hidden></p>');
+            actions.querySelector("[data-org-cancel]").addEventListener("click", restore);
+            form.querySelector("input:not([type=hidden]), textarea, select")?.focus({ preventScroll: true });
+            form.addEventListener("submit", async event => {
+              event.preventDefault();
+              const patch = Object.fromEntries([...form.querySelectorAll("[data-detail-field]")]
+                .filter(field => field.value !== field.dataset.original)
+                .map(field => [field.dataset.detailField, field.value.trim()]));
+              if (!saveSystems && !Object.keys(patch).length) return restore();
+              if (patch.name === "") {
+                form.querySelector('[data-detail-field="name"]').focus();
+                return;
+              }
+              const pending = [...actions.querySelectorAll("button"), ...form.querySelectorAll("button, input, select, textarea")].filter(control => !control.disabled);
+              pending.forEach(control => { control.disabled = true; });
+              try {
+                const remember = (change) => {
+                  savedOrganization = { ...savedOrganization, ...change };
+                  organizations = mergeOrganizations([savedOrganization, ...organizations.filter(item => item.id !== organization.id)]);
+                  partialSave = true;
+                };
+                if (Object.keys(patch).length) {
+                  const saved = await window.dataService.updateOrganization(organization.id, patch);
+                  remember({ ...saved, primarySystems: savedOrganization.primarySystems || [] });
+                  form.querySelectorAll("[data-detail-field]").forEach(field => { field.dataset.original = field.value; });
+                }
+                if (saveSystems) await saveSystems(systems => remember({ primarySystems: systems }));
+                if (profile.isConnected) restore();
+              } catch (error) {
+                pending.forEach(control => { control.disabled = false; });
+                const message = form.querySelector("[role=alert]");
+                message.textContent = partialSave
+                  ? "Ein Teil der Änderungen ist gespeichert. Bitte versuche die übrigen Änderungen erneut."
+                  : "Die Änderungen konnten nicht gespeichert werden. Bitte prüfe die Eingaben und versuche es erneut.";
+                message.hidden = false;
+              }
+            });
+          });
+        }
+      }
+
+      function bindOrganizationContactPicker(panel, organization, linkedContacts, refresh) {
+        const toggle = panel.querySelector("#organization-link-contact");
+        if (!toggle) return;
+        const form = panel.querySelector("[data-org-contact-picker]");
+        const linkedIds = new Set(linkedContacts.map(contact => contact.id));
+        const available = contacts.filter(contact => contact.status !== "archived" && canEditCareObject(contact) && !linkedIds.has(contact.id))
+          .sort((a, b) => a.displayName.localeCompare(b.displayName, "de"));
+        const search = form.elements.query;
+        const optionsList = form.querySelector("[data-org-person-options]");
+        let selectedId = "";
+        const updateOptions = () => {
+          const term = search.value.trim().toLocaleLowerCase("de");
+          const matches = available.filter(contact => [contact.displayName, contact.organization].join(" ").toLocaleLowerCase("de").includes(term));
+          if (!matches.some(contact => contact.id === selectedId)) selectedId = "";
+          optionsList.innerHTML = matches.map(contact => `<label class="org-person-choice">
+            <input type="radio" name="person" value="${escapeHtml(contact.id)}" ${contact.id === selectedId ? "checked" : ""}>
+            ${contactAvatarMarkup(contact, "sm")}<span><strong>${escapeHtml(contact.displayName)}</strong>
+              ${contact.organization ? `<small>${escapeHtml(contact.organization)}</small>` : ""}</span></label>`).join("");
+          form.querySelector("[type=submit]").disabled = !selectedId;
+          form.querySelector("[data-org-match-empty]").hidden = matches.length > 0;
+        };
+        const close = () => { form.hidden = true; toggle.setAttribute("aria-expanded", "false"); toggle.focus(); };
+        toggle.addEventListener("click", () => {
+          if (!form.hidden) return close();
+          form.hidden = false;
+          toggle.setAttribute("aria-expanded", "true");
+          updateOptions();
+          search.focus();
+        });
+        search.addEventListener("input", updateOptions);
+        optionsList.addEventListener("change", event => {
+          selectedId = event.target.value;
+          form.querySelector("[type=submit]").disabled = !selectedId;
+        });
+        form.querySelector("[data-org-picker-cancel]").addEventListener("click", close);
+        form.addEventListener("submit", async event => {
+          event.preventDefault();
+          const contact = available.find(item => item.id === selectedId);
+          if (!contact || !canEditCareObject(contact) || !canEditCareObject(organization) || !storedContactOrganization(organization)) return;
+          const submit = form.querySelector("[type=submit]");
+          submit.disabled = true;
+          try {
+            const saved = await window.dataService.updateContact(contact.id, { organizationId: organization.id, organization: organization.name });
+            contacts = contacts.map((item, index) => item.id === saved.id ? sanitizeContact({ ...item, ...saved }, index) : item);
+            if (form.isConnected) { form.hidden = true; refresh(); }
+          } catch (error) {
+            submit.disabled = false;
+            form.querySelector("[role=alert]").hidden = false;
+          }
+        });
+      }
+
+      async function loadCareOrganizationActivities(panel, organizationId) {
+        const list = panel.querySelector("[data-org-activities]");
+        if (!list) return;
+        try {
+          const records = [];
+          let cursor = "";
+          let offset = 0;
+          let page;
+          do {
+            page = await window.dataService.getActivities({ q: organizationId, limit: 100, ...(cursor ? { cursor } : { offset }) });
+            if (!list.isConnected) return;
+            const items = page?.items || [];
+            for (const item of items) {
+              const model = window.ActivityModel.normalizeActivity(item);
+              if ([model.object, ...(model.references || [])].some(ref => ref?.type === "organization" && ref.id === organizationId)) records.push(item);
+            }
+            const nextOffset = Number(page.nextOffset) || offset + items.length;
+            if (!items.length || (page.nextCursor ? page.nextCursor === cursor : nextOffset <= offset)) break;
+            cursor = page.nextCursor || "";
+            offset = nextOffset;
+          } while (page.hasMore);
+          renderHistoryTimeline(`organization:${organizationId}`, records, panel);
+        } catch (error) {
+          if (list.isConnected) list.innerHTML = '<p class="care-org-error" role="alert">Die Aktivitäten konnten nicht geladen werden.</p>';
+        }
+      }
+
+      function renderProfileFormatGroups(entries) {
+        const now = Date.now();
+        const upcoming = entries
+          .filter(({ format }) => !formatProfileIsPast(format, now))
+          .sort((left, right) => (formatProfileTime(left.format) ?? Number.MAX_SAFE_INTEGER) - (formatProfileTime(right.format) ?? Number.MAX_SAFE_INTEGER));
+        const hasOngoing = upcoming.some(({ format }) => {
+          const start = format.startsAt || format.starts_at;
+          return start && parseDateValue(start).getTime() <= now;
+        });
+        const past = entries
+          .filter(({ format }) => formatProfileIsPast(format, now))
+          .sort((left, right) => (formatProfileTime(right.format) || 0) - (formatProfileTime(left.format) || 0));
+        return renderFormatProfileGroup(hasOngoing ? "Aktuelle und kommende Termine" : "Kommende Termine", upcoming, "upcoming")
+          + renderFormatProfileGroup("Vergangene Termine", past, "past");
+      }
+
+      function organizationFormatsMarkup(items) {
+        if (formatDataState === "loading") return '<p role="status">Formate werden geladen.</p>';
+        if (formatDataState === "error") return '<p role="alert">Formate konnten nicht geladen werden.</p>';
+        return renderProfileFormatGroups(items.map(format => ({ format })));
+      }
+
       function openOrganizationDetail(id, items = filteredOrganizations(), options = {}) {
         const detailMode = options.mode === "page" ? "page" : options.mode === "preview" ? "preview" : "drawer";
         const isProfilePage = detailMode === "page";
-        const isPreview = detailMode === "preview";
         const returnTo = options.returnTo || "organizations";
         const targetPanel = isProfilePage ? organizationProfileDetailPanel() : detailPanel;
         const currentItems = items.length ? items : filteredOrganizations();
-        const organization = currentItems.find((item) => item.id === id) || organizations.find((item) => item.id === id);
+        const organization = organizations.find(item => item.id === id) || currentItems.find(item => item.id === id);
         if (!organization) return;
-        const rerenderDetail = () => openOrganizationDetail(organization.id, currentItems, { mode: detailMode, returnTo });
+        const previous = targetPanel.querySelector(".care-organization-profile");
+        if (options.preserveInput && previous?.dataset.organizationId === id && previous.offsetWidth
+          && (previous.querySelector(".care-org-editor, [data-org-contact-picker]:not([hidden])") || previous.querySelector("[data-org-note-composer]")?.contains(document.activeElement))) return;
+        const rerender = () => openOrganizationDetail(id, filteredOrganizations(), { mode: detailMode, returnTo });
+        const refresh = () => { updateView(); rerender(); };
         const linkedContacts = organizationContacts(organization);
-        const currentIndex = currentItems.findIndex((item) => item.id === organization.id);
-        const locationText = organizationLocation(organization);
-        const quality = organizationQualityLabel(organization);
-        if (activeOrganizationId !== organization.id) organizationDetailActiveTab = "overview";
-        const activeTab = normalizeDetailTab(organizationDetailActiveTab || "overview", ["overview", "contacts", "themes", "notes", "activity"]);
+        const visits = hospitationsForOrganization(organization);
+        const contactIds = new Set(linkedContacts.map(person => person.id));
+        const linkedFormats = formats.filter(format => format.status !== "Archiviert"
+          && format.participants?.some(participant => contactIds.has(participant.contactId)));
+        const stakeholderLinks = linkedExpertOrganizationsForOrganization(organization);
+        const topics = [...new Set(linkedContacts.flatMap(contact => normalizeThemes(contact.themes)))].sort((a, b) => a.localeCompare(b, "de"));
+        const linkedAtSite = linkedContacts.find(person => organization.postalCode && person.postalCode === organization.postalCode
+          && organization.city && person.city === organization.city && organizationCoordinates(person));
+        const matchedLocation = !organizationCoordinates(organization) && linkedAtSite ? organizationCoordinates(linkedAtSite) : null;
+        const tabs = [
+          ["overview", "Überblick"], ["contacts", "Ansprechpersonen", linkedContacts.length],
+          ["contact", "Kontaktwege"], ["themes", "Themen", topics.length], ["hospitations", "Hospitation", visits.length],
+          ["formats", "Formate", linkedFormats.length], ["notes", "Notizen"], ["activity", "Aktivitäten"]
+        ];
+        if (activeOrganizationId !== id) organizationDetailActiveTab = "overview";
+        const activeTab = normalizeDetailTab(organizationDetailActiveTab || "overview", tabs.map(([key]) => key));
         organizationDetailActiveTab = activeTab;
-        const panelAttrs = (tab) => detailPanelAttrs(tab, activeTab);
+        const panelAttrs = key => `class="section-block detail-tab-panel care-org-panel" role="tabpanel" tabindex="0" aria-labelledby="organization-tab-${key}"
+          data-detail-panel="${key}" id="organization-${key}" ${key === activeTab ? "" : "hidden"}`;
         const editable = canEditCareObject(organization);
-        activeOrganizationId = organization.id;
+        const location = organizationLocation(organization);
+        const mast = [organization.organizationType || organization.sector, location || organization.state].filter(Boolean).join(", ");
+        const currentIndex = currentItems.findIndex(item => item.id === id);
+        activeOrganizationId = id;
         activeId = null;
         if (!isProfilePage) renderOrganizationsTable(currentItems);
         targetPanel.classList.add("detail-panel--organization");
         targetPanel.classList.remove("detail-panel--registration");
+        const channelRows = detailContactLine("Website", organization.website, isValidOptionalUrl(organization.website) ? organization.website : "")
+          + detailContactLine("Telefon", organization.phone, organization.phone ? `tel:${organization.phone}` : "")
+          + detailContactLine("E-Mail", organization.email, organization.email ? `mailto:${organization.email}` : "");
 
         targetPanel.innerHTML = `
           <div class="detail-toolbar">
             ${isProfilePage ? organizationProfileBackButtonMarkup() : `<div class="detail-counter">${Math.max(currentIndex, 0) + 1} von ${currentItems.length} Organisationen</div>`}
             <div class="detail-toolbar-actions">
-              ${isPreview ? `<button class="action-button action-button--primary" type="button" data-open-organization-profile>Profil öffnen</button>` : ""}
-              ${editable ? `<button class="action-button detail-profile-edit" type="button" id="organization-detail-edit">Bearbeiten</button>` : ""}
-              ${isProfilePage ? "" : `<button class="detail-close" type="button" id="detail-close" aria-label="Details schließen">&times;</button>`}
+              ${favoriteOrganizationButtonMarkup(organization, { variant: "detail" })}
+              ${detailMode === "preview" ? '<button class="action-button action-button--primary" type="button" data-open-organization-profile>Profil öffnen</button>' : ""}
+              ${isProfilePage ? "" : '<button class="detail-close" type="button" id="detail-close" aria-label="Details schließen">&times;</button>'}
             </div>
           </div>
-          <div class="detail-content ${isPreview ? "detail-preview" : ""}">
-            <div class="detail-profile">
-              <section class="detail-profile-top">
-                <div class="detail-profile-main">
-                  ${organizationLogoMarkup(organization, "lg", "organization-profile-logo")}
-                  <div class="detail-profile-copy">
-                    <h3>${escapeHtml(organization.name)}</h3>
-                    <div class="detail-profile-role">${escapeHtml(organization.organizationType || organization.sector || "Organisation")}</div>
-                    <div class="detail-profile-subline">${escapeHtml([locationText, organization.state].filter(Boolean).join(" · ") || "Standort nicht dokumentiert")}</div>
-                    <div class="detail-profile-status">${sectorBadgeMarkup(organization.sector)} <span class="quality-badge quality-badge--${quality.tone}">${quality.label}</span></div>
-                  </div>
+          <div class="detail-content ${detailMode === "preview" ? "detail-preview" : ""}">
+            <div class="detail-profile care-organization-profile" data-organization-id="${escapeHtml(id)}">
+              <section class="detail-profile-top"><div class="detail-profile-main">
+                ${organizationLogoMarkup(organization, "lg", "organization-profile-logo", { allowGenerated: false })}
+                <div class="detail-profile-copy"><h3>${escapeHtml(organization.name)}</h3>
+                  ${mast ? `<div class="detail-profile-role">${escapeHtml(mast)}</div>` : ""}
                 </div>
-              </section>
-
-              <div class="detail-tabs" role="tablist" aria-label="Detailbereiche">
-                ${detailTabButton("overview", "Überblick", activeTab)}
-                ${detailTabButton("contacts", `Kontakte (${linkedContacts.length})`, activeTab)}
-                ${detailTabButton("themes", "Themen", activeTab)}
-                ${detailTabButton("notes", "Notizen", activeTab)}
-                ${detailTabButton("activity", "Aktivitäten", activeTab)}
+              </div></section>
+              <div class="detail-tabs" role="tablist" aria-label="Organisationsprofil">
+                ${tabs.map(([key, label, count]) => detailTabButton(key, label, activeTab, { ariaTab: true, prefix: "organization", count })).join("")}
               </div>
-
-              <section ${panelAttrs("overview")} id="organization-overview">
-                <h4 class="detail-section-title">Stammdaten</h4>
-                <div class="detail-line-list">
-                  ${detailLine("Name", organization.name)}
-                  ${detailLine("Sektor", organization.sector)}
-                  ${detailLine("Organisationstyp", organization.organizationType)}
-                  ${detailLine("Standort", locationText)}
-                  ${detailLine("Bundesland", organization.state)}
-                  ${detailContactLine("Website", organization.website ? organization.website.replace(/^https?:\/\//, "") : "", organization.website)}
-                  ${detailContactLine("Telefon", organization.phone, organization.phone ? `tel:${organization.phone}` : "")}
-                  ${detailContactLine("E-Mail", organization.email, organization.email ? `mailto:${organization.email}` : "")}
-                  ${detailLine("Quelle", organization.source)}
-                  ${detailLine("Zugeordnete Kontakte", `${linkedContacts.length} ${linkedContacts.length === 1 ? "Kontakt" : "Kontakte"}`)}
-                </div>
-                <div class="section-block">
-                  <h4 class="detail-section-title">Primärsysteme</h4>
-                  ${organizationPrimarySystemsMarkup(organization)}
-                </div>
-                ${organizationExpertContextMarkup(organization)}
-                ${renderHospitationProfileSection(hospitationsForOrganization(organization), { kind: "organization", id: organization.id, scope: "care" })}
+              <section ${panelAttrs("overview")}>
+                ${careOrganizationSection("Stammdaten", "master", `<div class="contact-master-layout">${profileMasterLayout(careOrganizationFields(organization, "master")
+                  .map(([label, field]) => detailLine(label, organization[field])).join("") + organizationPrimarySystemsMarkup(organization) + detailLine("Datenqualität", organizationQualityLabel(organization).label),
+                  organization, { matchedLocation })}</div>`, editable)}
+                ${participationSummaryMarkup(visits, linkedFormats.map(format => ({ format })), linkedStakeholderCards(stakeholderLinks, "organization"))}
+                ${organizationExpertLinkSuggestions(organization)}
               </section>
-
-              <section ${panelAttrs("contacts")} id="organization-contacts">
-                <div class="organization-contact-actions">
-                  ${editable ? `<button class="action-button" type="button" id="organization-link-contact">Kontakt zuordnen</button><button class="action-button action-button--primary" type="button" id="organization-new-contact">Neuen Kontakt anlegen</button>` : ""}
-                </div>
-                <h4 class="detail-section-title">Zugeordnete Kontakte</h4>
-                <div class="detail-line-list">
-                  ${
-                    linkedContacts.length
-                      ? `<div class="organization-contact-table-wrap"><table class="organization-contact-table">
-                          <thead><tr><th>Kontakt</th><th>Funktion / Rolle</th><th>Fachbereich / Fokus</th><th>Owner</th><th>Aktualisiert</th><th></th></tr></thead>
-                          <tbody>
-                            ${linkedContacts
-                              .map(
-                                (contact) => `
-                                  <tr>
-                                    <td><strong>${escapeHtml(contact.displayName || contact.name)}</strong></td>
-                                    <td>${escapeHtml(contact.honorificTitle || contact.specialty || "-")}</td>
-                                    <td>${escapeHtml(specialtyLabel(contact) || normalizeThemes(contact.themes).slice(0, 2).join(", ") || "-")}</td>
-                                    <td>${ownerBadgeMarkup(contact)}</td>
-                                    <td>${escapeHtml(formatDateLabel(contact.updatedAt || contact.createdAt) || "-")}</td>
-                                    <td><button class="detail-link detail-link--compact" type="button" data-open-org-contact="${escapeHtml(contact.id)}">Kontakt öffnen</button></td>
-                                  </tr>
-                                `
-                              )
-                              .join("")}
-                          </tbody>
-                        </table></div>`
-                      : `<div class="empty">Dieser Organisation sind noch keine Kontakte zugeordnet.</div>`
-                  }
-                </div>
+              <section ${panelAttrs("contact")}>
+                ${careOrganizationSection("Kontaktwege", "channels", `<div class="detail-line-list">${channelRows}</div>`, editable)}
               </section>
-
-              <section ${panelAttrs("themes")} id="organization-themes">
-                <h4 class="detail-section-title">Themen</h4>
-                <div class="detail-chip-row">
-                  ${
-                    [...new Set(linkedContacts.flatMap((contact) => normalizeThemes(contact.themes)))].length
-                      ? [...new Set(linkedContacts.flatMap((contact) => normalizeThemes(contact.themes)))].slice(0, 12).map((tag) => `<span class="theme-tag">${escapeHtml(tag)}</span>`).join("")
-                      : `<span class="detail-secondary">Noch keine Themen aus zugeordneten Kontakten sichtbar.</span>`
-                  }
+              <section ${panelAttrs("contacts")}>
+                <div class="detail-section-head"><h4 class="detail-section-title">Ansprechpersonen</h4>
+                  ${editable ? `<div class="care-org-buttons">${storedContactOrganization(organization) ? '<button class="action-button" type="button" id="organization-link-contact" aria-controls="organization-person-picker" aria-expanded="false">Person zuordnen</button>' : ""}
+                    <button class="action-button action-button--primary" type="button" id="organization-new-contact">Neuen Kontakt anlegen</button></div>` : ""}
                 </div>
+                <form class="care-org-contact-picker" id="organization-person-picker" data-org-contact-picker hidden>
+                  <label>Person suchen<input type="search" name="query" placeholder="Name oder Organisation" autocomplete="off"></label>
+                  <fieldset class="org-person-choices"><legend class="visually-hidden">Ansprechperson auswählen</legend><div data-org-person-options></div></fieldset>
+                  <span data-org-match-empty role="status" hidden>Keine passenden Personen gefunden.</span>
+                  <p class="care-org-error" role="alert" hidden>Die Zuordnung konnte nicht gespeichert werden.</p>
+                  <div class="care-org-buttons"><button class="action-button" type="button" data-org-picker-cancel>Abbrechen</button>
+                    <button class="action-button action-button--primary" type="submit">Zuordnung speichern</button></div>
+                </form>
+                ${linkedContacts.length ? `<ul class="care-org-contacts">${linkedContacts.map(contact => {
+                  const role = [contact.contactRole || contact.honorificTitle, contact.specialty].filter(Boolean).join(", ");
+                  const owners = [...new Set(contactOwnerDisplayNames(contact))];
+                  const name = contact.displayName || contact.name;
+                  const route = personProfileRoute("contact", contact.id, { returnTo: "organizations" });
+                  const seed = IS_PUBLIC_DEMO_PROFILE && window.VERSORGUNGS_COMPASS_DEMO_DATA?.contacts;
+                  const localOnly = Array.isArray(seed) && !seed.some(person => person.id === contact.id);
+                  const link = localOnly ? 'type="button" data-session-person' : moduleLinkAttributes(route, name);
+                  const element = localOnly ? "button" : "a";
+                  return `<li><${element} ${link} data-open-org-contact="${escapeHtml(contact.id)}">${contactAvatarMarkup(contact, "sm")}
+                    <span><strong>${escapeHtml(name)}</strong>${role ? `<small>${escapeHtml(role)}</small>` : ""}</span>
+                    <span class="care-org-contact-meta">${owners.length ? `<small class="care-org-meta-label">Owner</small><span>${escapeHtml(historyListFormat.format(owners))}</span>` : ""}</span>
+                    ${localOnly ? '<span class="care-org-person-arrow" aria-hidden="true">›</span>' : moduleLinkIcon()}</${element}></li>`;
+                }).join("")}</ul>`
+                  : '<p class="care-org-empty">Dieser Organisation sind noch keine Kontakte zugeordnet.</p>'}
               </section>
-
-              <section ${panelAttrs("notes")} id="organization-notes">
-                <h4 class="detail-section-title">Notizen</h4>
-                <div class="detail-note-block ${organization.notes ? "" : "detail-note-block--empty"}">${escapeHtml(organization.notes || "Noch keine Notiz hinterlegt.")}</div>
+              <section ${panelAttrs("hospitations")} data-org-part-section="hospitation">
+                ${activeTab === "hospitations" ? renderHospitationProfileSection(visits, { kind: "organization", id, scope: "care" }) : ""}
               </section>
-
-              <section ${panelAttrs("activity")} id="organization-activity">
-                <div class="history-empty">Aktivitäten werden später organisationsübergreifend aus Kontaktverlauf und Aufgaben aufgebaut.</div>
+              <section ${panelAttrs("formats")}>
+                <div class="profile-section-heading"><h4 class="detail-section-title">Formate</h4>
+                  ${drawerModuleLink("formats", "Zum Modul Formate", "", "formats")}</div>
+                ${organizationFormatsMarkup(linkedFormats)}
+              </section>
+              <section ${panelAttrs("themes")}><h4 class="detail-section-title">Themen</h4>
+                ${topics.length ? `<div class="organization-topic-list">${topics.map(topic => {
+                  const people = linkedContacts.filter(contact => normalizeThemes(contact.themes).includes(topic));
+                  return `<details><summary><span class="theme-tag theme-tag--preset is-active">${escapeHtml(topic)}</span>
+                    <span>${people.length} ${people.length === 1 ? "Person" : "Personen"}</span></summary>
+                    <ul>${people.map(contact => `<li>${contactAvatarMarkup(contact, "sm")}<span>${escapeHtml(contact.displayName || contact.name)}</span></li>`).join("")}</ul></details>`;
+                }).join("")}</div>` : '<p class="care-org-empty">Bei den Ansprechpersonen sind noch keine Themen hinterlegt.</p>'}
+              </section>
+              <section ${panelAttrs("notes")}>${careOrganizationSection("Notizen", "notes", renderOrganizationNote(organization, editable), editable && !storedContactOrganization(organization))}</section>
+              <section ${panelAttrs("activity")}><div class="detail-info-card history-card"><div class="history-head">
+                <h4 class="detail-section-title">Aktivitäten</h4></div>
+                <div class="history-filters" data-organization-history-filters></div>
+                <div class="history-timeline" data-org-activities aria-live="polite"></div></div>
               </section>
             </div>
-          </div>
-        `;
-
+          </div>`;
         if (!isProfilePage) {
           detailDrawer.classList.add("is-open");
           detailDrawer.setAttribute("aria-hidden", "false");
@@ -41577,86 +43267,29 @@
         }
         targetPanel.querySelector("#detail-close")?.addEventListener("click", closeDetail);
         if (isProfilePage) bindOrganizationProfileBack(targetPanel);
-        bindHospitationProfileActions(targetPanel, { kind: "organization", id: organization.id });
-        targetPanel.querySelector("[data-open-organization-profile]")?.addEventListener("click", () => {
-          openOrganizationProfile("care", organization.id, { returnTo, title: organization.name });
-        });
-        targetPanel.querySelector("#organization-detail-edit")?.addEventListener("click", () => openOrganizationEditor(organization));
+        targetPanel.querySelector("[data-open-organization-profile]")?.addEventListener("click", () =>
+          openOrganizationProfile("care", id, { returnTo, title: organization.name }));
         targetPanel.querySelector("#organization-new-contact")?.addEventListener("click", () => openEditor(null, { organization }));
-        targetPanel.querySelector("#organization-link-contact")?.addEventListener("click", () => linkExistingContactToOrganization(organization));
-        targetPanel.querySelectorAll("[data-open-org-contact]").forEach((button) => {
-          button.addEventListener("click", () => {
-            openPersonProfile("contact", button.dataset.openOrgContact, { returnTo: "organizations" });
-          });
-        });
-        bindExpertEntityLinkControls(rerenderDetail, targetPanel);
-        targetPanel.querySelectorAll("[data-detail-tab]").forEach((button) => {
-          button.addEventListener("click", () => {
-            organizationDetailActiveTab = normalizeDetailTab(button.dataset.detailTab || "overview", ["overview", "contacts", "themes", "notes", "activity"]);
-            rerenderDetail();
-          });
-        });
-      }
-
-      async function linkExistingContactToOrganization(organization) {
-        if (!canEditCareObject(organization)) {
-          showPermissionDenied("Diese Organisation gehört nicht zu deinem freigegebenen Testbereich.");
-          return;
-        }
-        const query = window.prompt("Kontakt suchen und zuordnen. Bitte einen Teil des Namens eingeben:");
-        if (!query) return;
-        const normalizedQuery = query.trim().toLowerCase();
-        const matches = contacts.filter((contact) =>
-          contact.status !== "archived"
-          && canEditCareObject(contact)
-          && String(contact.displayName || contact.name).toLowerCase().includes(normalizedQuery)
-        );
-        const contact = matches[0];
-        if (!contact) {
-          window.alert("Kein passender Kontakt gefunden.");
-          return;
-        }
-        try {
-          const updated = await window.dataService.updateContact(contact.id, {
-            organizationId: organization.id.startsWith("derived-org-") ? "" : organization.id,
-            organization: organization.name
-          });
-          contacts = contacts.map((item, index) => (item.id === contact.id ? sanitizeContact({ ...item, ...updated }, index) : item));
-          organizations = mergeOrganizations(organizations, deriveOrganizationsFromContacts(contacts));
-          setStorageStatus("Kontakt mit Organisation verknüpft");
-          updateView();
-          if (isOrganizationProfileActive("care", organization.id)) renderOrganizationProfilePage();
-          else openOrganizationProfile("care", organization.id, { returnTo: "organizations", title: organization.name });
-        } catch (error) {
-          console.error("Kontakt konnte nicht zugeordnet werden.", error);
-          window.alert("Die Zuordnung konnte nicht gespeichert werden. Bitte prüfe Migration, Rolle und Verbindung.");
-        }
-      }
-
-      async function assignOrganizationToContact(contact) {
-        if (!canEditCareObject(contact)) {
-          showPermissionDenied("Dieser Kontakt gehört nicht zu deinem freigegebenen Testbereich.");
-          return;
-        }
-        const query = window.prompt("Organisation suchen oder neu als Freitext zuordnen:", contact.organization || "");
-        if (query === null) return;
-        const name = query.trim();
-        if (!name) return;
-        const existing = organizationOptions().find((organization) => normalizeOrganizationName(organization.name) === normalizeOrganizationName(name));
-        try {
-          const updated = await window.dataService.updateContact(contact.id, {
-            organizationId: existing && !existing.id.startsWith("derived-org-") ? existing.id : "",
-            organization: existing?.name || name
-          });
-          contacts = contacts.map((item, index) => (item.id === contact.id ? sanitizeContact({ ...item, ...updated }, index) : item));
-          organizations = mergeOrganizations(organizations, deriveOrganizationsFromContacts(contacts));
-          setStorageStatus("Organisation am Kontakt gespeichert");
-          updateView();
-          refreshContactDetailView(contact.id);
-        } catch (error) {
-          console.error("Organisation konnte nicht am Kontakt gespeichert werden.", error);
-          window.alert("Die Organisation konnte nicht gespeichert werden. Bitte prüfe Anmeldung, Rolle und Verbindung.");
-        }
+        targetPanel.querySelectorAll("[data-session-person]").forEach(button => button.addEventListener("click", () =>
+          openPersonProfile("contact", button.dataset.openOrgContact, { returnTo: "organizations", fromOrganization: { id, mode: detailMode, returnTo } })));
+        const activate = key => {
+          organizationDetailActiveTab = key;
+          rerender();
+        };
+        bindFavoriteOrganizationButtons(targetPanel);
+        bindDetailTabNavigation(targetPanel, activate);
+        targetPanel.querySelectorAll("[data-participation-summary-target]").forEach(button => button.addEventListener("click", () => {
+          const tab = button.dataset.participationSummaryTarget;
+          activate(tab);
+          targetPanel.querySelector(`[data-detail-tab="${tab}"]`)?.focus({ preventScroll: true });
+        }));
+        bindCareOrganizationEditors(targetPanel, organization, refresh, matchedLocation);
+        bindOrganizationNote(targetPanel, organization);
+        bindOrganizationContactPicker(targetPanel, organization, linkedContacts, refresh);
+        if (activeTab === "hospitations") bindHospitationProfileActions(targetPanel, { kind: "organization", id }, rerender);
+        if (activeTab === "formats") bindFormatProfileActions(targetPanel);
+        if (activeTab === "overview") bindExpertEntityLinkControls(rerender, targetPanel);
+        if (activeTab === "activity") loadCareOrganizationActivities(targetPanel, id);
       }
 
       function openOrganizationEditor(organization = null, options = {}) {
@@ -41749,6 +43382,7 @@
         if (!contact) return;
         const detailContactChanged = expertScope ? activeExpertId !== contact.id : activeId !== contact.id;
         if (detailContactChanged) {
+          detailEditMode = false;
           detailActiveTab = isProfilePage && activePersonProfile.id === contact.id && activePersonProfile.tab
             ? activePersonProfile.tab
             : "overview";
@@ -41758,7 +43392,11 @@
           contactEditingNoteId = null;
         }
 
-        const locationText = formatLocationDisplay(contact);
+        if (detailContactChanged && !isProfilePage) activeContactNoteTargetId = "";
+        if (options.tab === "notes") {
+          detailActiveTab = "notes";
+          activeContactNoteTargetId = options.noteId || "";
+        }
         const linkedinUrl = meaningfulOrEmpty(contact.linkedin);
         const ownerLabel = meaningfulOrEmpty(contact.owner);
         const specialtyText = specialtyLabel(contact);
@@ -41768,16 +43406,13 @@
         const sourceText = sourceLabel(contact) === "-" ? "" : sourceLabel(contact);
         const websiteText = meaningfulOrEmpty(contact.url) || (sourceText && isValidOptionalUrl(sourceText) ? sourceText : "");
         const websiteHref = isValidOptionalUrl(websiteText) ? websiteText : "";
-        const organizationLabel = meaningfulOrEmpty(contact.organization);
         const organizationPool = expertScope ? expertOrganizations : organizations;
-        const linkedOrganization = organizationPool.find((organization) =>
-          (contact.organizationId && organization.id === contact.organizationId) ||
-          (organizationLabel && normalizeOrganizationName(organization.name) === normalizeOrganizationName(organizationLabel))
-        );
+        const linkedOrganization = linkedContactOrganization(contact, organizationPool);
+        const organizationLabel = linkedOrganization?.name || meaningfulOrEmpty(contact.organization);
         const themeTags = normalizeThemes(contact.themes);
         const noteCount = expertScope
           ? parseContactNotesThread(contact.note, contact).length
-          : normalizedContactNotes(contact).length;
+          : normalizedContactNotes(contact).filter((message) => message.authorId).length;
         const historyCount = contactHistoryCache.get(contact.id)?.length || 0;
         const consentTab = consentTabState(contact);
         const linkedCareContacts = expertScope ? linkedContactsForExpertContact(contact) : [];
@@ -41785,12 +43420,16 @@
           ? canEditContacts()
           : canEditCareObject(contact) && contact.profileAccess !== "ehc_restricted";
         const editingDetail = detailEditMode && editableDetail;
+        // Later arrivals such as note counts must not replace an active local form.
+        const liveEditor = targetPanel.querySelector("[data-inline-editor]");
+        if (editingDetail && liveEditor?.dataset.contactId === contact.id
+          && liveEditor.closest("[data-detail-panel]")?.dataset.detailPanel === detailActiveTab) return;
         const admin = !expertScope && canAdministerData();
         const contactHospitationItems = expertScope ? [] : hospitationsForContact(contact.id);
         const contactFormatEntries = expertScope ? [] : formatsForContact(contact.id);
         const hospitationTabCount = hospitationDataState === "ready"
           ? new Set([
-              hospitationProfileNext(contactHospitationItems).nextItem?.id,
+              ...upcomingProfileHospitations(contactHospitationItems).map(item => item.id),
               ...contactHospitationItems.filter((item) => hospitationProfileIsHistorical(item)).map((item) => item.id)
             ].filter(Boolean)).size
           : 0;
@@ -41805,8 +43444,6 @@
         );
         detailActiveTab = activeTab;
         if (isProfilePage && activePersonProfile.tab === "participation") activePersonProfile.tab = activeTab;
-        const editingOverview = editingDetail && activeTab === "overview";
-        const editingContactways = editingDetail && activeTab === "contact";
         const statusLabel = normalizedStatus === "archived"
           ? "Archiviert"
           : normalizedStatus && !["active", "aktiv"].includes(normalizedStatus)
@@ -41837,20 +43474,58 @@
         const currentIndex = currentItems.findIndex((item) => item.id === contact.id);
         const panelAttrs = (tab) => detailPanelAttrs(tab, activeTab, { ariaTab: true });
 
+        const basicRows = (editing) => {
+          const select = (options) => ({ type: "select", options });
+          const row = (label, field, value, display, options = {}) => editing
+            ? detailEditField(label, field, value, options)
+            : detailLine(label, display ?? value);
+          const selectedOrganizationId = contact.organizationId || "";
+          const choices = editing ? organizationPool.filter(item => storedContactOrganization(item) && item.name
+            && (expertScope || !isTestAccess() || canEditCareObject(item))
+            && (item.status !== "archived" || item.id === selectedOrganizationId)) : [];
+          const optionNameCounts = new Map();
+          for (const item of choices) {
+            const name = normalizeOrganizationName(item.name);
+            optionNameCounts.set(name, (optionNameCounts.get(name) || 0) + 1);
+          }
+          const legacySelection = Boolean(organizationLabel && !choices.some(item => item.id === selectedOrganizationId));
+          const contactOrganizationOptions = editing ? [
+            ...(legacySelection ? [`<option value="__existing" selected disabled>${escapeHtml(organizationLabel)} (bisherige Angabe)</option>`] : []),
+            `<option value="">Keine Organisation</option>`,
+            ...choices.map(item => {
+              const location = optionNameCounts.get(normalizeOrganizationName(item.name)) > 1 ? organizationLocation(item) : "";
+              return `<option value="${escapeHtml(item.id)}"${item.id === selectedOrganizationId ? " selected" : ""}>${escapeHtml([item.name, location].filter(Boolean).join(", "))}</option>`;
+            })
+          ].join("") : "";
+          const readOrganization = detailLineHtml(
+            "Organisation",
+            linkedOrganization
+              ? `<button class="organization-contact-link" type="button" ${expertScope ? "data-open-linked-expert-organization" : "data-open-linked-organization"}="${escapeHtml(linkedOrganization.id)}">${escapeHtml(linkedOrganization.name)}</button>`
+              : escapeHtml(organizationLabel || "Nicht hinterlegt"),
+            { empty: !organizationLabel && !linkedOrganization }
+          );
+          return `
+            ${row("Name", "name", contact.name, contact.displayName)}
+            ${editing ? detailEditField("Organisation", "organizationId", linkedOrganization?.id, select(contactOrganizationOptions)) : readOrganization}
+            ${row(expertScope ? "Gruppe" : "Sektor", "category", contact.category, null, select(buildContextCategorySelectOptions(contact.category, expertScope ? "expert" : "care")))}
+            ${row(expertScope ? "Fachbereich / Fokus" : "Fachrichtung", "specialty", contact.specialty, specialtyText, select(expertScope ? buildExpertFocusSelectOptions(contact.specialty) : buildSpecialtySelectOptions(contact.specialty)))}
+            ${row("Rolle", "contactRole", contact.contactRole, roleText)}
+            ${expertScope ? "" : editing
+              ? detailEditField("Priorität", "priority", contact.priority, select(buildPrioritySelectOptions(priorityDisplayLabel(contact.priority))))
+              : detailLine("Priorität", contact.priority && priorityDisplayLabel(contact.priority))}
+            ${honorificTitle ? detailLine("Titel", honorificTitle) : ""}
+            ${expertScope ? detailLine("Quelle", sourceText) : ""}
+            ${expertScope ? detailLine("Versorgung", `${linkedCareContacts.length} ${linkedCareContacts.length === 1 ? "Verknüpfung" : "Verknüpfungen"}`) : ""}
+            ${detailLine("Aktualisiert", formatDateLabel(contact.updatedAt || contact.createdAt))}
+          `;
+        };
+
         targetPanel.innerHTML = `
           <div class="detail-toolbar">
             ${isProfilePage ? personProfileBackButtonMarkup() : `<div class="detail-counter">${currentIndex + 1} von ${currentItems.length} Kontakten</div>`}
             <div class="detail-toolbar-actions">
               ${expertScope ? "" : favoriteContactButtonMarkup(contact, { variant: "detail" })}
               ${isPreview ? `<button class="action-button action-button--primary" type="button" id="detail-open-profile">Profil öffnen</button>` : ""}
-              ${
-                editingDetail
-                  ? `
-                    <button class="action-button" type="button" id="detail-cancel-edit">Abbrechen</button>
-                    <button class="action-button action-button--primary detail-profile-edit" type="button" id="detail-save-edit">Änderungen speichern</button>
-                  `
-                  : ""
-              }
               ${isProfilePage ? "" : `<button class="detail-close" type="button" id="detail-close" aria-label="Details schlie&szlig;en">&times;</button>`}
             </div>
           </div>
@@ -41863,11 +43538,7 @@
                     ${canEditContacts() && contact.profileAccess !== "ehc_restricted" && !expertScope ? `<button class="action-button contact-profile-image__edit" type="button" id="detail-image-edit" aria-label="Kontaktbild ändern" title="Kontaktbild ändern">✎</button>` : ""}
                   </div>
                   <div class="detail-profile-copy">
-                    ${
-                      editingOverview
-                        ? `<input class="detail-edit-input detail-edit-input--title" data-detail-field="name" value="${escapeHtml(contact.name)}" aria-label="Name" />`
-                      : `<h3>${escapeHtml(contact.displayName)}</h3>`
-                    }
+                    <h3>${escapeHtml(contact.displayName)}</h3>
                     ${honorificTitle ? `<div class="detail-profile-subline">${escapeHtml(honorificTitle)}</div>` : ""}
                     <div class="detail-profile-role">${escapeHtml(organizationLabel || "Organisation nicht dokumentiert")}</div>
                     ${roleText && !expertScope ? `<div class="detail-profile-subline">${escapeHtml(roleText)}</div>` : ""}
@@ -41892,68 +43563,24 @@
               </div>
 
               <section ${panelAttrs("overview")} id="detail-overview">
-                ${sectionTitleMarkup("Stammdaten", "overview", editingDetail, { editable: editableDetail })}
-                <div class="detail-line-list">
-                  ${
-                    editingOverview
-                      ? renderDetailEditGrid(contact, locationText, { scope: expertScope ? "expert" : "care" })
-                      : `
-                        ${detailLineHtml(
-                          "Organisation",
-                          linkedOrganization
-                            ? `<button class="organization-contact-link" type="button" ${expertScope ? "data-open-linked-expert-organization" : "data-open-linked-organization"}="${escapeHtml(linkedOrganization.id)}">${escapeHtml(linkedOrganization.name)}</button>`
-                            : escapeHtml(organizationLabel || "Keine Organisation hinterlegt") + (editableDetail ? ` <button class="detail-inline-action" type="button" id="detail-assign-organization">Organisation zuordnen</button>` : ""),
-                          { empty: !organizationLabel && !linkedOrganization }
-                        )}
-                        ${detailLine(expertScope ? "Gruppe" : "Sektor", contact.category)}
-                        ${detailLine(expertScope ? "Fachbereich / Fokus" : "Fachrichtung", specialtyText, { emptyLabel: expertScope ? "Nicht hinterlegt" : "Bitte wählen" })}
-                        ${detailLine("Rolle", roleText)}
-                        ${expertScope ? "" : detailLineHtml("Priorität", detailHeaderPriorityControl(contact), { empty: !contact.priority })}
-                      `
-                  }
+                ${sectionTitleMarkup("Stammdaten", "overview", { editable: editableDetail })}
+                <div class="contact-master-layout">
+                  ${profileMasterLayout(basicRows(false), contact, { expert: expertScope })}
                 </div>
-                ${editingDetail ? "" : `
-                  <details class="detail-more">
-                    <summary>Weitere Angaben</summary>
-                    <div class="detail-more__content">
-                      <div class="detail-line-list">
-                        ${expertScope || !linkedOrganization?.primarySystems?.length ? "" : detailLine("Primärsysteme der Organisation", linkedOrganization.primarySystems.map(primarySystemDisplayLabel).join("; "))}
-                        ${detailLine("Ort", locationText)}
-                        ${detailLine("Bundesland", contact.state || stateLabel(contact))}
-                        ${honorificTitle ? detailLine("Titel", honorificTitle) : ""}
-                        ${expertScope ? detailLine("Quelle", sourceText, { emptyLabel: "Nicht hinterlegt" }) : ""}
-                        ${expertScope ? detailLine("Versorgung", `${linkedCareContacts.length} ${linkedCareContacts.length === 1 ? "Verknüpfung" : "Verknüpfungen"}`) : ""}
-                        ${detailLine("Aktualisiert", formatDateLabel(contact.updatedAt || contact.createdAt))}
-                      </div>
-                      <article class="detail-info-card detail-info-card--map detail-info-card--span-full">
-                        ${buildDetailMiniMap(contact, locationText)}
-                      </article>
-                    </div>
-                  </details>
-                `}
-                ${editingDetail || expertScope ? "" : contactExpertContextMarkup(contact)}
-                ${editingDetail || expertScope ? "" : renderParticipationProfileSummary(contact, hospitationsForContact(contact.id))}
+                ${expertScope ? "" : renderParticipationProfileSummary(contact, hospitationsForContact(contact.id))}
+                ${expertScope ? "" : contactExpertContextMarkup(contact)}
+
               </section>
 
               <section ${panelAttrs("contact")} id="detail-contactways">
-                ${sectionTitleMarkup("Kontakt", "contactways", editingDetail, { editable: editableDetail, locked: !expertScope && contactChannelsRestricted(contact) })}
+                ${sectionTitleMarkup("Kontakt", "contactways", { editable: editableDetail, locked: !expertScope && contactChannelsRestricted(contact) })}
                 <div class="detail-line-list">
-                  ${
-                    editingContactways
-                      ? renderContactwaysEditGrid(contact)
-                      : `
-                        ${!expertScope && contactChannelsRestricted(contact)
-                          ? `${detailLineHtml("E-Mail", contactChannelRestrictedMarkup())}${detailLineHtml("Telefon", contactChannelRestrictedMarkup())}`
-                          : `${detailContactLine("E-Mail", accessibleContactEmail(contact), accessibleContactEmail(contact) ? `mailto:${accessibleContactEmail(contact)}` : "")}${detailContactLine("Telefon", accessibleContactPhone(contact), accessibleContactPhone(contact) ? `tel:${accessibleContactPhone(contact)}` : "")}`}
-                        ${detailContactLine("LinkedIn", linkedinUrl ? "Profil öffnen" : "", linkedinUrl)}
-                        ${detailContactLine("Website", websiteText, websiteHref)}
-                      `
-                  }
+                  ${renderContactWays(contact, { linkedinUrl, websiteText, websiteHref })}
                 </div>
               </section>
 
               <section ${panelAttrs("themes")} id="detail-themes">
-                <h4 class="detail-section-title">Themen${themeTags.length ? ` (${themeTags.length})` : ""}</h4>
+                <h4 class="detail-section-title">Themen</h4>
                 <div class="detail-line-list">
                   ${editableDetail
                     ? renderDetailThemeEditor(themeTags, { scope: expertScope ? "expert" : "care" })
@@ -42001,7 +43628,7 @@
               }
 
               <section ${panelAttrs("notes")} id="detail-notes">
-                <h4 class="detail-section-title">Notizen</h4>
+                <h4 class="detail-section-title profile-note-heading">${activityCategoryIcon("note")}Notizen</h4>
                 ${renderContactNotesThread(contact, { scope: expertScope ? "expert" : "care" })}
               </section>
 
@@ -42013,8 +43640,7 @@
                       <div class="detail-info-card history-card">
                         <div class="history-head">
                           <div>
-                            <h4>Verlauf</h4>
-                            <p>Änderungen und Importereignisse.</p>
+                            <h4 class="detail-section-title">Aktivitäten</h4>
                           </div>
                         </div>
                         <div class="history-filters" id="history-filters">${renderHistoryFilters(contact.id, [])}</div>
@@ -42026,30 +43652,20 @@
                 }
               </section>
 
-              ${
-                expertScope
-                  ? ""
-                  : `
-                    <div class="detail-bottom-actions">
-                      ${
-                        admin && contact.status === "archived"
-                          ? `<button class="action-button action-button--primary" type="button" id="detail-restore">Kontakt wiederherstellen</button>`
-                          : admin
-                            ? `
-                              <details class="detail-overflow-actions">
-                                <summary class="action-button">Weitere Aktionen</summary>
-                                <div class="detail-overflow-actions__menu">
-                                  <button class="action-button action-button--danger" type="button" id="detail-delete">Kontakt archivieren</button>
-                                </div>
-                              </details>
-                            `
-                            : ""
-                      }
-                    </div>
-                  `
-              }
             </div>
           </div>
+          ${admin && !expertScope ? `
+            <footer class="detail-bottom-actions contact-panel-footer">
+              ${contact.status === "archived"
+                ? `<button class="action-button" type="button" id="detail-restore">Kontakt wiederherstellen</button>`
+                : `<details class="detail-overflow-actions">
+                    <summary class="action-button">Weitere Aktionen</summary>
+                    <div class="detail-overflow-actions__menu">
+                      <button class="action-button action-button--danger" type="button" id="detail-delete">Kontakt archivieren</button>
+                    </div>
+                  </details>`}
+            </footer>
+          ` : ""}
         `;
 
         if (!isProfilePage) {
@@ -42061,12 +43677,18 @@
         refreshCustomSelects(targetPanel);
         if (!expertScope) loadContactHistory(contact.id, targetPanel);
         window.requestAnimationFrame(() => {
-          targetPanel.querySelector('.detail-tabs [role="tab"].is-active')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+          const tab = targetPanel.querySelector('.detail-tabs [role="tab"].is-active');
+          if (!tab) return;
+          const strip = tab.parentElement;
+          const bounds = strip.getBoundingClientRect();
+          const active = tab.getBoundingClientRect();
+          if (active.left < bounds.left) strip.scrollLeft += active.left - bounds.left;
+          else if (active.right > bounds.right) strip.scrollLeft += active.right - bounds.right;
         });
 
         targetPanel.querySelector("#detail-close")?.addEventListener("click", closeDetail);
         if (isProfilePage) bindPersonProfileBack(targetPanel);
-        if (!expertScope) bindHospitationProfileActions(targetPanel, { kind: "contact", id: contact.id });
+        if (!expertScope) bindHospitationProfileActions(targetPanel, { kind: "contact", id: contact.id }, rerenderDetail);
         if (!expertScope) bindFormatProfileActions(targetPanel, contact, rerenderDetail);
         targetPanel.querySelectorAll("[data-participation-summary-target]").forEach((button) => {
           button.addEventListener("click", () => {
@@ -42088,24 +43710,73 @@
         targetPanel.querySelector("#detail-open-profile")?.addEventListener("click", () => {
           openPersonProfile(expertScope ? "expert" : "contact", contact.id, { returnTo: profileReturnTo });
         });
-        targetPanel.querySelectorAll("[data-detail-edit-section]").forEach((button) => {
-          button.addEventListener("click", () => {
-            detailEditMode = true;
-            detailOwnerPickerOpen = false;
-            detailActiveTab = button.dataset.detailEditSection === "contactways" ? "contact" : button.dataset.detailEditSection || detailActiveTab;
-            const focusTarget = button.dataset.detailEditFocus || "";
-            rerenderDetail();
-            window.setTimeout(() => {
-              targetPanel.querySelector(`#detail-${button.dataset.detailEditSection}`)?.scrollIntoView({ block: "start" });
-              if (focusTarget === "owner") targetPanel.querySelector("[data-detail-owner-picker] input")?.focus();
-            }, 0);
+        const startSectionEditor = (button, focus = true) => {
+          const section = button.closest("[data-detail-panel]");
+          if (!section || section.querySelector("[data-inline-editor]")) return;
+          const overview = button.dataset.detailEditSection === "overview";
+          const readRows = section.querySelector(overview ? ".contact-master-layout" : ".detail-line-list");
+          const editor = document.createElement("div");
+          editor.className = overview ? "contact-master-layout contact-inline-fields" : "detail-line-list contact-inline-fields";
+          editor.dataset.inlineEditor = "";
+          editor.dataset.contactId = contact.id;
+          editor.innerHTML = overview ? profileMasterLayout(basicRows(true), contact, { editing: true, expert: expertScope }) : renderContactwaysEditGrid(contact);
+          const actions = document.createElement("div");
+          actions.className = "contact-inline-actions";
+          actions.innerHTML = `
+            <button class="action-button" type="button" id="detail-cancel-edit">Abbrechen</button>
+            <button class="action-button action-button--primary" type="button" id="detail-save-edit">Änderungen speichern</button>`;
+          const tabs = targetPanel.querySelectorAll('.detail-tabs [role="tab"]:not(.is-active)');
+          const headerControls = targetPanel.querySelectorAll("[data-detail-owner-edit], #detail-image-edit");
+          const otherActions = targetPanel.querySelectorAll("[data-participation-summary-target]:not(:disabled), [data-open-cross-expert-contact]:not(:disabled)");
+          const lock = (locked) => {
+            for (const tab of tabs) {
+              tab.disabled = locked;
+              tab.setAttribute("aria-disabled", String(locked));
+            }
+            for (const control of [...headerControls, ...otherActions]) control.disabled = locked;
+          };
+          const cancel = () => {
+            closeAllCustomSelects();
+            editor.remove();
+            actions.remove();
+            readRows.hidden = false;
+            button.hidden = false;
+            detailEditMode = false;
+            lock(false);
+            button.focus({ preventScroll: true });
+          };
+          detailEditMode = true;
+          detailOwnerPickerOpen = false;
+          const ownerPicker = targetPanel.querySelector("[data-detail-owner-picker]");
+          if (ownerPicker) ownerPicker.hidden = true;
+          targetPanel.querySelector("[data-detail-owner-edit]")?.setAttribute("aria-expanded", "false");
+          button.hidden = true;
+          button.after(actions);
+          readRows.hidden = true;
+          readRows.after(editor);
+          editor.querySelectorAll("[data-detail-field]").forEach(field => { field.dataset.initialValue = field.value; });
+          refreshCustomSelects(editor);
+          lock(true);
+          actions.querySelector("#detail-cancel-edit").addEventListener("click", cancel);
+          actions.querySelector("#detail-save-edit").addEventListener("click", async () => {
+            if (![...editor.querySelectorAll("[data-detail-field]")].some(field => field.value !== field.dataset.initialValue)) {
+              cancel();
+              return;
+            }
+            for (const control of actions.children) control.disabled = true;
+            try {
+              await saveDetailInline(contact);
+              if (!detailEditMode) targetPanel.querySelector(`[data-detail-edit-section="${button.dataset.detailEditSection}"]`)?.focus({ preventScroll: true });
+            } finally {
+              for (const control of actions.children) control.disabled = false;
+            }
           });
+          if (focus) editor.querySelector("input, .custom-select-trigger")?.focus({ preventScroll: true });
+        };
+        targetPanel.querySelectorAll("[data-detail-edit-section]").forEach((button) => {
+          button.addEventListener("click", () => startSectionEditor(button));
+          if (editingDetail && button.closest("[data-detail-panel]")?.dataset.detailPanel === activeTab) startSectionEditor(button, false);
         });
-        targetPanel.querySelector("#detail-cancel-edit")?.addEventListener("click", () => {
-          detailEditMode = false;
-          rerenderDetail();
-        });
-        targetPanel.querySelector("#detail-save-edit")?.addEventListener("click", () => saveDetailInline(contact));
         const detailOwnerPicker = targetPanel.querySelector(".detail-contact-owner-meta [data-detail-owner-picker]");
         const detailOwnerEditButton = targetPanel.querySelector("[data-detail-owner-edit]");
         bindOwnerMultiPickerSearch(detailOwnerPicker);
@@ -42136,21 +43807,11 @@
             await updateContactField(contact.id, field, select.value);
           });
         });
-        targetPanel.querySelectorAll("[data-detail-owner-picker]").forEach((picker) => {
-          bindOwnerMultiPickerSearch(picker);
-          picker.querySelectorAll('input[type="checkbox"]').forEach((input) => {
-            input.addEventListener("change", async () => {
-              const detailOwnerInput = picker.closest(".detail-edit-owner")?.querySelector("[data-detail-field='owner']");
-              if (detailOwnerInput) {
-                setOwnerInputValue(detailOwnerInput, selectedOwnerIdsFromPicker(picker));
-                return;
-              }
-              if (detailOwnerStatus) {
-                detailOwnerStatus.textContent = "Ungespeicherte Auswahl";
-                detailOwnerStatus.classList.remove("is-error");
-              }
-            });
-          });
+        detailOwnerPicker?.addEventListener("change", () => {
+          if (detailOwnerStatus) {
+            detailOwnerStatus.textContent = "Ungespeicherte Auswahl";
+            detailOwnerStatus.classList.remove("is-error");
+          }
         });
         detailOwnerCancel?.addEventListener("click", () => closeDetailOwnerPicker({ restore: true }));
         detailOwnerSave?.addEventListener("click", async () => {
@@ -42298,7 +43959,6 @@
           openOrganizationProfile("expert", event.currentTarget.dataset.openLinkedExpertOrganization, { returnTo: "experts" });
         });
         bindExpertEntityLinkControls(() => rerenderDetail(), targetPanel);
-        targetPanel.querySelector("#detail-assign-organization")?.addEventListener("click", () => assignOrganizationToContact(contact));
         bindDetailTabNavigation(targetPanel, (tab) => {
           detailActiveTab = tab;
           if (tab !== "formats") detailFormatLinkOpen = false;
@@ -42318,6 +43978,7 @@
       }
 
       function closeDetail(options = {}) {
+        activeContactNoteTargetId = "";
         const closingPoliticsProfile = detailPanel.dataset.detailKind === "politics";
         const returnToMapPreview = detailProfileReturnTo === "map" && detailDrawer.classList.contains("is-open");
         const politicsReturnFocus = closingPoliticsProfile ? politicsProfileReturnFocus : null;
@@ -42428,6 +44089,7 @@
         const derivedPrefix = isExpertEditor ? "expert-derived-org-" : isPatientEditor ? "patient-derived-org-" : "derived-org-";
         pendingEditorOrganizationId = organizationDefaults?.id && !organizationDefaults.id.startsWith(derivedPrefix) ? organizationDefaults.id : "";
         editorMode = contact ? "edit" : "create";
+        editorDrawer.dataset.editorMode = editorMode;
         editingId = contact?.id || null;
         const splitLocation = splitLocationLabel(contact?.location || "");
         editorForm.dataset.submitAction = "save";
@@ -42480,7 +44142,10 @@
         editorForm.elements.state.value = contact?.state || organizationDefaults?.state || "";
         editorForm.elements.street.value = contact?.street || "";
         const contactNoteIsThread = isContactNotesThread(contact?.note);
-        editorForm.elements.note.disabled = contactNoteIsThread;
+        const showLegacyNoteEditor = isExpertEditor || isPatientEditor;
+        editorForm.elements.note.closest(".editor-field").hidden = !showLegacyNoteEditor;
+        editorForm.querySelector("#editor-section-topics").textContent = showLegacyNoteEditor ? "Themen und Notiz ergänzen" : "Themen ergänzen";
+        editorForm.elements.note.disabled = !showLegacyNoteEditor || contactNoteIsThread;
         editorForm.elements.note.value = contactNoteIsThread ? "" : contact?.note || "";
         editorForm.elements.note.placeholder = contactNoteIsThread
           ? "Notizen werden im Reiter Notizen als Verlauf gepflegt."
@@ -42691,7 +44356,7 @@
           showPermissionDenied("Du hast Leserechte. Owner können nur von Editor- oder Admin-Nutzern geändert werden.");
           return;
         }
-        const normalizedOwner = String(bulkOwnerSelect?.value || "").trim();
+        const normalizedOwner = String(bulkOwnerOptions.querySelector("input:checked")?.value || "").trim();
         if (!normalizedOwner) {
           window.alert("Bitte zuerst einen Owner auswählen.");
           return;
@@ -42882,6 +44547,7 @@
           syncQuestionnaireCompassSelectors();
           syncQuestionnaireReflectionAuthor();
         }
+        if (isStakeholderOverviewView) renderStakeholderDirectory();
         if (isHospitationOverviewView) renderHospitationOverview();
         if (isFrameworkView) syncHospitationFrameworkMetrics();
         const items = isHomeView || isOnboardingView || isCompassOverviewView
@@ -42997,7 +44663,7 @@
                   : controlsStack;
         if (filterToolbarTarget && filterToolbar && filterToolbar.parentElement !== filterToolbarTarget) {
           if (filterToolbarTarget === contactCommandRow) contactCommandActions?.after(filterToolbar);
-          else if (filterToolbarTarget === formatsTableToolbar) formatsTableToolbar.querySelector(".format-status-legend")?.before(filterToolbar);
+          else if (filterToolbarTarget === formatsTableToolbar) formatsTableToolbar.querySelector(".format-filter-tools")?.before(filterToolbar);
           else filterToolbarTarget.append(filterToolbar);
         }
         if (hospitationHeaderSearchSlot) hospitationHeaderSearchSlot.hidden = true;
@@ -43007,7 +44673,7 @@
           hospitationHeaderSearchToggle.setAttribute("aria-expanded", "false");
         }
         syncSearchClearButton();
-        if (controlsRoot) controlsRoot.hidden = isHomeView || isOnboardingView || isCompassOverviewView || activeView === "analytics" || activeView === "quality" || activeView === "profile" || isNotificationsView || isProfileRecordView || isFrameworkView || isQuestionnaireView || (isHospitationsView && !isHospitationHeaderSearchVisible) || (isPoliticsView && politicsDataState !== "ready") || (isPressView && pressDataState !== "ready");
+        if (controlsRoot) controlsRoot.hidden = isHomeView || (isFormatsView && Boolean(formatPageId)) || isOnboardingView || isCompassOverviewView || activeView === "analytics" || activeView === "quality" || activeView === "profile" || isNotificationsView || isProfileRecordView || isFrameworkView || isQuestionnaireView || (isHospitationsView && !isHospitationHeaderSearchVisible) || (isPoliticsView && politicsDataState !== "ready") || (isPressView && pressDataState !== "ready");
         newContactButton.hidden = !isContactsView;
         newOrganizationButton.hidden = !isOrganizationsView;
         if (contactMatchingWorklistButton) contactMatchingWorklistButton.hidden = !isContactsView;
@@ -43037,7 +44703,7 @@
         if (newExpertOrganizationButton) newExpertOrganizationButton.hidden = !isExpertsView || !isExpertOrganizationsMode;
         if (newPatientContactButton) newPatientContactButton.hidden = !isPatientsView || !isPatientPeopleMode;
         if (newPatientOrganizationButton) newPatientOrganizationButton.hidden = !isPatientsView || !isPatientOrganizationsMode;
-        if (newFormatButton) newFormatButton.hidden = !isFormatsView || !canEditContacts();
+        if (newFormatButton) newFormatButton.hidden = !isFormatsView || Boolean(formatPageId) || formatSection !== "list" || !canEditContacts();
         if (newHospitationRequestButton) newHospitationRequestButton.hidden = !isHospitationsView || !canEditContacts();
         if (hospitationOverviewPlanButton) hospitationOverviewPlanButton.hidden = !isHospitationOverviewView || hospitationDataState !== "ready" || !canEditContacts();
         archiveViewButton.hidden = !isContactsView;
@@ -43116,7 +44782,6 @@
         syncMapFrame(mapContacts());
         renderProfileOwnerSummary();
         if (activeView === "profile" && activeProfileTab === "team") renderTeamView();
-        renderAboutApp();
         renderNotificationCounts();
 
         if (!isOrganizationsView && !isPoliticsView && !isPressView && !isFormatsView && !isHospitationsView && !isFrameworkView && !isQuestionnaireView && !isExpertsView && !isProfileRecordView && activeId && !items.some((item) => item.id === activeId)) {
@@ -43167,7 +44832,7 @@
       function renderContactContentSearchResults() {
         if (!contactContentSearchResultsNode) return;
         const query = String(searchInput?.value || "").trim();
-        const visible = activeView === "contacts" && query.length >= 2;
+        const visible = activeView === "contacts" && query.length >= 2 && !detailDrawer.classList.contains("is-open");
         contactContentSearchResultsNode.hidden = !visible;
         if (!visible) return;
         if (contactContentSearchState === "loading") {
@@ -43334,12 +44999,6 @@
           updateView();
         });
       });
-      activitiesList?.addEventListener("click", (event) => {
-        const target = event.target instanceof Element ? event.target : null;
-        const button = target?.closest("[data-activity-details-toggle]");
-        if (!button || !activitiesList.contains(button)) return;
-        toggleActivityDetails(button);
-      });
       notificationsFilterSelect?.addEventListener("change", () => {
         expandedNotificationId = "";
         activeNotificationFilter = notificationsFilterSelect.value || "unread";
@@ -43355,14 +45014,24 @@
       });
       notificationPopoverAll?.addEventListener("click", openNotificationsTab);
       notificationPopoverClose?.addEventListener("click", () => closeNotificationPopover({ restoreFocus: true }));
-      document.querySelectorAll("[data-format-status-filter]").forEach((button) => {
-        button.addEventListener("click", () => {
-          const nextStatus = button.dataset.formatStatusFilter || "";
-          formatStatusFilter = formatStatusFilter === nextStatus ? "" : nextStatus;
-          activeFormatId = filteredFormats()[0]?.id || null;
-          formatDetailExpanded = false;
+      formatDetailPanel.addEventListener("click", followFormatPageLink);
+      document.getElementById("sidebar-format-favorites").addEventListener("click", followFormatPageLink);
+      formatsTableToolbar?.addEventListener("click", event => {
+        const mode = event.target.closest("[data-format-list-mode]");
+        if (mode) {
+          favoriteFormatsOnly = mode.dataset.formatListMode === "favorites";
           renderFormatsView();
-        });
+          return;
+        }
+        const bulk = event.target.closest("[data-format-bulk-action]");
+        if (!bulk) return;
+        if (bulk.dataset.formatBulkAction === "clear") {
+          selectedFormatIds.clear();
+          syncFormatSelection(filteredFormats());
+          formatDetailPanel.querySelector("[data-format-select-all]")?.focus({ preventScroll: true });
+        } else {
+          void saveFormatFavorites([...selectedFormatIds], bulk.dataset.formatBulkAction === "add", bulk);
+        }
       });
       formatContactFilterClear?.addEventListener("click", () => {
         formatContactFilterId = "";
@@ -43410,7 +45079,30 @@
         }
         downloadContextualSelectionCsv();
       });
-      bulkAssignOwnerButton?.addEventListener("click", assignOwnerToSelectedContacts);
+      bulkOwnerAction.addEventListener("toggle", () => {
+        if (bulkOwnerAction.open) renderBulkOwnerOptions();
+      });
+      bulkOwnerAction.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && bulkOwnerAction.open) {
+          event.stopPropagation();
+          bulkOwnerAction.open = false;
+          bulkOwnerAction.querySelector("summary").focus({ preventScroll: true });
+        }
+      });
+      document.addEventListener("click", (event) => {
+        if (bulkOwnerAction.open && !bulkOwnerAction.contains(event.target)) bulkOwnerAction.open = false;
+      });
+      bulkOwnerOptions.addEventListener("change", () => {
+        bulkAssignOwnerButton.disabled = !bulkOwnerOptions.querySelector("input:checked");
+      });
+      bulkAssignOwnerButton.addEventListener("click", async () => {
+        bulkAssignOwnerButton.disabled = true;
+        try {
+          await assignOwnerToSelectedContacts();
+        } finally {
+          bulkAssignOwnerButton.disabled = !bulkOwnerOptions.querySelector("input:checked");
+        }
+      });
       bulkArchiveButton?.addEventListener("click", archiveSelectedContacts);
       columnsButton?.addEventListener("click", (event) => {
         event.stopPropagation();
@@ -43506,6 +45198,7 @@
         }
       });
       bindDirectoryFilterPanels();
+      bindFormatDirectoryTools();
       mapViewFrame.addEventListener("load", () => {
         if (moduleEntryLoader) {
           const frameDocument = mapViewFrame.contentDocument;
@@ -43664,7 +45357,8 @@
       });
       routeLinks.forEach((link) => {
         const routeToken = link.dataset.routeLink || "home";
-        const opensSidebarForOrientation = link.matches(".home-destination-link[data-home-module]");
+        const chapterLink = link.matches("#view-home .chapter-link");
+        const moduleEntryLink = chapterLink || link.matches(".home-destination-link[data-home-module]");
         if (APP_ROUTES?.urlForRouteToken) {
           link.setAttribute("href", APP_ROUTES.urlForRouteToken(routeToken, { search: window.location.search }));
         }
@@ -43682,11 +45376,19 @@
           }
           event.preventDefault();
           const targetView = routeViewFromToken(routeToken) || "home";
-          closeMobileSidebar();
-          setActiveView(targetView, opensSidebarForOrientation ? link : null);
+          const changed = setActiveView(targetView, moduleEntryLink ? link : null);
+          if (changed && moduleEntryLink && (chapterLink || window.history.state?.atlasChapterRoute)) {
+            window.history.replaceState({ ...window.history.state, atlasChapterRoute: chapterLink ? routeToken : null }, "");
+          }
           updateRouteHash(targetView === "stakeholderOverview" ? targetView : routeToken);
+          if (!changed) return;
+          closeMobileSidebar();
+          if (link.dataset.sidebarModule || link.dataset.quickModule) {
+            setSidebarModulePickerOpen(false);
+            mainContent?.focus({ preventScroll: true });
+          }
           updateView();
-          if (opensSidebarForOrientation) openSidebarForHomeDestination();
+          if (moduleEntryLink) openSidebarForHomeDestination();
         });
       });
       viewTabs.forEach((tab) => {
@@ -43727,6 +45429,10 @@
             return;
           }
           if (targetView === "patients") activatePatientMode("people");
+          if (targetView === "formats") {
+            formatPageId = "";
+            selectFormatSection("list");
+          }
           setActiveView(targetView);
           updateRouteHash(targetView);
           updateView();
@@ -43741,6 +45447,7 @@
           setActiveView(nextAnalyticsMode);
           updateRouteHash(nextAnalyticsMode);
           updateView();
+          button.focus({ preventScroll: true });
         });
       });
       expertModeButtons.forEach((button) => {
@@ -43793,10 +45500,8 @@
         handleRovingTabKeydown(event, stakeholderTypeActions.querySelectorAll('[role="tab"]'));
       });
       const initialSidebarRouteView = routeViewFromLocation() || "home";
-      syncSidebarCollapseButtonPlacement();
-      sidebarLayoutMediaQuery.addEventListener?.("change", () => {
+      sidebarLayoutMediaQuery.addEventListener("change", () => {
         closeDemoProfileSwitcher();
-        syncSidebarCollapseButtonPlacement();
       });
       if (appShell) appShell.dataset.activeView = initialSidebarRouteView;
       const transientInitialHomeSidebarCollapse = !IS_PUBLIC_DEMO_PROFILE && !isMobileLayout() && initialSidebarRouteView === "home";
@@ -43810,6 +45515,27 @@
         setSidebarCollapsed(false, { persist: false });
         setMobileSidebarExpanded(false);
       }
+      sidebarModulesToggle.addEventListener("click", () => {
+        setSidebarModulePickerOpen(true, { opener: sidebarModulesToggle });
+      });
+      if (!isHospitationWorkspace) {
+        sidebarBrandButton.addEventListener("click", () => {
+          if (activeView !== "map") {
+            const navigated = setActiveView("map");
+            updateRouteHash(activeView);
+            if (!navigated || activeView !== "map") return;
+            updateView();
+          }
+          if (isMobileLayout()) setMobileSidebarExpanded(true);
+          setSidebarModulePickerOpen(true, { opener: sidebarBrandButton });
+        });
+      }
+      sidebarThemeOptions.addEventListener("change", (event) => {
+        setSidebarTheme(event.target.value, true);
+      });
+      sidebarThemeToggle.addEventListener("click", () => {
+        setSidebarTheme(appSidebar.dataset.sidebarTheme === "blau" ? "hell" : "blau", true);
+      });
       sidebarSectionToggles.forEach((toggle) => {
         toggle.addEventListener("click", () => {
           const group = toggle.dataset.sidebarSectionToggle || "";
@@ -43850,14 +45576,14 @@
         syncStakeholderOrganizationSubnavToggle();
       });
       sidebarResizeHandle?.addEventListener("pointerdown", (event) => {
-        if (event.button !== 0 || isMobileLayout()) return;
+        if (event.button !== 0 || !event.isPrimary || sidebarResizeHandle.hidden) return;
         event.preventDefault();
         sidebarResizeHandle.focus({ preventScroll: true });
         sidebarResizeSession = {
           pointerId: event.pointerId,
           initialX: event.clientX,
           initialWidth: preferredSidebarWidth(),
-          wasCollapsed: appShell?.classList.contains("is-sidebar-collapsed"),
+          mobile: isMobileLayout(),
           moved: false
         };
         sidebarResizeHandle.setPointerCapture(event.pointerId);
@@ -43866,37 +45592,44 @@
         const session = sidebarResizeSession;
         if (!session || event.pointerId !== session.pointerId) return;
         const delta = event.clientX - session.initialX;
-        if (!session.moved && Math.abs(delta) < 6) return;
-        if (!session.moved) {
-          session.moved = true;
-          setSidebarCollapsed(false, { persist: false });
-          appShell?.classList.add("is-sidebar-resizing");
-        }
-        setSidebarWidth(session.initialWidth + delta, { persist: false });
+        if (!session.moved && Math.abs(delta) < 2) return;
+        session.moved = true;
+        appShell.classList.add("is-sidebar-resizing");
+        setSidebarWidth(session.initialWidth + delta, { mobile: session.mobile, persist: false });
       });
       sidebarResizeHandle?.addEventListener("pointerup", (event) => {
         if (event.pointerId === sidebarResizeSession?.pointerId) finishSidebarResize();
       });
       sidebarResizeHandle?.addEventListener("pointercancel", () => finishSidebarResize({ cancel: true }));
       sidebarResizeHandle?.addEventListener("lostpointercapture", () => finishSidebarResize({ cancel: true }));
-      sidebarResizeHandle?.addEventListener("click", (event) => {
-        if (event.detail === 0 && !isMobileLayout()) setSidebarCollapsed(!appShell?.classList.contains("is-sidebar-collapsed"));
-      });
       sidebarResizeHandle?.addEventListener("keydown", (event) => {
-        if (isMobileLayout()) return;
-        if (["Enter", " "].includes(event.key)) {
-          event.preventDefault();
-          setSidebarCollapsed(!appShell?.classList.contains("is-sidebar-collapsed"));
-          return;
-        }
         const width = preferredSidebarWidth();
-        const next = { ArrowLeft: width - 16, ArrowRight: width + 16, Home: sidebarWidthLimits.min, End: sidebarWidthLimits.max }[event.key];
+        const { min, max } = sidebarWidthRange(isMobileLayout());
+        const next = { ArrowLeft: width - 16, ArrowRight: width + 16, Home: min, End: max }[event.key];
         if (next === undefined) return;
         event.preventDefault();
-        setSidebarCollapsed(false);
         setSidebarWidth(next);
         scheduleProductTourLayout();
         positionNotificationPopover();
+      });
+      let drawerSwipeStart = null;
+      appSidebar?.addEventListener("touchstart", (event) => {
+        const insideDrawer = appShell.classList.contains("is-mobile-sidebar-expanded");
+        const onControl = event.target.closest("#sidebar-resize-handle, #notification-popover, [popover]");
+        const touch = event.touches[0];
+        drawerSwipeStart = insideDrawer && !onControl && event.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null;
+      }, { passive: true });
+      appSidebar?.addEventListener("touchcancel", () => { drawerSwipeStart = null; }, { passive: true });
+      appSidebar?.addEventListener("touchend", (event) => {
+        const start = drawerSwipeStart;
+        drawerSwipeStart = null;
+        if (!start || event.touches.length) return;
+        const touch = event.changedTouches[0];
+        const distance = start.x - touch.clientX;
+        if (distance < 60 || distance < Math.abs(start.y - touch.clientY) * 2) return;
+        if (event.cancelable) event.preventDefault();
+        closeMobileSidebar();
+        sidebarCollapseButton?.focus({ preventScroll: true });
       });
       sidebarCollapseButton?.addEventListener("click", () => {
         if (isMobileLayout()) {
@@ -43934,12 +45667,11 @@
       });
       bindRovingTablist(settingsTabButtons);
       bindRovingTablist(profileTabButtons);
-      sidebarAboutButton?.addEventListener("click", () => {
-        openAboutApp();
+      sidebarInfoToggle.addEventListener("click", () => openAboutApp("about", sidebarInfoToggle));
+      appInfoTabs.forEach((tab) => {
+        tab.addEventListener("click", () => selectAppInfoTab(tab.dataset.appInfoTab));
       });
-      sidebarChangelogButton?.addEventListener("click", () => openChangelog());
-      appChangelogClose?.addEventListener("click", () => closeChangelog());
-      appChangelogBackdrop?.addEventListener("click", () => closeChangelog());
+      bindRovingTablist(appInfoTabs);
       aboutAppClose?.addEventListener("click", () => closeAboutApp());
       aboutAppBackdrop?.addEventListener("click", () => closeAboutApp());
       if (!("name" in document.createElement("details"))) {
@@ -43967,6 +45699,34 @@
         accountMenu.hidden = !open;
         accountButton.setAttribute("aria-expanded", String(open));
       });
+      document.getElementById("contact-owner-menu-close").addEventListener("click", () => {
+        closeMenus();
+        viewSelectButton.focus({ preventScroll: true });
+      });
+      savedViewsButton.addEventListener("click", event => {
+        event.stopPropagation();
+        const open = savedViewsMenu.hidden;
+        closeMenus();
+        savedViewsMenu.hidden = !open;
+        savedViewsButton.setAttribute("aria-expanded", String(open));
+      });
+      savedViewsMenu.addEventListener("click", event => event.stopPropagation());
+      saveCurrentViewButton.addEventListener("click", () => openSavedViewEditor());
+      savedViewEditor.addEventListener("submit", submitSavedView);
+      document.getElementById("saved-view-cancel").addEventListener("click", () => {
+        const removeId = savedViewEditor.dataset.deleteId;
+        closeSavedViewEditor();
+        const trigger = removeId && savedViewsMenu.querySelector(`[data-remove-saved-view="${CSS.escape(removeId)}"]`);
+        (trigger || saveCurrentViewButton).focus();
+      });
+      savedViewsMenu.addEventListener("click", event => {
+        const button = event.target.closest("[data-remove-saved-view]");
+        if (button) openSavedViewEditor(savedViews.find(view => view.id === button.dataset.removeSavedView));
+      });
+      document.getElementById("contact-columns-close").addEventListener("click", () => {
+        closeMenus();
+        columnsButton.focus({ preventScroll: true });
+      });
       viewSelectButton?.addEventListener("click", (event) => {
         event.stopPropagation();
         const open = viewSelectMenu.hidden;
@@ -43990,14 +45750,19 @@
         closeMobileSidebar();
         openProfileTab("profile");
       });
-      sidebarTourButton?.addEventListener("click", async () => {
+      function startWorkspaceTour() {
+        const focusTarget = aboutApp.hidden ? document.activeElement : lastFocusOutsideModal;
+        const group = aboutApp.hidden ? productTourGroup(activeView) : selectedAppTourGroup();
+        closeAboutApp();
         if (profileDirty) {
-          closeMobileSidebar();
+          closeMobileSidebar({ preserveModulePicker: true });
           setProfileStatus("Bitte speichere oder verwirf deine Profiländerungen, bevor du die App-Tour startest.", true);
           return;
         }
-        await startProductTour("sidebar");
-      });
+        return startProductTour("sidebar", focusTarget, group);
+      }
+      appTourFilters.addEventListener("change", renderAppTourPreview);
+      sidebarTourButton?.addEventListener("click", startWorkspaceTour);
       accountProfileButton?.addEventListener("click", () => openProfileTab("profile"));
       profileCancel?.addEventListener("click", closeProfileModal);
       profileForm?.addEventListener("submit", saveProfileForm);
@@ -44091,6 +45856,28 @@
       });
       filterPanel.addEventListener("click", (event) => {
         event.stopPropagation();
+        const button = event.target.closest("[data-contact-filter-category]");
+        if (button) {
+          filterValueQuery.value = "";
+          showContactFilterCategory(button.dataset.contactFilterCategory);
+          const choices = filterPanel.querySelector(".is-current-filter .filter-choice-list");
+          if (choices) choices.scrollTop = 0;
+        }
+      });
+      filterValueQuery.addEventListener("input", filterContactChoices);
+      filterPanel.addEventListener("wheel", event => {
+        if (!isCareDirectory() || event.ctrlKey || !event.deltaY) return;
+        const list = event.target.closest(".is-current-filter, #contact-filter-categories");
+        if (!list || (event.deltaY < 0 ? list.scrollTop <= 0 : list.scrollHeight - list.clientHeight - list.scrollTop <= 1)) {
+          event.preventDefault();
+        }
+      }, { passive: false });
+      filterPanel.addEventListener("change", event => {
+        const field = event.target.closest("[data-draft-filter]");
+        if (!field) return;
+        syncFilterChoiceState(field);
+        pendingFilterDraft = { ...(pendingFilterDraft || filterDraftFromSelection()), [field.dataset.draftFilter]: selectedValuesFromField(field) };
+        if (isCareDirectory()) renderContactFilterCategories();
       });
       let filterChoiceTouchState = null;
       filterPanel.addEventListener(
@@ -44405,12 +46192,31 @@
           renderCareQueue(filteredContacts());
           return;
         }
+        const more = event.target.closest("[data-care-more]");
+        if (more) {
+          const item = careQueueItemByKey(more.dataset.careMore);
+          const list = more.closest(".care-queue-inline-list");
+          if (!item || !list) return;
+          const start = list.querySelectorAll(".care-queue-edit-row").length;
+          const next = item.contacts.slice(start, start + careQueueBatchSize);
+          more.insertAdjacentHTML("beforebegin", next.map(contact => careQueueInlineFieldMarkup(item, contact)).join(""));
+          more.insertAdjacentHTML("afterend", careQueueMoreButton(item.key, item.contacts.length - start - next.length));
+          more.remove();
+          list.querySelectorAll(".care-queue-edit-name")[start]?.focus({ preventScroll: true });
+          return;
+        }
         const saveButton = event.target.closest("[data-care-inline-save]");
         if (saveButton) {
           const row = saveButton.closest(".care-queue-edit-row");
           const fields = [...(row?.querySelectorAll("[data-care-inline-field]") || [])];
+          if (fields.some(field => !field.reportValidity())) return;
+          saveButton.disabled = true;
           for (const field of fields) {
-            await updateContactField(saveButton.dataset.careInlineSave, field.dataset.careInlineField, field.value, { silent: true });
+            const saved = await updateContactField(saveButton.dataset.careInlineSave, field.dataset.careInlineField, field.value, { silent: true });
+            if (!saved) {
+              saveButton.disabled = false;
+              return;
+            }
           }
           setStorageStatus("Kontakt aktualisiert");
           updateView();
@@ -44535,10 +46341,7 @@
         closeMenus();
         logout();
       });
-      accountTourButton?.addEventListener("click", () => {
-        closeMenus();
-        sidebarTourButton?.click();
-      });
+      accountTourButton?.addEventListener("click", startWorkspaceTour);
       accountQualityButton?.addEventListener("click", () => {
         closeMenus();
         setActiveView("quality");
@@ -44551,11 +46354,6 @@
         if (sidebarResizeSession) {
           event.preventDefault();
           finishSidebarResize({ cancel: true });
-          return;
-        }
-        if (appChangelog && !appChangelog.hidden) {
-          event.preventDefault();
-          closeChangelog();
           return;
         }
         if (aboutApp && !aboutApp.hidden) {
@@ -44839,7 +46637,7 @@
             linkedin: String(formData.get("linkedin") || "").trim(),
             city,
             state: String(formData.get("state") || "").trim(),
-            note: String(formData.get("note") || "").trim(),
+            note: editorForm.elements.note.disabled ? existingContact?.note || "" : String(formData.get("note") || "").trim(),
             themes: editorThemes,
             ...ownerPatchForValue(formData.get("owner")),
             sources: ["Manuell angelegt"],
@@ -44963,7 +46761,7 @@
           state: String(formData.get("state") || "").trim(),
           street: String(formData.get("street") || "").trim(),
           postalCode,
-          note: String(formData.get("note") || "").trim() || existingContact?.note || "",
+          note: existingContact?.note || "",
           nextStep: existingContact?.nextStep || "",
           image: existingContact?.imageStoragePath ? "" : existingExternalImage,
           imageSourceUrl: existingContact?.imageSourceUrl || "",
@@ -44994,6 +46792,7 @@
         const sanitized = sanitizeContact(entry, contacts.length);
         const contactForWrite = { ...sanitized };
         delete contactForWrite.contactChannelAccess;
+        delete contactForWrite.note;
         delete contactForWrite.profileAccess;
         if (isTestAccess()) {
           for (const field of [
@@ -45031,7 +46830,7 @@
             contacts = [sanitizeContact(savedContact, contacts.length), ...contacts];
             contactHistoryCache.delete(savedContact.id);
           }
-          setStorageStatus("Kontakt über die geschützte API gespeichert");
+          setStorageStatus("Kontakt gespeichert");
         } catch (error) {
           console.error("Kontakt konnte nicht gespeichert werden.", error);
           editorStatus.textContent = "Kontakt konnte nicht gespeichert werden. Bitte prüfe Anmeldung, Rolle und Verbindung.";
@@ -45114,6 +46913,11 @@
             closeNotificationPopover({ restoreFocus: true });
             return;
           }
+          if (!sidebarModulePicker.hidden) {
+            event.preventDefault();
+            setSidebarModulePickerOpen(false, { restoreFocus: true });
+            return;
+          }
           if (isMobileLayout() && appShell?.classList.contains("is-mobile-sidebar-expanded")) {
             closeMobileSidebar();
             window.setTimeout(() => sidebarCollapseButton?.focus({ preventScroll: true }), 0);
@@ -45170,7 +46974,8 @@
       window.visualViewport?.addEventListener("resize", positionOpenObservationSelects);
       window.visualViewport?.addEventListener("resize", positionOpenObservationHints);
       window.addEventListener("resize", () => {
-        if (sidebarResizeSession && isMobileLayout()) finishSidebarResize({ cancel: true });
+        if (sidebarResizeSession && sidebarResizeSession.mobile !== isMobileLayout()) finishSidebarResize({ cancel: true });
+        syncSidebarResizeHandle();
         positionOpenObservationSelects();
         positionOpenObservationHints();
         if (filterPanel.hidden) document.body.classList.remove("mobile-filter-open");
@@ -45211,7 +47016,32 @@
       }
 
       function routeViewFromToken(routeToken = "") {
-        const hashView = String(routeToken || "").replace(/^#/, "");
+        let hashView = String(routeToken || "").replace(/^#/, "");
+        const [module, search] = hashView.split("?");
+        if (module === "formats" && search) {
+          const params = new URLSearchParams(search);
+          const id = params.get("formatId");
+          if (id) {
+            selectFormatSection(params.get("from") === "archive" ? "archive" : "list");
+            formatPageId = id;
+            activeFormatId = id;
+            // Existing profile links without a tab lead directly to participant management.
+            const requestedTab = params.get("tab") || "participants";
+            formatActiveTab = formatTabItems.some(tab => tab.id === requestedTab) ? requestedTab : "overview";
+            if (params.has("contactId")) formatContactFilterId = params.get("contactId");
+            return "formats";
+          }
+        }
+        if (["formats", "hospitations"].includes(module) && search) {
+          const params = new URLSearchParams(search);
+          const itemId = params.get(module === "formats" ? "formatId" : "hospitationId");
+          const kind = params.has("contactId") ? "contact" : "organization";
+          const contextId = params.get(`${kind}Id`);
+          if (itemId || contextId) {
+            pendingDrawerModuleRoute = { module, itemId, kind, contextId };
+            hashView = module;
+          }
+        }
         activePoliticsMemberId = "";
         if (isHospitationWorkspace && (!hashView || hashView === "home")) return "hospitationOverview";
         const patientRoute = /^patients(?:\?(.*))?$/.exec(hashView);
@@ -45226,7 +47056,12 @@
           return "patients";
         }
         if (hashView === "care" || hashView === "careOverview") return "map";
-        if (hashView === "stakeholders") return "stakeholderOverview";
+        if (hashView === "formats" || hashView === "formats:archive" || hashView === "formats:invitations") {
+          formatPageId = "";
+          selectFormatSection(hashView.split(":")[1] || "list");
+          return "formats";
+        }
+        if (module === "stakeholders") return "stakeholderOverview";
         if (USE_INTEGRATED_HOSPITATION && (/^hospitation-overview(?:\?|$)/.test(hashView) || ["framework", "planning", "questionnaire"].includes(hashView))) {
           window.HospitationWorkspace?.showOverviewTab(hashView === "questionnaire" ? "questionnaire"
             : ["framework", "planning"].includes(hashView) ? "framework"
@@ -45296,10 +47131,7 @@
           setProfileTab("settings");
           return "profile";
         }
-        if (hashView === "about" || hashView === "profile-about") {
-          return activeView;
-        }
-        if (isChangelogRoute(hashView)) return activeView;
+        if (appInfoTabForRoute(hashView)) return activeView;
         if (hashView === "team" || hashView === "profile-team") {
           setProfileTab("team");
           return "profile";
@@ -45328,16 +47160,13 @@
         const previousStage = window.HospitationSynthesis?.getSelection().stage;
         const previousOverviewTab = window.HospitationWorkspace?.getOverviewTab();
         const routeToken = routeTokenFromLocation();
-        if (isAboutAppRoute(routeToken) && !onboardingActive) {
-          openAboutApp();
+        const infoTab = appInfoTabForRoute(routeToken);
+        if (infoTab && !onboardingActive) {
+          openAboutApp(infoTab);
           return;
         }
-        if (isChangelogRoute(routeToken) && !onboardingActive) {
-          openChangelog();
-          return;
-        }
+        if (aboutApp.hidden && !sidebarModulePicker.hidden) setSidebarModulePickerOpen(false);
         closeAboutApp({ restoreRoute: false });
-        closeChangelog({ restoreRoute: false });
         const nextView = routeViewFromToken(routeToken) || "home";
         if (routeToken === "onboarding" && !onboardingActive && !onboardingReviewActive) {
           void openOnboardingReview(activeView === "onboarding" ? "profile" : activeView);
@@ -45368,14 +47197,15 @@
           updateView();
           return;
         }
+        const groupRoute = nextView === "stakeholderOverview" && routeToken.startsWith("stakeholders?gruppe=");
         const patientRouteNeedsCanonicalization = nextView === "patients" && routeToken !== routeTokenForView("patients");
         const legacyPatientPathActive = CLEAN_URLS_ENABLED
           && /\/stakeholder\/patientenverbaende\/?$/.test(window.location.pathname);
-        if ((canonicalizeLegacy && CLEAN_URLS_ENABLED) || patientRouteNeedsCanonicalization || legacyPatientPathActive) {
+        if ((canonicalizeLegacy && CLEAN_URLS_ENABLED) || patientRouteNeedsCanonicalization || legacyPatientPathActive || (routeToken === "formats:archive" && !canAdministerData())) {
           updateRouteHash(
             activePoliticsMemberId
               ? personProfileRoute("politics", activePoliticsMemberId, { returnTo: "politics" })
-              : nextView,
+              : groupRoute ? routeToken : nextView,
             { replace: true }
           );
         }
@@ -45424,21 +47254,10 @@
         }
       }
 
-      async function loadStakeholderData({ includeArchived = false } = {}) {
-        let requestedTypeId = activeStakeholderTypeId;
+      async function loadStakeholderGroupRecords(requestedTypeId, includeArchived) {
+        directoryLoadState.set(requestedTypeId, "loading");
+        const service = window.dataService;
         try {
-          const service = window.dataService;
-          if (!service?.loadStakeholderTypes || !service?.loadStakeholderOrganizations || !service?.loadStakeholderPeople) {
-            throw new Error("Der geschützte Stakeholder-Datendienst ist nicht verfügbar.");
-          }
-
-          const loadedTypes = await service.loadStakeholderTypes({ includeArchived });
-          stakeholderTypes = (Array.isArray(loadedTypes) ? loadedTypes : []).map((type, index) =>
-            sanitizeStakeholderType(type, index)
-          );
-          normalizeActiveStakeholderType();
-          requestedTypeId = activeStakeholderTypeId;
-
           const [loadedOrganizations, loadedPeople] = await Promise.all([
             service.loadStakeholderOrganizations({ includeArchived, stakeholderTypeId: requestedTypeId }),
             service.loadStakeholderPeople({ includeArchived, stakeholderTypeId: requestedTypeId })
@@ -45458,6 +47277,29 @@
             ...protectedPeople
           ].sort((left, right) => left.name.localeCompare(right.name, "de"));
           loadedStakeholderPeopleTypeIds.add(requestedTypeId);
+          directoryLoadState.set(requestedTypeId, "ready");
+        } catch (error) {
+          directoryLoadState.set(requestedTypeId, "error");
+          throw error;
+        }
+      }
+
+      async function loadStakeholderData({ includeArchived = false } = {}) {
+        let requestedTypeId = activeStakeholderTypeId;
+        try {
+          const service = window.dataService;
+          if (!service?.loadStakeholderTypes || !service?.loadStakeholderOrganizations || !service?.loadStakeholderPeople) {
+            throw new Error("Der geschützte Stakeholder-Datendienst ist nicht verfügbar.");
+          }
+
+          const loadedTypes = await service.loadStakeholderTypes({ includeArchived });
+          stakeholderTypes = (Array.isArray(loadedTypes) ? loadedTypes : []).map((type, index) =>
+            sanitizeStakeholderType(type, index)
+          );
+          normalizeActiveStakeholderType();
+          requestedTypeId = activeStakeholderTypeId;
+
+          await loadStakeholderGroupRecords(requestedTypeId, includeArchived);
         } catch (error) {
           console.error("Stakeholder-Daten konnten nicht aus dem geschützten Backend geladen werden; ein statischer Fallback ist absichtlich deaktiviert.", error);
           if (requestedTypeId) {
@@ -45721,16 +47563,19 @@
 
       async function loadDeferredInitialData({ includeArchived = false } = {}) {
         const deferredDataAffectsActiveView = (dataKind = "") => {
+          if (activeView === "stakeholderOverview") return ["patients", "press", "experts", "politics", "stakeholders"].includes(dataKind);
           const careContactProfileActive = activeView === "personProfile" && activePersonProfile.kind === "contact";
           const careContactDrawerActive = activeView === "contacts" && Boolean(activeId);
+          const careOrganizationVisible = (activeView === "organizationProfile" && activeOrganizationProfile.kind === "care")
+            || (activeView === "organizations" && Boolean(activeOrganizationId));
           if (dataKind === "organizations") {
-            return ["organizations", "map"].includes(activeView)
+            return ["contacts", "organizations", "map"].includes(activeView) || careContactProfileActive
               || (activeView === "organizationProfile" && activeOrganizationProfile.kind === "care");
           }
-          if (dataKind === "formats") return activeView === "formats" || careContactProfileActive || careContactDrawerActive;
-          if (dataKind === "hospitations") return ["hospitationOverview", "hospitations", "framework", "questionnaire"].includes(activeView) || careContactProfileActive || careContactDrawerActive;
+          if (dataKind === "formats") return activeView === "formats" || careContactProfileActive || careContactDrawerActive || careOrganizationVisible;
+          if (dataKind === "hospitations") return ["hospitationOverview", "hospitations", "framework", "questionnaire"].includes(activeView) || careContactProfileActive || careContactDrawerActive || careOrganizationVisible;
           if (dataKind === "experts") {
-            return activeView === "experts"
+            return activeView === "experts" || careOrganizationVisible
               || (activeView === "personProfile" && activePersonProfile.kind === "expert")
               || (activeView === "organizationProfile" && activeOrganizationProfile.kind === "expert");
           }
@@ -45778,6 +47623,7 @@
 
       async function initializeData() {
         const initialRouteToken = routeTokenFromLocation();
+        const initialInfoTab = appInfoTabForRoute(initialRouteToken);
         const onboardingRouteRequested = initialRouteToken === "onboarding";
         const initialRouteView = routeViewFromLocation();
         const initialTargetView = initialRouteView || "home";
@@ -45938,7 +47784,7 @@
           return;
         }
         try {
-          if (!isAboutAppRoute(initialRouteToken) && !isChangelogRoute(initialRouteToken) && (CLEAN_URLS_ENABLED || initialTargetView === "stakeholders" || initialTargetView === "patients")) {
+          if (!initialInfoTab && !/^(?:formats|hospitations|stakeholders)\?/.test(initialRouteToken) && (CLEAN_URLS_ENABLED || initialTargetView === "stakeholders" || initialTargetView === "patients" || (initialRouteToken === "formats:archive" && !canAdministerData()))) {
             updateRouteHash(
               activePoliticsMemberId
                 ? personProfileRoute("politics", activePoliticsMemberId, { returnTo: "politics" })
@@ -45953,8 +47799,7 @@
           revealInitialShell();
         }
         if (initialDataAvailable) updateView();
-        if (isAboutAppRoute(initialRouteToken)) openAboutApp();
-        if (isChangelogRoute(initialRouteToken)) openChangelog();
+        if (initialInfoTab) openAboutApp(initialInfoTab);
         reconcileLateSettings();
       }
 

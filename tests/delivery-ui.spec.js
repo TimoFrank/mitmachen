@@ -34,8 +34,11 @@ test("Pages startet direkt in der App-Startseite", async ({ page }, testInfo) =>
   await expect.poll(() => marks.evaluateAll((images) => images.every((img) =>
     img.complete && img.naturalWidth > 0
   ))).toBe(true);
-  const navigation = page.getByRole("navigation", { name: "Arbeitsbereiche" });
+  const navigation = page.getByRole("navigation", { name: "Module", exact: true });
   await expect(navigation.getByRole("link")).toHaveCount(4);
+  expect(await marks.evaluateAll(images => images.map(image => image.getAttribute("src")))).toEqual(
+    await page.locator("#sidebar-module-picker [data-sidebar-module] img").evaluateAll(images => images.map(image => image.getAttribute("src")))
+  );
   await expect(page.locator(".versorgungs-app-footer, [data-atlas-playback], [data-atlas-modules]")).toHaveCount(0);
   await expect(page.locator('#view-home summary').filter({ hasText: "Kartengrundlagen" })).toHaveCount(0);
   await expect(page.locator("#home-tour-button")).toHaveCount(0);
@@ -48,17 +51,54 @@ test("Pages startet direkt in der App-Startseite", async ({ page }, testInfo) =>
 
   for (const link of await destinations.all()) {
     await expect(link).toBeInViewport({ ratio: 1 });
-    expect(await link.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+    expect(await link.evaluate(anchor => {
+      const target = anchor.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(anchor.querySelector(".home-destination-name"));
+      const label = range.getBoundingClientRect();
+      return label.left >= target.left - 1 && label.right <= target.right + 1
+        && label.top >= target.top - 1 && label.bottom <= target.bottom + 1;
+    })).toBe(true);
+    await link.hover();
+    const preview = link.locator(".head-sheet");
+    await expect(preview).toBeVisible();
+    await expect(preview).toBeInViewport({ ratio: 1 });
   }
   await expect(page.locator(".app-shell")).toHaveAttribute("data-active-view", "home");
 });
 
 test("Arbeitsbereiche sind auch bei reduzierter Bewegung direkt erreichbar", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/dist/pages/index.html");
+  // Keyboard navigation must work even while the optional 3D scene is still loading.
+  let releaseScene;
+  const scenePending = new Promise(resolve => { releaseScene = resolve; });
+  await page.route("**/atlas/scene.js", async route => {
+    await scenePending;
+    await route.continue();
+  });
+  try {
+    await page.goto("/dist/pages/index.html", { waitUntil: "domcontentloaded" });
+    const care = page.getByRole("navigation", { name: "Module", exact: true }).getByRole("link", { name: "Versorgung öffnen", exact: true });
+    await care.focus();
+    await expect(care).toBeFocused();
+    await expect(care).toBeInViewport();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/#map$/);
+    const map = page.frameLocator("#map-view-frame");
+    await expect(map.getByRole("button", { name: "Sektoren", exact: true })).toHaveAttribute("aria-pressed", "true");
+  } finally {
+    releaseScene();
+    await page.unrouteAll({ behavior: "wait" });
+  }
+});
 
+test("Atlas ist nach dem Laden bei reduzierter Bewegung per Tastatur bedienbar", async ({ page }) => {
+  // Headless Chromium may use a software renderer for the initial scene compilation.
+  test.setTimeout(60_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/dist/pages/index.html", { waitUntil: "domcontentloaded" });
   const atlas = page.locator("[data-pages-atlas]");
-  await expect(atlas).toHaveAttribute("data-renderer", /^(webgl|fallback)$/);
+  await expect(atlas).toHaveAttribute("data-renderer", /^(webgl|fallback)$/, { timeout: 45_000 });
   if (await atlas.getAttribute("data-renderer") === "webgl") {
     const stage = atlas.locator(".art-stage");
     await expect(stage).toHaveAttribute("data-unlocked", "true");
@@ -72,14 +112,7 @@ test("Arbeitsbereiche sind auch bei reduzierter Bewegung direkt erreichbar", asy
   } else {
     await expect(atlas.locator(".fallback img")).toBeVisible();
   }
-  const care = page.getByRole("link", { name: "Versorgung", exact: true });
-  await care.focus();
-  await expect(care).toBeFocused();
-  await expect(care).toBeInViewport();
-  await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/#map$/);
-  const map = page.frameLocator("#map-view-frame");
-  await expect(map.getByRole("button", { name: "Sektoren", exact: true })).toHaveAttribute("aria-pressed", "true");
+
 });
 
 test("Versorgung wartet auf die gezeichnete Karte und lässt sich beim Laden verlassen", async ({ page }) => {
@@ -100,7 +133,7 @@ test("Versorgung wartet auf die gezeichnete Karte und lässt sich beim Laden ver
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/dist/pages/index.html", { waitUntil: "domcontentloaded" });
   const loader = page.locator("#module-entry-loader");
-  const care = page.getByRole("link", { name: "Versorgung", exact: true });
+  const care = page.getByRole("navigation", { name: "Module", exact: true }).getByRole("link", { name: "Versorgung öffnen", exact: true });
   await care.click();
   await expect(loader).toBeVisible();
   const map = page.frameLocator("#map-view-frame");
@@ -138,7 +171,7 @@ test("Ein fehlgeschlagener Kartenstart lässt sich direkt erneut versuchen", asy
   });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/dist/pages/index.html");
-  await page.getByRole("link", { name: "Versorgung", exact: true }).click();
+  await page.getByRole("navigation", { name: "Module", exact: true }).getByRole("link", { name: "Versorgung öffnen", exact: true }).click();
   const loader = page.locator("#module-entry-loader");
   await expect(loader).toContainText("Die Karte konnte nicht geladen werden.");
   await loader.locator("#module-entry-retry").click();
@@ -156,11 +189,14 @@ test("Startseiteneinstieg öffnet den passenden Navigationsbereich auf Desktop",
 
   await expect(page).toHaveURL(/#hospitation-overview$/);
   await expect(shell).not.toHaveClass(/is-sidebar-collapsed/);
-  await expect(page.locator("#sidebar-collapse-button")).toBeHidden();
+  await expect(page.locator("#sidebar-collapse-button")).toBeVisible();
   await expect(page.locator("#sidebar-resize-handle")).toBeInViewport();
   await expect(page.locator(".sidebar-nav")).toBeVisible();
   await expect(page.locator(".sidebar-account-section")).toBeVisible();
-  await expect(page.locator(".sidebar-brand-word")).toBeVisible();
+  const brand = page.locator(".sidebar-brand-word");
+  await expect(brand).toHaveText("Versorgungs-Kompass");
+  await expect(brand).toBeVisible();
+  expect(await brand.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
   await expect(page.locator('[data-sidebar-section="planning"]')).toHaveClass(/is-active-section/);
   await expect(page.locator('[data-sidebar-section-toggle="planning"]')).toHaveAttribute("aria-expanded", "true");
   await expect(page.locator('[data-view-tab="hospitationOverview"]')).toHaveAttribute("aria-current", "page");
@@ -194,8 +230,7 @@ test("Startseiteneinstiege lassen die mobile Navigation eingeklappt", async ({ p
     await expect(page.locator(`[data-view-panel="${item.view}"]`)).toBeVisible();
     await expect(page.locator(`[data-sidebar-section="${item.group}"]`)).toHaveClass(/is-active-section/);
 
-    await page.locator("#brand-home-link").click();
-    await expect(page).toHaveURL(/#home$/);
+    await page.goBack();
     await expectPagesAtlasHome(page);
   }
 });
@@ -226,7 +261,8 @@ test("Mobile-Auslieferung: Startklar-Hinweis erscheint erst im Versorgungs-Kompa
   expect(statusBox.x + statusBox.width).toBeLessThanOrEqual(390);
   await page.screenshot({ path: testInfo.outputPath("pages-startklar-versorgungs-kompass.png"), fullPage: false });
 
-  await page.locator("#brand-home-link").click();
+  await page.goBack();
+  await expectPagesAtlasHome(page);
   await expect(status).toBeHidden();
 });
 
@@ -237,14 +273,24 @@ test("Geschützte Auslieferung: Kontakte werden erst im Versorgungs-Kompass als 
   await expect(shell).not.toHaveClass(/is-public-demo-profile/);
   await expect(page.locator("[data-pages-atlas]")).toHaveCount(0);
   await expect(page.locator(".versorgungs-app-footer")).toBeVisible();
+  const toggle = page.locator("#sidebar-collapse-button");
+  const wordmark = page.locator(".sidebar-brand-word");
   await expect(page.locator("#sidebar-resize-handle")).toBeHidden();
-  await expect(page.locator(".sidebar-brand-word")).toBeVisible();
+  await expect(toggle).toBeVisible();
   if ((page.viewportSize()?.width || 0) <= 760) {
-    await expect(page.locator("#sidebar-collapse-button")).toBeVisible();
+    await expect(wordmark).toBeVisible();
     await expect(page.locator(".sidebar-nav")).toBeHidden();
     await expect(page.locator(".sidebar-account-section")).toBeHidden();
   } else {
-    await expect(page.locator("#sidebar-collapse-button")).toBeHidden();
+    await expect(shell).toHaveClass(/is-sidebar-collapsed/);
+    await expect(wordmark).toBeHidden();
+    await expect(toggle).toHaveAccessibleName("Seitenleiste ausklappen");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(toggle).toHaveCSS("width", "44px");
+    await expect(toggle).toHaveCSS("height", "44px");
+    await toggle.press("Enter");
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(wordmark).toBeVisible();
     await expect(page.locator(".sidebar-nav")).toBeVisible();
     await expect(page.locator(".sidebar-account-section")).toBeVisible();
   }
@@ -279,38 +325,86 @@ test("Pages-Karte: Sektorpunkte stehen an den erfassten Positionen", async ({ pa
   })).toBe(true);
 });
 
-test("Die Arbeitsbereiche bleiben beim Drehen und Scrollen vollständig im Bild", async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 568 });
+test("Atlas-Kopfnavigation bleibt bei schmaler Breite und nach dem Drehen erreichbar", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/dist/pages/index.html");
   await expectPagesAtlasHome(page);
-
-  const links = page.getByRole("navigation", { name: "Arbeitsbereiche" }).getByRole("link");
+  const nav = page.getByRole("navigation", { name: "Module", exact: true });
+  const links = nav.getByRole("link");
   await expect(links).toHaveCount(4);
   for (const [width, height] of [[320, 568], [568, 320], [1024, 768]]) {
     await page.setViewportSize({ width, height });
     for (const link of await links.all()) {
       await expect(link).toBeInViewport({ ratio: 1 });
-      const isClickable = await link.evaluate((anchor) => {
-        const rect = anchor.getBoundingClientRect();
-        return anchor.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
-      });
-      expect(isClickable).toBe(true);
+      expect(await link.evaluate(anchor => {
+        const box = anchor.getBoundingClientRect();
+        return anchor.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+      })).toBe(true);
     }
-    const first = await links.first().boundingBox();
-    expect(first.x).toBeLessThan(width / 4);
-    expect(first.y).toBeGreaterThan(height / 2);
+    const navigation = await nav.boundingBox();
+    expect(navigation.y).toBeLessThan(height / 2);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+});
 
-    await page.mouse.move(8, height / 2);
-    await page.mouse.wheel(0, height);
-    await page.keyboard.press("PageDown");
-    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-    const offset = await links.first().evaluate((anchor) => {
-      let top = 0;
-      for (let el = anchor; el; el = el.parentElement) top += Math.abs(el.scrollTop);
-      return top;
-    });
-    expect(offset).toBe(0);
-    await expect(links.first()).toBeInViewport({ ratio: 1 });
+test("Atlas-Kapitel führen per Tastatur durch die Startseite und zurück", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/dist/pages/index.html");
+  const home = page.locator("#view-home");
+  const discover = home.getByRole("link", { name: "Module entdecken" });
+  const initialUrl = page.url();
+  const scroll = home.locator("[data-home-scroller]");
+  await discover.press("Enter");
+  for (const id of ["versorgung", "stakeholder", "hospitation", "formate"]) {
+    const chapter = home.locator(`#atlas-${id}`);
+    const title = chapter.getByRole("heading", { level: 2 });
+    await expect(title).toBeFocused();
+    await expect(title).toBeInViewport();
+    await expect(home).toBeVisible();
+    await expect(page).toHaveURL(initialUrl);
+    await chapter.locator(".chapter-next").press("Enter");
+  }
+  await expect(home.getByRole("heading", { level: 1 })).toBeFocused();
+  await expect.poll(() => scroll.evaluate(el => el.scrollTop)).toBe(0);
+  await expect(page).toHaveURL(initialUrl);
+});
+
+test("Atlas-Kopfnavigation zeigt auf dem Handy zuerst die Vorschau und öffnet beim zweiten Tippen", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "Dieser Ablauf verwendet den Touchscreen.");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/dist/pages/index.html");
+  const nav = page.getByRole("navigation", { name: "Module", exact: true });
+  const module = nav.getByRole("link", { name: "Stakeholder öffnen", exact: true });
+  const url = page.url();
+  await module.tap();
+  await expect(nav).toHaveAttribute("data-active-workspace", "stakeholders");
+  await expect(module.locator(".head-sheet")).not.toHaveAttribute("aria-hidden", "true");
+  await expect(page).toHaveURL(url);
+  await module.tap();
+  await expect(page.locator(".app-shell")).toHaveAttribute("data-active-view", "stakeholderOverview");
+  await expect(page).toHaveURL(/#stakeholders$/);
+});
+
+test("Atlas-Kapitel öffnen das jeweilige Modul und erhalten bei Zurück den Einstieg", async ({ page }) => {
+  test.slow();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/dist/pages/index.html");
+  const initialUrl = page.url();
+  const shell = page.locator(".app-shell");
+  for (const [chapter, route, view] of [
+    ["versorgung", "map", "map"],
+    ["stakeholder", "stakeholders", "stakeholderOverview"],
+    ["hospitation", "hospitation-overview", "hospitationOverview"],
+    ["formate", "formats", "formats"]
+  ]) {
+    const link = page.locator(`#atlas-${chapter} .chapter-link`);
+    await link.press("Enter");
+    await expect(shell).toHaveAttribute("data-active-view", view);
+    await expect(page).toHaveURL(new RegExp(`#${route}$`));
+    await expect(page.locator("#module-entry-loader")).toBeHidden();
+    await page.goBack();
+    await expect(page).toHaveURL(initialUrl);
+    await expect(link).toBeFocused();
+    await expect(link).toBeInViewport();
   }
 });

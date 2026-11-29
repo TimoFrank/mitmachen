@@ -175,9 +175,10 @@ test("Changelog-Direktlinks öffnen einen Dialog statt eines eigenen Seitenheade
   await gotoAuthenticated(page, appPath("profile"), { role: "admin" });
   for (const route of ["changelog", "profile-changelog"]) {
     await page.evaluate((hash) => { window.location.hash = hash; }, route);
-    const overlay = page.locator("#app-changelog");
-    await expect(overlay.getByRole("dialog", { name: "Changelog", exact: true })).toBeVisible();
-    await expect(overlay.getByRole("heading", { name: "Changelog", exact: true })).toHaveCount(1);
+    const overlay = page.getByRole("dialog", { name: "Über die App", exact: true });
+    await expect(overlay).toBeVisible();
+    await expect(overlay.getByRole("tab", { name: "Changelog", exact: true })).toHaveAttribute("aria-selected", "true");
+    await expect(overlay.getByRole("tabpanel", { name: "Changelog", exact: true })).toBeVisible();
     await expect(page.locator(".app-shell")).toHaveAttribute("data-active-view", "profile");
     await expect(page.locator("#workspace-view-title")).toHaveText("Mein Profil");
     await expect(page).toHaveTitle("Mein Profil · #Mitmachen");

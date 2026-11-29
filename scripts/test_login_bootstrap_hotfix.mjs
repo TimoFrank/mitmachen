@@ -157,15 +157,9 @@ function initializeDataSource() {
   return appSource.slice(start, end);
 }
 
-function aboutRouteGuardSource() {
-  const source = appSource.match(/      function isAboutAppRoute\(route = routeTokenFromLocation\(\)\) \{[\s\S]*?\n      \}/u)?.[0];
-  assert.ok(source, "Die About-Routenprüfung wurde im App-Bundle nicht gefunden.");
-  return source;
-}
-
-function changelogRouteGuardSource() {
-  const source = appSource.match(/      function isChangelogRoute\(route = routeTokenFromLocation\(\)\) \{[\s\S]*?\n      \}/u)?.[0];
-  assert.ok(source, "Die Changelog-Routenprüfung wurde im App-Bundle nicht gefunden.");
+function appInfoRouteSource() {
+  const source = appSource.match(/      function appInfoTabForRoute\(route = routeTokenFromLocation\(\)\) \{[\s\S]*?\n      \}/u)?.[0];
+  assert.ok(source, "Die Routenzuordnung für „Über die App“ wurde im App-Bundle nicht gefunden.");
   return source;
 }
 
@@ -181,10 +175,7 @@ function createInitializeHarness({
 }) {
   const finished = deferred();
   const state = {
-    aboutOpenCalls: 0,
-    aboutOpenedAfterShell: false,
-    changelogOpenCalls: 0,
-    changelogOpenedAfterShell: false,
+    appInfoOpenCalls: [],
     appliedSettings: [],
     finishCalls: 0,
     finishOnboardingCalls: 0,
@@ -236,13 +227,8 @@ function createInitializeHarness({
     onboardingReviewActive: false,
     onboardingPreferences: () => context.userSettings?.preferences?.onboarding || {},
     onboardingResumeStep: (onboarding = {}) => onboarding.currentStep || "welcome",
-    openAboutApp() {
-      state.aboutOpenCalls += 1;
-      state.aboutOpenedAfterShell = state.finishCalls === 1;
-    },
-    openChangelog() {
-      state.changelogOpenCalls += 1;
-      state.changelogOpenedAfterShell = state.finishCalls === 1;
+    openAboutApp(tab) {
+      state.appInfoOpenCalls.push({ tab, finishCalls: state.finishCalls });
     },
     openOnboarding: async () => {
       state.onboardingOpenCalls += 1;
@@ -300,7 +286,7 @@ function createInitializeHarness({
     }
   };
   vm.runInNewContext(
-    `${aboutRouteGuardSource()}\n${changelogRouteGuardSource()}\n${initializeDataSource()}\nglobalThis.__initializeData = initializeData;`,
+    `${appInfoRouteSource()}\n${initializeDataSource()}\nglobalThis.__initializeData = initializeData;`,
     context,
     { filename: "initialize-data-contract.js" }
   );
@@ -360,36 +346,15 @@ async function assertQuickSettingsKeepSkeletonUntilCriticalData() {
   assert.equal(harness.state.finishCalls, 1);
 }
 
-async function assertAboutRoutesOpenAfterShellWithoutReplacingDeepLink() {
-  for (const routeToken of ["about", "profile-about"]) {
-    for (const cleanUrlsEnabled of [false, true]) {
-      const harness = createInitializeHarness({
-        cleanUrlsEnabled,
-        routeToken,
-        settingsPromise: Promise.resolve()
-      });
-      await harness.initialize();
-      assert.equal(harness.state.finishCalls, 1);
-      assert.equal(harness.state.criticalLoadCalls, 1);
-      assert.equal(harness.state.aboutOpenCalls, 1);
-      assert.equal(harness.state.aboutOpenedAfterShell, true);
-      assert.equal(harness.state.activeView, "home");
-      assert.equal(harness.state.routeUpdates.length, 0, "Der About-Link muss bis zum Schließen des Fensters erhalten bleiben.");
-    }
-  }
-  const ordinaryRoute = createInitializeHarness({
-    cleanUrlsEnabled: true,
-    routeToken: "contacts",
-    routeView: "contacts",
-    settingsPromise: Promise.resolve()
-  });
-  await ordinaryRoute.initialize();
-  assert.equal(ordinaryRoute.state.aboutOpenCalls, 0);
-  assert.deepEqual(ordinaryRoute.state.routeUpdates, [{ view: "contacts", replace: true }]);
-}
+const appInfoRoutes = new Map([
+  ["about", "about"],
+  ["profile-about", "about"],
+  ["changelog", "changelog"],
+  ["profile-changelog", "changelog"]
+]);
 
-async function assertChangelogRoutesOpenAfterShellWithoutReplacingDeepLink() {
-  for (const routeToken of ["changelog", "profile-changelog"]) {
+async function assertAppInfoRoutesOpenAfterShellWithoutReplacingDeepLink() {
+  for (const [routeToken, tab] of appInfoRoutes) {
     for (const cleanUrlsEnabled of [false, true]) {
       const harness = createInitializeHarness({
         cleanUrlsEnabled,
@@ -399,11 +364,9 @@ async function assertChangelogRoutesOpenAfterShellWithoutReplacingDeepLink() {
       await harness.initialize();
       assert.equal(harness.state.finishCalls, 1);
       assert.equal(harness.state.criticalLoadCalls, 1);
-      assert.equal(harness.state.changelogOpenCalls, 1);
-      assert.equal(harness.state.changelogOpenedAfterShell, true);
-      assert.equal(harness.state.aboutOpenCalls, 0);
+      assert.deepEqual(harness.state.appInfoOpenCalls, [{ tab, finishCalls: 1 }]);
       assert.equal(harness.state.activeView, "home");
-      assert.equal(harness.state.routeUpdates.length, 0, "Der Changelog-Link muss bis zum Schließen des Fensters erhalten bleiben.");
+      assert.equal(harness.state.routeUpdates.length, 0, "Der Direktlink muss bis zum Schließen des Fensters erhalten bleiben.");
     }
   }
   const ordinaryRoute = createInitializeHarness({
@@ -413,7 +376,7 @@ async function assertChangelogRoutesOpenAfterShellWithoutReplacingDeepLink() {
     settingsPromise: Promise.resolve()
   });
   await ordinaryRoute.initialize();
-  assert.equal(ordinaryRoute.state.changelogOpenCalls, 0);
+  assert.deepEqual(ordinaryRoute.state.appInfoOpenCalls, []);
   assert.deepEqual(ordinaryRoute.state.routeUpdates, [{ view: "contacts", replace: true }]);
 }
 
@@ -538,38 +501,46 @@ async function assertStructuredUnauthorizedRedirects() {
   const backendError = new Error("Zugriff verweigert.");
   backendError.status = 401;
   backendError.code = "AUTH_REQUIRED";
-  const harness = createInitializeHarness({
-    coreError: backendError,
-    settingsPromise: Promise.resolve()
-  });
+  for (const routeToken of ["", ...appInfoRoutes.keys()]) {
+    const harness = createInitializeHarness({
+      routeToken,
+      coreError: backendError,
+      settingsPromise: Promise.resolve()
+    });
 
-  await harness.initialize();
-  assert.equal(harness.state.loginCleared, true);
-  assert.equal(harness.state.redirect, "/frontend/login/login.html");
-  assert.equal(
-    harness.state.finishCalls,
-    0,
-    "Bei einer Auth-Weiterleitung darf die alte Shell nicht kurz eingeblendet werden."
-  );
+    await harness.initialize();
+    assert.deepEqual(harness.state.appInfoOpenCalls, []);
+    assert.equal(harness.state.loginCleared, true);
+    assert.equal(harness.state.redirect, "/frontend/login/login.html");
+    assert.equal(
+      harness.state.finishCalls,
+      0,
+      "Bei einer Auth-Weiterleitung darf die alte Shell nicht kurz eingeblendet werden."
+    );
+  }
 }
 
 async function assertStructuredForbiddenRedirects() {
   const backendError = new Error("Zugriff verweigert.");
   backendError.status = 403;
   backendError.code = "API_HTTP_403";
-  const harness = createInitializeHarness({
-    coreError: backendError,
-    settingsPromise: Promise.resolve()
-  });
+  for (const routeToken of ["", ...appInfoRoutes.keys()]) {
+    const harness = createInitializeHarness({
+      routeToken,
+      coreError: backendError,
+      settingsPromise: Promise.resolve()
+    });
 
-  await harness.initialize();
-  assert.equal(harness.state.loginCleared, false);
-  assert.equal(harness.state.redirect, "/#zugriff-verweigert");
-  assert.equal(
-    harness.state.finishCalls,
-    0,
-    "Bei einer 403-Weiterleitung darf die geschützte Shell nicht kurz eingeblendet werden."
-  );
+    await harness.initialize();
+    assert.deepEqual(harness.state.appInfoOpenCalls, []);
+    assert.equal(harness.state.loginCleared, false);
+    assert.equal(harness.state.redirect, "/#zugriff-verweigert");
+    assert.equal(
+      harness.state.finishCalls,
+      0,
+      "Bei einer 403-Weiterleitung darf die geschützte Shell nicht kurz eingeblendet werden."
+    );
+  }
 }
 
 async function assertImmediateSettingsUnauthorizedRedirects() {
@@ -647,8 +618,7 @@ function assertPublicLoginBootstrapContract() {
 await assertApiRequestErrorContract();
 await assertSettingsDoNotBlockShell();
 await assertQuickSettingsKeepSkeletonUntilCriticalData();
-await assertAboutRoutesOpenAfterShellWithoutReplacingDeepLink();
-await assertChangelogRoutesOpenAfterShellWithoutReplacingDeepLink();
+await assertAppInfoRoutesOpenAfterShellWithoutReplacingDeepLink();
 await assertSettingsFailuresFallBackWithoutDiscardingCoreData();
 await assertLateSettingsResumeOnboarding();
 await assertLateCompletedSettingsCloseFallbackOnboarding();

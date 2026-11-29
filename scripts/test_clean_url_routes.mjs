@@ -60,6 +60,8 @@ const routeMatrix = new Map([
   ["hospitations:dashboard", "/hospitationen/dashboard"],
   ["questionnaire", "/hospitationen/fragebogen"],
   ["formats", "/formate"],
+  ["formats:invitations", "/formate/einladungen"],
+  ["formats:archive", "/formate/archiv"],
   ["team", "/teams"],
   ["userAdmin", "/administration/nutzer"],
   ["profile", "/profil"],
@@ -76,6 +78,8 @@ for (const [routeToken, expectedPath] of routeMatrix) {
   assert.ok(routes.isApplicationPath(expectedPath), `${expectedPath} fehlt in der Auth-Allowlist`);
 }
 assert.equal(routes.routeTokenForPath("/onboarding"), "onboarding");
+assert.equal(routes.urlForRouteToken("stakeholders?gruppe=forschung"), "/stakeholder?gruppe=forschung");
+assert.equal(routes.routeTokenForPath("/stakeholder", "?gruppe=forschung"), "stakeholders?gruppe=forschung");
 
 for (const view of ["people", "organizations", "indications"]) {
   assert.equal(
@@ -97,6 +101,9 @@ assert.equal(
   routes.urlForRouteToken("stakeholders/patientenverbaende?view=people"),
   "/stakeholder/patienten?view=organizations"
 );
+const formatDetailQuery = "?formatId=beispiel%2F1&tab=invitationStatus&from=archive";
+assert.equal(routes.urlForRouteToken(`formats${formatDetailQuery}`), `/formate${formatDetailQuery}`);
+assert.equal(routes.routeTokenForPath("/formate", formatDetailQuery), `formats${formatDetailQuery}`);
 const legacyPatientOrganizationsRoute = routes.pathForRouteToken("stakeholders/patientenverbaende");
 assert.equal(legacyPatientOrganizationsRoute.path, "stakeholder/patienten");
 assert.equal(legacyPatientOrganizationsRoute.query, "view=organizations");
@@ -181,6 +188,18 @@ const sourceRoutes = loadRoutes({
 });
 assert.equal(sourceRoutes.urlForRouteToken("care"), "#care");
 assert.equal(sourceRoutes.urlForRouteToken("contacts"), "#contacts");
+for (const [token, key, value] of [
+  ["hospitations", "hospitationId", "besuch-1"],
+  ["hospitations", "organizationId", "einrichtung-2"],
+  ["hospitations", "contactId", "kontakt-2"],
+  ["formats", "contactId", "kontakt-2"],
+  ["formats", "formatId", "veranstaltung-1"]
+]) {
+  const route = token + "?" + new URLSearchParams([[key, value]]);
+  const url = new URL(routes.urlForRouteToken(route, { workspace: false }), "https://example.org");
+  assert.equal(routes.routeTokenForPath(url.pathname, url.search), route);
+  assert.equal(sourceRoutes.urlForRouteToken(route, { workspace: false }), "#" + route);
+}
 assert.equal(
   sourceRoutes.urlForRouteToken("stakeholders/patientenverbaende"),
   "#patients?view=organizations"
@@ -245,12 +264,20 @@ for (const expectedNginxContract of [
 
 const topLevelLocationLine = nginxSource
   .split("\n")
-  .find((line) => line.includes("(?:start|onboarding|formate|teams)"));
+  .find((line) => line.includes("(?:start|onboarding|teams)"));
 const topLevelLocationPattern = topLevelLocationLine?.trim().match(/^location ~ (.+) \{$/);
 assert.ok(topLevelLocationPattern, "Nginx-Vertrag für kanonische Top-Level-Anwendungspfade fehlt.");
 const topLevelLocationRegex = new RegExp(topLevelLocationPattern[1]);
 assert.ok(topLevelLocationRegex.test("/onboarding"), "/onboarding fehlt im Nginx-Anwendungspfadvertrag");
 assert.equal(topLevelLocationRegex.test("/onboarding/details"), false, "Verschachtelte unbekannte Onboarding-Pfade dürfen nicht auf die App-Shell fallen");
+
+const formatLocationPattern = nginxSource.match(/location ~ (\^\/formate[^\n]+) \{/);
+assert.ok(formatLocationPattern, "Nginx-Routen für Formate fehlen.");
+const formatLocationRegex = new RegExp(formatLocationPattern[1]);
+for (const expectedPath of ["/formate", "/formate/einladungen", "/formate/archiv/"]) {
+  assert.ok(formatLocationRegex.test(expectedPath), expectedPath);
+}
+assert.equal(formatLocationRegex.test("/formate/unbekannt"), false);
 
 const careLocationPattern = nginxSource.match(/location ~ (\^\/versorgung[^\n]+) \{/);
 assert.ok(careLocationPattern, "Nginx-Versorgungs-Routenvertrag fehlt.");

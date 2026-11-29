@@ -447,13 +447,42 @@ async function seedArchivedHospitation(pool, contact, startsAt) {
   return id;
 }
 
+async function assertSingleOwnerHistoryEntry(baseUrl, pool, contactId) {
+  const path = `/api/contacts/${contactId}`;
+  const history = async () => {
+    const response = await requestJson(baseUrl, "GET", path + "/history");
+    assert.equal(response.status, 200);
+    return response.payload.items;
+  };
+  const initialIds = new Set((await history()).filter(row => row.fieldFamily !== "contact_technical").map(row => row.eventKey + ":" + row.id));
+  const patch = { ownerIds: [ownerProfileId, foreignEhcOwnerProfileId] };
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const saved = await requestJson(baseUrl, "PATCH", path, patch);
+    assert.equal(saved.status, 200, JSON.stringify(saved.payload));
+  }
+  const recent = (await history()).filter(row => row.fieldFamily !== "contact_technical" && !initialIds.has(row.eventKey + ":" + row.id));
+  assert.equal(recent.length, 1, JSON.stringify(recent));
+  assert.equal(recent[0].eventKey, "contact.owner.added");
+  assert.deepEqual(recent[0].changes[0].oldValue, [ownerProfileId]);
+  assert.deepEqual(new Set(recent[0].changes[0].newValue), new Set(patch.ownerIds));
+  const linked = await pool.query("select field_name from changes where contact_id = $1 and activity_event_id = $2", [contactId, recent[0].id]);
+  assert.deepEqual(linked.rows, [{ field_name: "owner_ids" }]);
+}
+
 async function assertContactGuards(baseUrl, pool) {
   const canonical = assertCreated(await postJson(baseUrl, "/api/contacts", contactPayload({
     name: "Dr. Ada Einmal",
     organizationId: organizationIds.alpha,
-    organization: "Synthetische Praxis Alpha",
+    organization: "Veraltete Bezeichnung aus einem Kontaktimport",
     city: "Hamburg"
   })), "kanonischer Kontakt");
+
+  assert.equal(canonical.organization, "Synthetische Praxis Alpha", "Beim Anlegen bestimmt die ID den Organisationsnamen.");
+  const reassigned = await patchJson(baseUrl, `/api/contacts/${canonical.id}`, {
+    organizationId: organizationIds.alpha, organization: "Widersprüchlicher Freitext"
+  });
+  assert.equal(reassigned.status, 200);
+  assert.equal(reassigned.payload.organization, "Synthetische Praxis Alpha", "Auch beim Speichern bleibt die Anzeige konsistent.");
 
   const duplicate = await postJson(baseUrl, "/api/contacts", contactPayload({
     name: "Dr. Ada Einmal",
@@ -1430,6 +1459,7 @@ try {
   const canonicalContact = await assertContactGuards(baseUrl, pool);
   await assertHospitationGuards(baseUrl, pool, canonicalContact);
   await assertNestedHospitationContracts(baseUrl, pool, canonicalContact);
+  await assertSingleOwnerHistoryEntry(baseUrl, pool, canonicalContact.id);
 
   console.log("Globaler Dublettenschutz E2E OK: echte HTTP/API/PostgreSQL-16-Kette mit Least-Privilege-Laufzeitrolle; Kontakt- und Termindubletten sowie verschachtelte Hospitationsreferenzen bei POST/PATCH inklusive atomarem Rollback, normalisierter Wiederverwendung und Parallelrennen abgesichert.");
 } catch (error) {

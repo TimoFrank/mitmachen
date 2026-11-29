@@ -61,7 +61,8 @@ export default defineConfig({
     }
   ],
   webServer: {
-    command: `npm run build:pages && python3 -m http.server ${port} --bind ${host}`,
+    // Parallel browser contexts request the full app shell before any assets are cached.
+    command: `npm run build:pages && python3 -c "from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler; ThreadingHTTPServer.request_queue_size = 256; ThreadingHTTPServer(('${host}', ${port}), SimpleHTTPRequestHandler).serve_forever()"`,
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     stdout: "ignore",

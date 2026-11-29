@@ -138,17 +138,19 @@ test("Dialoge halten den Fokus, warnen vor Entwurfsverlust und geben den Fokus z
   page.off("dialog", transientEscapeHandler);
   expect(transientEscapeDialog).toBe(false);
 
-  page.once("dialog", (dialog) => dialog.dismiss());
   await page.locator("#editor-close").click();
-  await expect(drawer).toHaveClass(/is-open/);
+  await expect(page.locator("#contact-discard-dialog")).toBeVisible();
+  await expect(page.locator("#contact-discard-keep")).toBeFocused();
 
   await page.screenshot({
     path: path.join(previewDirectory, "contact-draft-warning-state-1440x1000.png"),
     fullPage: false
   });
 
-  page.once("dialog", (dialog) => dialog.accept());
+  await page.locator("#contact-discard-keep").click();
+  await expect(drawer).toHaveClass(/is-open/);
   await page.locator("#editor-close").click();
+  await page.locator("#contact-discard-confirm").click();
   await expect(drawer).not.toHaveClass(/is-open/);
   await expect(newContactButton).toBeFocused();
 });

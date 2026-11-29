@@ -80,6 +80,7 @@
     return {
       id: contact.id || `${personName}-${lat}-${lon}`,
       name: personName,
+      initials: contact.initials || "",
       organization: contact.organization || "",
       category: sectorRegistry.normalizeSector(contact.category || contact.sector || ""),
       city: contact.city || String(contact.location || "").replace(/^\d{5}\s*/, "") || "-",
@@ -1214,11 +1215,13 @@
       ? entry.owners.find((item) => [item.id, item.displayName, item.label, item.name].map((value) => String(value || "").trim()).includes(owner))
       : null;
     const label = ownerObject?.displayName || ownerObject?.label || ownerObject?.name || owner;
-    const avatarUrl = safeImageUrl(ownerObject?.avatarUrl || ownerObject?.avatar_url || entry?.ownerAvatar);
+    const primary = [entry?.ownerId, entry?.ownerLabels?.[0], splitOwnerTokens(entry?.owner)[0]].includes(owner);
+    const avatarUrl = safeImageUrl(ownerObject?.avatarUrl || ownerObject?.avatar_url || (primary && entry?.ownerAvatar) || "");
+    const fallback = escapeHtml(initialsFromLabel(label));
     if (avatarUrl) {
-      return `<img src="${escapeHtml(avatarUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer">`;
+      return `<img src="${escapeHtml(avatarUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-image-fallback="${fallback}">`;
     }
-    return escapeHtml(initialsFromLabel(label));
+    return fallback;
   }
 
   function mapFilterValueMarkup(label, iconMarkup = "") {
@@ -1275,9 +1278,9 @@
 
   function ownerFilterAvatarContent(owner) {
     if (isCurrentOwnerValue(owner)) {
+      const fallback = escapeHtml(initialsFromLabel(activeCurrentOwner?.displayName || activeCurrentOwner?.label || owner));
       const avatarUrl = safeImageUrl(activeCurrentOwner?.avatarUrl || activeCurrentOwner?.avatar_url);
-      if (avatarUrl) return `<img src="${escapeHtml(avatarUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer">`;
-      return escapeHtml(initialsFromLabel(activeCurrentOwner?.displayName || activeCurrentOwner?.label || owner));
+      return avatarUrl ? `<img src="${escapeHtml(avatarUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-image-fallback="${fallback}">` : fallback;
     }
     return ownerAvatarContent(owner);
   }
@@ -1497,6 +1500,7 @@
     const channelsRestricted = contactChannelAccess === "restricted";
     return {
       id,
+      initials: text("initials", 12),
       name: text("name", 300),
       honorificTitle: text("honorificTitle", 120),
       specialty: text("specialty", 240),
@@ -1586,7 +1590,7 @@
   }, true);
   function hasValue(value){ return String(value || "").trim().length > 0; }
   function initials(value){
-    const parts = String(value || "VK").trim().split(/\s+/).filter(Boolean);
+    const parts = String(value || "VK").trim().replace(/^(?:(?:Frau|Herr|Prof(?:essor)?|Dr|med|rer|nat|habil)\.?\s+)+/iu, "").split(/\s+/).filter(Boolean);
     if (!parts.length) return "VK";
     if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
     return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
@@ -1805,7 +1809,7 @@
 
   function mapTooltipHtml(entry) {
     const imageUrl = safeImageUrl(entry.image);
-    const avatarFallback = escapeHtml(initials(entry.name));
+    const avatarFallback = escapeHtml(entry.initials || initials(entry.name));
     const avatar = imageUrl
       ? `<span class="map-point-tooltip__avatar"><img src="${escapeHtml(imageUrl)}" alt="" loading="eager" decoding="async" referrerpolicy="no-referrer" data-image-fallback="${avatarFallback}"></span>`
       : `<span class="map-point-tooltip__avatar">${avatarFallback}</span>`;
@@ -1904,11 +1908,10 @@
 
   function avatarHtml(entry){
     const imageUrl = safeImageUrl(entry.image);
-    const sectorColor = mapCategoryColor(entry.category || "");
-    if (imageUrl) {
-      return `<span class="item-avatar item-avatar--sector-ring" style="--avatar-sector-color:${escapeHtml(sectorColor)}"><img src="${escapeHtml(imageUrl)}" alt="" loading="eager" decoding="async" referrerpolicy="no-referrer" data-image-fallback="${escapeHtml(initials(entry.name))}"></span>`;
-    }
-    return `<span class="item-avatar item-avatar--sector-ring" style="--avatar-sector-color:${escapeHtml(sectorColor)}">${escapeHtml(initials(entry.name))}</span>`;
+    const fallback = escapeHtml(entry.initials || initials(entry.name));
+    const content = imageUrl
+      ? `<img src="${escapeHtml(imageUrl)}" alt="" loading="eager" decoding="async" referrerpolicy="no-referrer" data-image-fallback="${fallback}">` : fallback;
+    return `<span class="item-avatar" aria-hidden="true">${content}</span>`;
   }
 
   function missingEntryFields(entry){
@@ -2077,8 +2080,8 @@
     const roleText = hasValue(entry.contact_role) ? entry.contact_role : "";
     const imageUrl = safeImageUrl(entry.image);
     const avatar = imageUrl
-      ? `<span class="avatar"><img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(entry.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-image-fallback="${escapeHtml(initials(entry.name))}" /></span>`
-      : escapeHtml(initials(entry.name));
+      ? `<span class="avatar"><img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(entry.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-image-fallback="${escapeHtml(entry.initials || initials(entry.name))}" /></span>`
+      : escapeHtml(entry.initials || initials(entry.name));
     elWorkspace?.classList.add('has-map-detail');
     document.body.classList.add('has-map-detail');
     elMapDetailPanel.innerHTML = `
@@ -2226,8 +2229,8 @@
     const cityLine = [entry.city, entry.state].filter(Boolean).join(", ");
     const imageUrl = safeImageUrl(entry.image);
     const previewAvatar = imageUrl
-      ? `<span class="mobile-map-preview-avatar"><img src="${escapeHtml(imageUrl)}" alt="" loading="eager" decoding="async" referrerpolicy="no-referrer" data-image-fallback="${escapeHtml(initials(entry.name))}"></span>`
-      : `<span class="mobile-map-preview-avatar">${escapeHtml(initials(entry.name))}</span>`;
+      ? `<span class="mobile-map-preview-avatar"><img src="${escapeHtml(imageUrl)}" alt="" loading="eager" decoding="async" referrerpolicy="no-referrer" data-image-fallback="${escapeHtml(entry.initials || initials(entry.name))}"></span>`
+      : `<span class="mobile-map-preview-avatar">${escapeHtml(entry.initials || initials(entry.name))}</span>`;
     elMobileMapPreview.hidden = false;
     elMobileMapPreview.innerHTML = `
       <div class="mobile-map-preview-head">

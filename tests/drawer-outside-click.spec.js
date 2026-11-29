@@ -69,22 +69,23 @@ test("Registrierungsdrawer schließt beim Außenklick auch mobil ohne die Hinter
   }
 });
 
-test("Ein Editor über dem Organisationsdrawer bleibt bedienbar und schließt den darunterliegenden Drawer nicht", async ({ page }, testInfo) => {
+test("Stammdaten lassen sich im offenen Organisationsdrawer bearbeiten und ohne Änderung abbrechen", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name.includes("mobile"), "Mobile Organisationen verwenden die Profilseite.");
   await gotoAuthenticated(page, `${APP}#organizations`);
   await page.locator("#organization-list .organization-name-button").first().click();
   const detail = page.locator("#detail-drawer");
   await expect(detail).toHaveClass(/is-open/);
   await page.locator("#organization-detail-edit").click();
-  const editor = page.locator("#organization-editor-drawer");
-  await expect(editor).toHaveClass(/is-open/);
-  const name = page.locator("#organization-field-name");
+  const editor = detail.locator("#care-org-editor-master");
+  await expect(editor).toBeVisible();
+  const name = editor.locator('[data-detail-field="name"]');
   const original = await name.inputValue();
   await name.fill(`${original} Testentwurf`);
   await expect(name).toHaveValue(`${original} Testentwurf`);
   await expect(detail).toHaveClass(/is-open/);
-  await name.fill(original);
-  await page.locator("#organization-editor-close").click();
-  await expect(editor).not.toHaveClass(/is-open/);
+  await detail.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(editor).toHaveCount(0);
+  await expect(detail.locator('[data-org-section="master"]')).toContainText(original);
+  await expect(detail.locator('[data-org-section="master"]')).not.toContainText("Testentwurf");
   await expect(detail).toHaveClass(/is-open/);
 });

@@ -36,7 +36,7 @@ const expectedCounts = {
   notifications: 12,
   registrations: 10,
   contactNotes: 16,
-  contactNoteAttachments: 4,
+  contactNoteAttachments: 0,
   savedViews: 4
 };
 
@@ -231,7 +231,7 @@ const expertGroupIds = ids(data.expertGroups);
 const expertOrganizationIds = ids(data.expertOrganizations);
 const expertContactIds = ids(data.expertContacts);
 const stakeholderOrganizationIds = ids(data.stakeholderOrganizations);
-const noteIds = ids(data.contactNotes);
+
 const savedViewIds = ids(data.savedViews);
 const organizationById = new Map(data.organizations.map((organization) => [organization.id, organization]));
 const formatById = new Map(data.formats.map((format) => [format.id, format]));
@@ -571,6 +571,9 @@ for (const contact of data.expertContacts) {
 for (const link of data.expertEntityLinks) {
   assert.ok(["contact", "organization"].includes(link.linkType), `${link.id}: ungültiger Verknüpfungstyp ${link.linkType}.`);
   if (link.linkType === "contact") {
+    const expert = data.expertContacts.find((person) => person.id === link.expertContactId);
+    const person = data.contacts.find((entry) => entry.id === link.contactId);
+    assert.equal(expert?.name, person?.name, `${link.id}: Beide Demoprofile müssen dieselbe Person darstellen.`);
     assert.ok(expertContactIds.has(link.expertContactId), `${link.id}: unbekannter Expertenkontakt.`);
     assert.ok(contactIds.has(link.contactId), `${link.id}: unbekannter Versorgungskontakt.`);
     assert.equal(link.expertOrganizationId, undefined, `${link.id}: Kontaktlink darf keine Expertenorganisation enthalten.`);
@@ -585,8 +588,10 @@ for (const link of data.expertEntityLinks) {
 assert.equal(data.expertEntityLinks.filter((link) => link.linkType === "contact").length, 4, "Vier Kontaktverknüpfungen werden für die Demo benötigt.");
 assert.equal(data.expertEntityLinks.filter((link) => link.linkType === "organization").length, 4, "Vier Organisationsverknüpfungen werden für die Demo benötigt.");
 
+const notesById = new Map(data.contactNotes.map(note => [note.id, note]));
 const objectIdsByType = {
   contact: contactIds,
+  contact_note: new Set(notesById.keys()),
   organization: organizationIds,
   format: formatIds,
   hospitation: hospitationIds
@@ -595,6 +600,12 @@ for (const event of data.activityEvents) {
   assert.ok(profileIds.has(event.actorId), `${event.id}: unbekannte ausführende Person ${event.actorId}.`);
   assert.ok(contactIds.has(event.contactId), `${event.id}: unbekannter Kontakt ${event.contactId}.`);
   assert.ok(objectIdsByType[event.objectType]?.has(event.objectId), `${event.id}: unbekanntes Aktivitätsobjekt ${event.objectType}/${event.objectId}.`);
+  if (event.eventKey === "note.created") {
+    const note = notesById.get(event.objectId);
+    assert.equal(note?.contactId, event.contactId, "Notiz und Aktivität gehören zum selben Kontakt.");
+    assert.equal(note.createdBy, event.actorId, "Die Aktivität nennt die Person, die die Notiz geschrieben hat.");
+    assert.equal(note.createdAt, event.occurredAt);
+  }
   if (event.objectType === "hospitation") {
     assert.equal(event.contactId, hospitationById.get(event.objectId)?.contactId, `${event.id}: Aktivität verweist nicht auf den Hospitationskontakt.`);
   }
@@ -649,14 +660,6 @@ for (const note of data.contactNotes) {
   assert.ok(profileIds.has(note.createdBy), `${note.id}: unbekannte erstellende Person ${note.createdBy}.`);
   assert.match(`${note.title} ${note.body}`, /demo|synthetisch|fiktiv/i, `${note.id}: Notiz muss sichtbar synthetisch sein.`);
 }
-for (const attachment of data.contactNoteAttachments) {
-  assert.ok(contactIds.has(attachment.contactId), `${attachment.id}: unbekannter Kontakt ${attachment.contactId}.`);
-  assert.ok(noteIds.has(attachment.noteId), `${attachment.id}: unbekannte Notiz ${attachment.noteId}.`);
-  assert.ok(profileIds.has(attachment.uploaderId), `${attachment.id}: unbekannte hochladende Person ${attachment.uploaderId}.`);
-  assert.equal(attachment.mimeType, "text/plain", `${attachment.id}: öffentliche Demo-Anhänge bleiben reine Textdateien.`);
-  assert.match(`${attachment.description} ${attachment.extractedText}`, /synthetisch/i, `${attachment.id}: Anhang ist nicht als synthetisch gekennzeichnet.`);
-}
-
 const allowedSavedViewTypes = new Set(["contacts", "organizations", "experts", "stakeholders", "formats", "map", "analytics"]);
 for (const view of data.savedViews) {
   assert.ok(profileIds.has(view.ownerId), `${view.id}: unbekannter Ansichts-Owner ${view.ownerId}.`);
