@@ -1,4 +1,4 @@
-const logo='./media/gematik-berlin-logo.svg';
+const logo='./media/gematik-logo-standard.png';
 const fassadenfoto='./media/gematik-berlin-aussen-2007.jpg';
 
 // The official address point falls within the municipal LoD2 exterior. Two
@@ -64,7 +64,9 @@ export function gematikMarker(addLabel,open,landesansicht) {
   trigger.dataset.gematikStandort='berlin';
   trigger.setAttribute('aria-label','Gebäude der gematik in Berlin ansehen');
   trigger.setAttribute('aria-expanded',String(!!panel));
-  const image=new Image();image.src=logo;image.alt='gematik';trigger.replaceChildren(image);
+  const image=new Image();image.src=logo;image.alt='gematik';
+  const credit=document.createElement('small');credit.className='gematik-logo-credit';
+  credit.textContent='Logo: gematik GmbH';trigger.replaceChildren(image,credit);
 }
 export function showGematik(stage,close) {
   if(panel)return;

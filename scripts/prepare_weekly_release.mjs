@@ -30,6 +30,13 @@ const dryRun = process.argv.includes("--dry-run");
 const releaseIntroduction =
   "#Mitmachen verbindet Menschen, die die digitale Versorgung gemeinsam gestalten. Der Versorgungs-Kompass macht Kontakte, Organisationen, Wissen und Aktivitäten sichtbar und hilft dem Netzwerk, die Versorgung gemeinsam weiterzuentwickeln.";
 
+const careMapTitle = "Versorgungskarte mit Naturatlas und Ortszoom verbinden";
+const careMapChange = {
+  group: "care-map-atlas",
+  title: "Versorgung auf der Karte bis zur Gemeinde erkunden",
+  description: "Die Desktop-Demo öffnet mit ganz Deutschland im Blick. Auf der blauen Sektorenkarte führt ein Klick auf einen Kontakt zur passenden Zeile. Sektor, Bundesland und Owner lassen sich kombinieren. Der grüne Naturatlas führt durch alle 16 Bundesländer zu 10.751 Städten und Gemeinden. Beim Vergrößern kommen regionale Kontakte sowie je nach verfügbarem Kartenmaterial Straßen und Gebäude hinzu."
+};
+
 const productTourChange = {
   group: "product-tour",
   title: "Schneller im Versorgungs-Kompass ankommen",
@@ -69,7 +76,9 @@ const curatedChanges = new Map([
       title: "Primärsysteme bei Organisationen im Blick",
       description: "Organisationen können mit ihren eingesetzten Primärsystemen beschrieben werden. Dadurch werden technische Zusammenhänge im Versorgungsnetzwerk besser sichtbar. Teams erhalten mehr Kontext für Gespräche, Hospitationen und die gemeinsame Weiterentwicklung der Versorgung."
     }
-  ]
+  ],
+  [careMapTitle, careMapChange],
+  [careMapTitle + " (#321)", careMapChange]
 ]);
 
 function readText(path) {

@@ -22,6 +22,7 @@ function destination(name){
 }
 
 const thirdParty={
+  'media/gematik-logo-standard.png':'public/brand/gematik/gematik-logo-standard.png',
   'sector-registry.js':'frontend/data/sector-registry.js',
   'state-labels.js':'frontend/map/data/state-labels.js',
   'inter.woff2':'frontend/pages/atlas/inter.woff2',

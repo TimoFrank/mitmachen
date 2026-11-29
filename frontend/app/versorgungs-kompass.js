@@ -1332,8 +1332,8 @@
       const sourceFilterMeta = document.getElementById("source-filter-meta");
       const mapViewFrame = document.getElementById("map-view-frame");
       const desktopCareMap = Boolean(mapViewFrame?.dataset.desktopSrc && window.matchMedia("(min-width: 761px)").matches);
-      if (mapViewFrame?.dataset.desktopSrc) {
-        mapViewFrame.src = desktopCareMap ? mapViewFrame.dataset.desktopSrc : mapViewFrame.dataset.compactSrc;
+      if (mapViewFrame?.dataset.compactSrc && !desktopCareMap) {
+        mapViewFrame.src = mapViewFrame.dataset.compactSrc;
       }
       const MAP_MESSAGE_VERSION = 1;
       const MAP_MESSAGE_CHANNELS = new Set(["contacts", "stakeholders", "politics"]);
@@ -42143,6 +42143,10 @@
 
       function syncMapFrame(items = mapContacts()) {
         if (!mapViewFrame?.contentWindow) return;
+        if (desktopCareMap && !mapViewFrame.hasAttribute("src")) {
+          if (activeView === "map") mapViewFrame.src = mapViewFrame.dataset.desktopSrc;
+          return;
+        }
         const organizationById = new Map(organizations.map((organization) => [String(organization.id || ""), organization]));
         const organizationByName = new Map(organizations.map((organization) => [normalizeOrganizationName(organization.name), organization]));
         mapViewFrame.contentWindow.postMessage(

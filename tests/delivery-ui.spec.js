@@ -115,7 +115,7 @@ test("Atlas ist nach dem Laden bei reduzierter Bewegung per Tastatur bedienbar",
 
 });
 
-test("Versorgung wartet auf die gezeichnete Karte und lässt sich beim Laden verlassen", async ({ page }) => {
+test("Versorgung wartet auf die gezeichnete Karte und lässt sich beim Laden verlassen", async ({ page, isMobile }) => {
   // The iframe may already be loaded while its contacts are still in transit.
   await page.addInitScript(() => {
     function holdContacts(event) {
@@ -134,6 +134,7 @@ test("Versorgung wartet auf die gezeichnete Karte und lässt sich beim Laden ver
   await page.goto("/dist/pages/index.html", { waitUntil: "domcontentloaded" });
   const loader = page.locator("#module-entry-loader");
   const care = page.getByRole("navigation", { name: "Module", exact: true }).getByRole("link", { name: "Versorgung öffnen", exact: true });
+  if (!isMobile) await expect(page.locator("#map-view-frame")).not.toHaveAttribute("src", /.+/);
   await care.click();
   await expect(loader).toBeVisible();
   const map = page.frameLocator("#map-view-frame");

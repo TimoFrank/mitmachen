@@ -33,9 +33,10 @@ button.atlas-map-label{pointer-events:auto;cursor:pointer}
 .regional-names span{position:absolute;transform:translate(-50%,-50%);font:500 12px/1.2 KompassInter,Inter,Arial,sans-serif;color:#445e53;white-space:nowrap;text-shadow:0 1px 2px #f4f6e9,0 -1px 2px #f4f6e9,1px 0 2px #f4f6e9,-1px 0 2px #f4f6e9}
 #mapStage[data-geo-palette=blue] .regional-names span{color:#e5edf4;text-shadow:0 1px 2px #254665,0 -1px 2px #254665,1px 0 2px #254665,-1px 0 2px #254665}
 
-.atlas-map-label.gematik-map-label{z-index:6;transform:translate(-50%,calc(-100% - 11px));display:grid;place-items:center;height:28px;min-width:79px;padding:6px 9px;background:#fff;border:1px solid #aabaca;border-radius:7px;box-shadow:0 2px 7px #10284630}
+.atlas-map-label.gematik-map-label{z-index:6;transform:translate(-50%,calc(-100% - 11px));display:flex;flex-direction:column;align-items:center;gap:6px;height:auto;min-width:79px;padding:7px 8px 5px;background:#fff;border:1px solid #aabaca;border-radius:7px;box-shadow:0 2px 7px #10284630}
 .gematik-map-label img{display:block;width:58px;height:auto;pointer-events:none}
-#mapStage[data-geo-level=state] .gematik-map-label{height:22px;min-width:57px;padding:4px 6px;border-radius:5px;transform:translate(-50%,calc(-100% - 19px))}
+.gematik-map-label .gematik-logo-credit{display:block;color:#455767;font:500 9px/1.15 KompassInter,Arial,sans-serif;letter-spacing:0;pointer-events:none}
+#mapStage[data-geo-level=state] .gematik-map-label{height:auto;min-width:68px;gap:5px;padding:5px 7px 4px;border-radius:5px;transform:translate(-50%,calc(-100% - 19px))}
 #mapStage[data-geo-level=state] .gematik-map-label img{width:43px}
 #mapStage[data-geo-level=state] .gematik-map-label::after{height:18px}
 #mapStage[data-geo-level=state] .gematik-map-label::before{top:calc(100% + 16px)}

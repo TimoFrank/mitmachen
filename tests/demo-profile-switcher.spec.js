@@ -71,7 +71,7 @@ test.describe("Pages-Profilwechsel", () => {
         await page.setViewportSize({ width, height: 770 });
         await expect(list.locator(".item").first()).toBeVisible();
         const last = list.locator(".item").last();
-        await last.scrollIntoViewIfNeeded();
+        await list.evaluate(element => { element.scrollTop = element.scrollHeight; });
         await expect(last).toBeInViewport({ ratio: 0.95 });
         const [mapBox, listBox] = await Promise.all([frame.locator("#mapStage").boundingBox(), list.boundingBox()]);
         expect(Math.abs(listBox.y + listBox.height - mapBox.y - mapBox.height)).toBeLessThanOrEqual(4);

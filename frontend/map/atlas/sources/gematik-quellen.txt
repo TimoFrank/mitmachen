@@ -1,8 +1,9 @@
 Bürostandort der gematik in Berlin
-Die gematik nennt die Rosenthaler Straße 30, 10178 Berlin als Berliner Standort. Logo © gematik GmbH.
+Die gematik nennt die Rosenthaler Straße 30, 10178 Berlin als Berliner Standort. Das Original-Logo mit Flagge kennzeichnet ausschließlich diesen Standort. Logo: gematik GmbH. Die gematik-Mediathek gestattet die unveränderte redaktionelle Nutzung mit Quellenangabe in unmittelbarer Nähe. Die Markenrechte verbleiben bei der gematik GmbH.
 https://www.gematik.de/kontakt
 https://www.gematik.de/newsroom/news-detail/umzug-neuer-standort
-https://www.gematik.de/_assets/76a11f24921878ca4fd55e13c89b8f71/Images/logo.svg
+https://www.gematik.de/newsroom/mediathek
+https://www.gematik.de/media/gematik/Medien/Newsroom/Mediaservice/Logo/Gematik_Logo_Flag.png
 
 Die Adresse aus dem Datensatz „Adressen Berlin“ liegt im amtlichen Gebäudeumriss. Das amtliche LoD2-Modell diente zum Abgleich der äußeren Gebäudeform. Geoportal Berlin, 3D Gebäudemodelle im Level of Detail 2. Datenlizenz Deutschland Zero 2.0.
 https://daten.berlin.de/datensaetze/adressen-berlin-wfs-634ab8ba
