@@ -65,7 +65,13 @@ async function expectSearchGeometry(page, route, primarySelector = "") {
     return;
   }
 
-  expect(geometry.primary.height).toBeGreaterThanOrEqual(46);
+  const compactCreateAction = ["contacts", "organizations", "formats"].includes(route);
+  if (compactCreateAction) {
+    expect(geometry.primary.height, `Kompakte Anlageaktion auf #${route}`).toBeGreaterThanOrEqual(38);
+    expect(geometry.primary.height).toBeLessThanOrEqual(geometry.search.height);
+  } else {
+    expect(geometry.primary.height).toBeGreaterThanOrEqual(46);
+  }
   if (geometry.mobile) {
     expect(geometry.search.top).toBeGreaterThanOrEqual(geometry.primary.bottom + 7);
     expect(Math.abs(geometry.primary.left - geometry.search.left)).toBeLessThanOrEqual(1);
