@@ -49,6 +49,18 @@ const consentDocumentationChange = {
 };
 
 const curatedChanges = new Map([
+  [
+    "Sidebar, Profile und Modulansichten vereinheitlichen (#318)",
+    {
+      group: "atlas-module-navigation",
+      theme: {
+        title: "Neue Startseite für alle vier Module",
+        summary: "Die Startseite stellt Versorgung, Stakeholder, Hospitation und Formate beim Scrollen vor. Von jeder Vorschau führt ein Klick direkt in die Übersicht des Moduls."
+      },
+      title: "Neue Seitenleiste und einheitliche Profile",
+      description: "In der Seitenleiste wechselst du zwischen den vier Modulen und wählst die blaue oder helle Ansicht. Kontakte und Organisationen zeigen Stammdaten, Notizen und Aktivitäten im gleichen Aufbau. Im Modul Formate kannst du die Liste filtern und jedes Format auf einer eigenen Seite öffnen."
+    }
+  ],
   ["Expand and enrich app tour", productTourChange],
   ["Improve app tour onboarding and sidebar access", productTourChange],
   ["Clarify optional registration profile", registrationFlowChange],
@@ -213,6 +225,7 @@ function meaningfulCommits(commits) {
 function technicalOnlyCommit({ subject }) {
   const value = String(subject || "").trim();
   return /^(?:Bump|Dependabot)\b/i.test(value)
+    || /^Sicherheitskorrekturen für .*Abhängigkeiten übernehmen(?: \(#\d+\))?$/i.test(value)
     || /^(?:build|chore|ci|docs?|refactor|test)(?:\(.+\))?:/i.test(value)
     || /^Document\b/i.test(value)
     || /\bdocumentation\b/i.test(value)
@@ -285,9 +298,7 @@ function fallbackChange(message) {
 }
 
 function releaseChanges(commits) {
-  const usefulCommits = productCommits(commits)
-    .map(({ subject }) => subject)
-    .slice(0, 12);
+  const usefulCommits = productCommits(commits).map(({ subject }) => subject);
 
   if (!usefulCommits.length) {
     return [{
@@ -299,11 +310,16 @@ function releaseChanges(commits) {
 
   const groupedChanges = new Map();
   for (const message of usefulCommits) {
-    const change = curatedChanges.get(message) || fallbackChange(message);
-    const group = change.group || change.title;
-    if (!groupedChanges.has(group)) groupedChanges.set(group, change);
+    const change = curatedChanges.get(message);
+    if (change && !groupedChanges.has(change.group)) groupedChanges.set(change.group, change);
   }
-  return [...groupedChanges.values()].slice(0, 5);
+  for (const message of usefulCommits.slice(0, 12)) {
+    if (groupedChanges.size >= 5) break;
+    if (curatedChanges.has(message)) continue;
+    const change = fallbackChange(message);
+    if (!groupedChanges.has(change.title)) groupedChanges.set(change.title, change);
+  }
+  return [...groupedChanges.values()];
 }
 
 function releaseTheme(commits) {
@@ -313,6 +329,10 @@ function releaseTheme(commits) {
       title: "Technische Basis gestärkt",
       summary: "Technische Komponenten und Abhängigkeiten wurden aktualisiert. Der Versorgungs-Kompass bleibt damit stabil, sicher und bereit für die nächsten fachlichen Verbesserungen."
     };
+  }
+  for (const { subject } of relevantCommits) {
+    const theme = curatedChanges.get(subject)?.theme;
+    if (theme) return theme;
   }
   const text = relevantCommits.map(({ subject }) => subject).join(" ").toLowerCase();
   if (/registr|network|netzwerk|consent|einwillig|onboarding|app tour/.test(text)) {

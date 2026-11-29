@@ -81,6 +81,17 @@ Der geplante Lauf startet freitags um 09:17 Uhr in der Zeitzone
 - Die Release Notes trennen nutzerrelevante Änderungen, technische Änderungen,
   Prüfungen und bekannte Einschränkungen.
 
+### Änderungshinweise aus Pull Requests
+
+Beschreibe bei einer sichtbaren Produktänderung im Pull Request kurz, was
+Nutzerinnen und Nutzer jetzt tun oder sehen können. Für das Wochenrelease lässt
+sich dieser Text unter `curatedChanges` in `scripts/prepare_weekly_release.mjs`
+hinterlegen. Der Schlüssel ist die Kurzbeschreibung des Squash-Commits samt
+PR-Nummer auf `main`. Ein Eintrag kann auch ein Leitthema vorschlagen.
+Der Generator übernimmt diese Hinweise vor den automatisch formulierten
+Einträgen in Changelog, App und Release Notes. Beim Review des Release-PR
+lassen sich Text und Leitthema gemeinsam prüfen.
+
 ## Hotfix unter der Woche
 
 Ein Hotfix ist ein außerplanmäßiger Patch-Sprung auf derselben Minor-Linie. Er
