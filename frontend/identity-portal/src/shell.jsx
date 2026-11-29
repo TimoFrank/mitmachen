@@ -1,114 +1,56 @@
 import React from "react";
+import careMark from "../../pages/brand/versorgungs-kompass/mark.svg";
+import stakeholderMark from "../../pages/brand/modules/stakeholder/mark.svg";
+import hospitationMark from "../../pages/brand/modules/hospitation/mark.svg";
+import formatMark from "../../pages/brand/modules/formate/mark.svg";
 
-export function PortalShell({
-  eyebrow,
-  title,
-  intro,
-  children,
-  config,
-  compact = false,
-  variant = "product",
-  senderLogoSrc = "",
-  compassBrands = []
-}) {
-  const isMitmachen = variant === "mitmachen";
+const modules = [
+  { label: "Versorgung", mark: careMark },
+  { label: "Stakeholder", mark: stakeholderMark },
+  { label: "Hospitation", mark: hospitationMark },
+  { label: "Formate", mark: formatMark }
+];
 
+export function PortalShell({ children, config, title, intro }) {
   return (
-    <main
-      className={`shell${compact ? " shell--compact" : ""}${
-        isMitmachen ? " shell--mitmachen" : ""
-      }`}
-    >
-      <section className="brand-panel" aria-labelledby="portal-title">
-        {isMitmachen ? (
-          <div className="sender-lockup">
-            <img
-              className="sender-logo"
-              src={senderLogoSrc}
-              alt="#Mitmachen"
-              width="480"
-              height="112"
-            />
-          </div>
-        ) : (
-          <a className="brand-link" href="/" aria-label="Versorgungs-Kompass Startseite">
-            <img
-              className="brand-logo"
-              src="/public/auth/brand/versorgungs-kompass.svg"
-              alt="Versorgungs-Kompass"
-              width="920"
-              height="112"
-            />
-          </a>
-        )}
-        <div className="brand-copy">
-          <span className="eyebrow">{eyebrow}</span>
-          <h1 id="portal-title">{title}</h1>
-          <p>{intro}</p>
-        </div>
-        {isMitmachen ? (
-          <ul className="compass-brands" aria-label="Kompass-Marken">
-            {compassBrands.map((brand) => (
-              <li className="compass-brand" key={brand.label}>
-                <img
-                  src={brand.logoSrc}
-                  alt=""
-                  aria-hidden="true"
-                  width="64"
-                  height="64"
-                />
-                <span>{brand.label}</span>
+    <main className="shell">
+      <header className="portal-mast">
+        <h1>
+          <img src="/public/auth/brand/versorgungs-kompass.svg" width="40" height="40" alt="" />
+          <span>Versorgungs-Kompass</span>
+        </h1>
+      </header>
+
+      <div className="portal-layout">
+        <aside className="brand-panel" aria-label="Arbeitsbereiche">
+          <ul className="compass-brands">
+            {modules.map(({ label, mark }) => (
+              <li className="compass-brand" key={label}>
+                <img src={mark} width="32" height="32" alt="" />
+                <span>{label}</span>
               </li>
             ))}
           </ul>
-        ) : null}
-        <ul className="trust-list" aria-label="Hinweise zum Zugang">
-          <li>
-            <span className="trust-icon" aria-hidden="true">✓</span>
-            Nur persönlich freigegebene Konten
-          </li>
-          <li>
-            <span className="trust-icon" aria-hidden="true">✓</span>
-            Geschützte und verschlüsselte Anmeldung
-          </li>
-          <li>
-            <span className="trust-icon" aria-hidden="true">✓</span>
-            Kein zusätzliches Google-Konto erforderlich
-          </li>
-        </ul>
-      </section>
+        </aside>
 
-      <section className="content-panel">
-        <div className="content-card">{children}</div>
-        <footer className="portal-footer">
-          {isMitmachen ? (
-            <span className="portal-footer__sender">#Mitmachen</span>
-          ) : null}
-          <a
-            href={config?.privacyPolicyUrl || "https://www.gematik.de/datenschutz"}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Datenschutz
-          </a>
-          <span aria-hidden="true">·</span>
-          <a
-            href={config?.legalNoticeUrl || "https://www.gematik.de/impressum"}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Impressum
-          </a>
-          <span aria-hidden="true">·</span>
-          <a
-            href={config?.supportUrl || "https://www.gematik.de/kontakt"}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Hilfe &amp; Kontakt
-          </a>
-        </footer>
-      </section>
+        <section className="content-panel" aria-label="Kontozugang">
+          <div className="content-card">
+            {title ? (
+              <div className="card-heading notice-heading">
+                <h2>{title}</h2>
+                {intro ? <p>{intro}</p> : null}
+              </div>
+            ) : null}
+            {children}
+          </div>
+        </section>
+      </div>
+
+      <footer className="portal-footer">
+        <a href={config?.privacyPolicyUrl || "https://www.gematik.de/datenschutz"} target="_blank" rel="noopener noreferrer">Datenschutz</a>
+        <a href={config?.legalNoticeUrl || "https://www.gematik.de/impressum"} target="_blank" rel="noopener noreferrer">Impressum</a>
+        <a href={config?.supportUrl || "https://www.gematik.de/kontakt"} target="_blank" rel="noopener noreferrer">Hilfe &amp; Kontakt</a>
+      </footer>
     </main>
   );
 }

@@ -6,11 +6,6 @@ import {
   getAuth,
   verifyPasswordResetCode
 } from "firebase/auth";
-import mitmachenLockupUrl from "../../../public/brand/mitmachen/lockup-horizontal-on-dark.svg";
-import versorgungMarkUrl from "../../../public/brand/versorgungs-kompass/mark-on-dark.svg";
-import stakeholderMarkUrl from "../../../public/brand/modules/stakeholder/mark-on-dark.svg";
-import hospitationMarkUrl from "../../../public/brand/modules/hospitation/mark-on-dark.svg";
-import formateMarkUrl from "../../../public/brand/modules/formate/mark-on-dark.svg";
 import "./styles.css";
 import {
   assertProductionConfig,
@@ -33,12 +28,6 @@ import {
 import { InlineNotice, PortalShell } from "./shell.jsx";
 
 const root = createRoot(document.getElementById("root"));
-const COMPASS_BRANDS = Object.freeze([
-  { label: "Versorgung", logoSrc: versorgungMarkUrl },
-  { label: "Stakeholder", logoSrc: stakeholderMarkUrl },
-  { label: "Hospitation", logoSrc: hospitationMarkUrl },
-  { label: "Formate", logoSrc: formateMarkUrl }
-]);
 
 function getActionAuth(config) {
   assertSafeFirebaseDefaults();
@@ -422,16 +411,7 @@ function PasswordActionApp({
   }
 
   return (
-    <PortalShell
-      eyebrow="Geschützter Zugang"
-      title="Willkommen"
-      intro="Deine Plattform für Austausch, Wissen und Vernetzung."
-      config={config}
-      compact
-      variant="mitmachen"
-      senderLogoSrc={mitmachenLockupUrl}
-      compassBrands={COMPASS_BRANDS}
-    >
+    <PortalShell config={config}>
       {content}
     </PortalShell>
   );
@@ -467,14 +447,9 @@ function start() {
   } catch {
     root.render(
       <PortalShell
-        eyebrow="Geschützter Zugang"
         title="Reset-Link nicht verfügbar"
         intro="Der sichere Reset-Link konnte gerade nicht geöffnet werden."
         config={config}
-        compact
-        variant="mitmachen"
-        senderLogoSrc={mitmachenLockupUrl}
-        compassBrands={COMPASS_BRANDS}
       >
         <InlineNotice tone="error" title="Bitte versuche es später erneut.">
           Wenn das Problem bleibt, fordere über die Anmeldung einen neuen Link an.

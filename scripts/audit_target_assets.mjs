@@ -263,6 +263,12 @@ if (targetAuthMode === "iap") {
     JSON.stringify(actualPublicAuthFiles) === JSON.stringify(approvedPublicAuthFiles),
     `${artifactLabel}/public/auth muss fuer IAP exakt die acht freigegebenen Identity-Portal-Dateien enthalten`
   );
+  const portalMark = join(artifactRoot, "public/auth/brand/versorgungs-kompass.svg");
+  const productMark = join(root, "frontend/pages/brand/versorgungs-kompass/mark.svg");
+  assert(
+    existsSync(portalMark) && readFileSync(portalMark).equals(readFileSync(productMark)),
+    `${artifactLabel}/public/auth/brand/versorgungs-kompass.svg muss das aktuelle Produktzeichen enthalten`
+  );
 } else if (targetAuthMode === "oidc") {
   assert(
     actualPublicAuthFiles.length === 0,
@@ -460,14 +466,14 @@ const identityPortalDocuments = [
   {
     relativePath: "public/auth/index.html",
     marker: "signin",
-    stylesheet: "/public/auth/assets/app.css?v=20260731-1",
-    script: "/public/auth/assets/app.js?v=20260731-1"
+    stylesheet: "/public/auth/assets/app.css?v=20261129-1",
+    script: "/public/auth/assets/app.js?v=20261129-1"
   },
   {
     relativePath: "public/auth/konto/passwort-festlegen/index.html",
     marker: "password",
-    stylesheet: "/public/auth/assets/action.css?v=20260804-1",
-    script: "/public/auth/assets/action.js?v=20260804-1"
+    stylesheet: "/public/auth/assets/action.css?v=20261129-1",
+    script: "/public/auth/assets/action.js?v=20261129-1"
   }
 ];
 for (const { relativePath, marker, stylesheet, script } of targetAuthMode === "iap" ? identityPortalDocuments : []) {
