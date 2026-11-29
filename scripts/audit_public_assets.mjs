@@ -173,15 +173,17 @@ const shareContracts = [
   {
     documents: ["index.html", "versorgungs-kompass.html", "demo/index.html"],
     url: `${pagesBaseUrl}/`,
-    title: "#Mitmachen",
-    description: "Deine Plattform für Austausch, Wissen und Vernetzung.",
-    image: `${pagesBaseUrl}/public/media/social/mitmachen-share-v3.png`,
-    imageAlt: "#Mitmachen Demo: Zusammenarbeit in der Versorgung auf einen Blick – zentriertes Banner auf dunkelblauem Hintergrund.",
-    imagePath: "public/media/social/mitmachen-share-v3.png"
+    siteName: "Versorgungs-Kompass",
+    title: "Versorgungs-Kompass",
+    description: "Entdecke auf der Karte, wer wo an der Versorgung mitwirkt. Finde Ansprechpersonen und plane Hospitationen oder Workshops.",
+    image: `${pagesBaseUrl}/public/media/social/versorgungs-kompass-v1.png`,
+    imageAlt: "Versorgungs-Kompass. Gemeinsam mit der Versorgung arbeiten. Rechts die Deutschlandkarte mit Kontaktorten.",
+    imagePath: "public/media/social/versorgungs-kompass-v1.png"
   },
   {
     documents: ["mitmachen/versorgungs-netzwerk.html"],
     url: `${pagesBaseUrl}/mitmachen/versorgungs-netzwerk.html`,
+    siteName: "#Mitmachen",
     title: "Ihre Erfahrung zählt: Digitale Versorgung besser machen",
     description: "Entdecken Sie die Idee des Versorgungs-Netzwerks – als Konzeptdemo mit fiktiven Angaben, ohne echte Anmeldung, Übermittlung oder Speicherung.",
     image: `${pagesBaseUrl}/public/media/social/versorgungs-netzwerk-share-v1.png`,
@@ -320,6 +322,11 @@ const requiredFiles = new Set([
   "public/brand/modules/stakeholder/mark-on-dark.svg",
   "public/brand/modules/stakeholder/mark.svg",
   "public/brand/versorgungs-kompass/lockup-horizontal.svg",
+  "public/brand/versorgungs-kompass/icons/rundkompass-32.png",
+  "public/brand/versorgungs-kompass/icons/rundkompass-180.png",
+  "public/brand/versorgungs-kompass/icons/rundkompass-192.png",
+  "public/brand/versorgungs-kompass/icons/rundkompass-512.png",
+  "public/brand/versorgungs-kompass/icons/rundkompass-maskable-512.png",
   "public/brand/versorgungs-kompass/mark-on-dark.svg",
   "public/brand/versorgungs-kompass/mark.svg",
   "public/demo-profile-admin.svg",
@@ -332,6 +339,7 @@ const requiredFiles = new Set([
   "public/media/social/mitmachen-share-v1.png",
   "public/media/social/mitmachen-share-v2.png",
   "public/media/social/mitmachen-share-v3.png",
+  "public/media/social/versorgungs-kompass-v1.png",
   "public/media/social/versorgungs-netzwerk-share-v1.png"
 ]);
 
@@ -379,7 +387,7 @@ for (const contract of shareContracts) {
     for (const [property, expected] of [
       ["og:type", "website"],
       ["og:locale", "de_DE"],
-      ["og:site_name", "#Mitmachen"],
+      ["og:site_name", contract.siteName],
       ["og:title", contract.title],
       ["og:description", contract.description],
       ["og:url", contract.url],
@@ -727,6 +735,9 @@ if (existsSync(pagesRootPath) && existsSync(appHtmlPath)) {
   const appHtml = readFileSync(appHtmlPath, "utf8");
   const noScriptCss = readFileSync(join(artifactRoot, "versorgungs-kompass-no-script.css"), "utf8");
   assert(pagesRootHtml === appHtml, `${artifactLabel}/index.html muss direkt dieselbe App-Shell wie versorgungs-kompass.html ausliefern`);
+  assert(metadataContent(pagesRootHtml, "name", "description", pagesRootPath)
+    === metadataContent(pagesRootHtml, "property", "og:description", pagesRootPath),
+    `${artifactLabel}/index.html muss dieselbe Beschreibung für den Browser und die Linkvorschau verwenden`);
   assert(/class=["'][^"']*\bapp-shell\b/.test(pagesRootHtml), `${artifactLabel}/index.html enthaelt nicht die App-Shell`);
   assert(/data-view-panel=["']home["']/.test(pagesRootHtml), `${artifactLabel}/index.html enthaelt nicht die Startseite`);
   assert(
@@ -752,16 +763,21 @@ const manifestPath = join(artifactRoot, "manifest.webmanifest");
 if (existsSync(manifestPath)) {
   try {
     const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-    assert(manifest.name === "#Mitmachen", `${artifactLabel}/manifest.webmanifest verwendet nicht #Mitmachen als Namen`);
+    assert(manifest.name === "Versorgungs-Kompass" && manifest.short_name === manifest.name,
+      `${artifactLabel}/manifest.webmanifest muss den Namen Versorgungs-Kompass verwenden`);
     for (const brand of ["Versorgungs-Kompass", "Stakeholder-Kompass", "Hospitations-Kompass", "Format-Kompass"]) {
       assert(manifest.description?.includes(brand), `${artifactLabel}/manifest.webmanifest nennt ${brand} nicht`);
     }
     assert(manifest.start_url === "./#home", `${artifactLabel}/manifest.webmanifest startet nicht direkt auf der Startseite`);
     assert(manifest.scope === "./", `${artifactLabel}/manifest.webmanifest verwendet nicht den Pages-Scope`);
-    assert(
-      manifest.icons?.every((icon) => icon.src?.startsWith("./public/brand/mitmachen/icons/")),
-      `${artifactLabel}/manifest.webmanifest verwendet nicht durchgehend die #Mitmachen-App-Icons`
-    );
+    const expectedIcons = [["192", "192x192", "any"], ["512", "512x512", "any"], ["maskable-512", "512x512", "maskable"]];
+    assert(manifest.icons?.length === expectedIcons.length, `${artifactLabel}/manifest.webmanifest muss drei Rundkompass-Icons anbieten`);
+    for (const [variant, size, purpose] of expectedIcons) {
+      assert(manifest.icons?.some(icon =>
+        icon.src === `./public/brand/versorgungs-kompass/icons/rundkompass-${variant}.png`
+        && icon.sizes === size && (icon.purpose || "any") === purpose && icon.type === "image/png"
+      ), `${artifactLabel}/manifest.webmanifest muss den Rundkompass für ${size} (${purpose}) verwenden`);
+    }
   } catch (error) {
     assert(false, `${artifactLabel}/manifest.webmanifest ist ungueltig (${error.message})`);
   }

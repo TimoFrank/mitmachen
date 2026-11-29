@@ -198,8 +198,16 @@ try {
   assert.equal(fs.existsSync(path.join(pagesDir, "vendor", "xlsx", "xlsx.bundle.js")), true, "Pages muss die Exportbibliothek der Voll-App enthalten");
   assert.equal(fs.existsSync(path.join(pagesDir, "public", "media", "social", "mitmachen-share-v1.png")), true, "Pages muss das bisherige #Mitmachen-Share-Bild fuer bestehende Vorschauen behalten");
   assert.equal(fs.existsSync(path.join(pagesDir, "public", "media", "social", "mitmachen-share-v2.png")), true, "Pages muss das zweite #Mitmachen-Share-Bild fuer bestehende Vorschauen behalten");
-  assert.equal(fs.existsSync(path.join(pagesDir, "public", "media", "social", "mitmachen-share-v3.png")), true, "Pages muss das aktuelle #Mitmachen-Share-Bild enthalten");
+  assert.equal(fs.existsSync(path.join(pagesDir, "public", "media", "social", "mitmachen-share-v3.png")), true, "Pages muss das dritte #Mitmachen-Bild für bestehende Vorschauen behalten");
   assert.equal(fs.existsSync(path.join(pagesDir, "public", "media", "social", "versorgungs-netzwerk-share-v1.png")), true, "Pages muss das Netzwerk-Share-Bild enthalten");
+  const pagesShareImagePath = path.join(pagesDir, "public", "media", "social", "versorgungs-kompass-v1.png");
+  assert.deepEqual(fs.readFileSync(pagesShareImagePath), fs.readFileSync(path.join(root, "deploy/google-hosting/share/versorgungs-kompass-v1.png")),
+    "Pages und die Demo auf der eigenen Domain müssen dasselbe Banner verwenden");
+  for (const variant of ["32", "180", "192", "512", "maskable-512"]) {
+    const filename = `rundkompass-${variant}.png`;
+    assert.deepEqual(fs.readFileSync(path.join(pagesDir, "public/brand/versorgungs-kompass/icons", filename)),
+      fs.readFileSync(path.join(root, "deploy/google-hosting/demo-icons", filename)), filename);
+  }
   const pagesRootHtml = fs.readFileSync(path.join(pagesDir, "index.html"), "utf8");
   const pagesAliasHtml = fs.readFileSync(path.join(pagesDir, "versorgungs-kompass.html"), "utf8");
   const pagesNoScriptCss = fs.readFileSync(path.join(pagesDir, "versorgungs-kompass-no-script.css"), "utf8");
@@ -210,9 +218,9 @@ try {
   assert.match(pagesNoScriptCss, /\.view-panel\[data-view-panel="home"\]\s*\{[\s\S]*display:\s*block\s*!important/i);
   assert.match(pagesRootHtml, /<meta\s+name="robots"\s+content="noindex,\s*nofollow"\s*\/?>/i);
   assert.match(pagesRootHtml, /<link rel="canonical" href="https:\/\/timofrank\.github\.io\/mitmachen\/" \/>/);
-  assert.match(pagesRootHtml, /<meta property="og:title" content="#Mitmachen" \/>/);
-  assert.match(pagesRootHtml, /<meta property="og:description" content="Deine Plattform für Austausch, Wissen und Vernetzung\." \/>/);
-  assert.match(pagesRootHtml, /<meta property="og:image" content="https:\/\/timofrank\.github\.io\/mitmachen\/public\/media\/social\/mitmachen-share-v3\.png" \/>/);
+  assert.match(pagesRootHtml, /<meta property="og:title" content="Versorgungs-Kompass" \/>/);
+  assert.match(pagesRootHtml, /<meta property="og:description" content="Entdecke auf der Karte, wer wo an der Versorgung mitwirkt\. Finde Ansprechpersonen und plane Hospitationen oder Workshops\." \/>/);
+  assert.match(pagesRootHtml, /<meta property="og:image" content="https:\/\/timofrank\.github\.io\/mitmachen\/public\/media\/social\/versorgungs-kompass-v1\.png" \/>/);
   assert.match(pagesRootHtml, /<meta name="twitter:card" content="summary_large_image" \/>/);
   assert.match(
     pagesRootHtml,
@@ -223,17 +231,21 @@ try {
   const pagesDemoAliasHtml = fs.readFileSync(path.join(pagesDir, "demo", "index.html"), "utf8");
   assert.match(pagesDemoAliasHtml, /url=\.\.\/#home/);
   assert.match(pagesDemoAliasHtml, /<link rel="canonical" href="https:\/\/timofrank\.github\.io\/mitmachen\/" \/>/);
-  assert.match(pagesDemoAliasHtml, /<meta property="og:image" content="https:\/\/timofrank\.github\.io\/mitmachen\/public\/media\/social\/mitmachen-share-v3\.png" \/>/);
-  assert.match(
-    fs.readFileSync(path.join(pagesDir, "versorgungs-kompass.html"), "utf8"),
-    /href="\.\/public\/brand\/mitmachen\/icons\/app-icon-32\.png"/
-  );
-  assert.match(
-    fs.readFileSync(path.join(pagesDir, "manifest.webmanifest"), "utf8"),
-    /"src": "\.\/public\/brand\/mitmachen\/icons\/app-icon-192\.png"/
-  );
+  assert.match(pagesDemoAliasHtml, /<meta property="og:image" content="https:\/\/timofrank\.github\.io\/mitmachen\/public\/media\/social\/versorgungs-kompass-v1\.png" \/>/);
+  for (const [html, prefix] of [[pagesRootHtml, "./"], [pagesDemoAliasHtml, "../"]]) {
+    const favicons = scanHtmlStartTags(html, ["link"]).map(tag => parseHtmlAttributes(tag).values)
+      .filter(tag => tag.rel === "icon");
+    assert.deepEqual(new Set(favicons.map(icon => icon.href)), new Set([
+      prefix + "public/brand/versorgungs-kompass/mark.svg",
+      prefix + "public/brand/versorgungs-kompass/icons/rundkompass-32.png"
+    ]));
+  }
+  const appleIcons = scanHtmlStartTags(pagesRootHtml, ["link"]).map(tag => parseHtmlAttributes(tag).values)
+    .filter(tag => tag.rel === "apple-touch-icon");
+  assert.deepEqual(appleIcons.map(icon => icon.href), ["./public/brand/versorgungs-kompass/icons/rundkompass-180.png"]);
   const pagesManifest = JSON.parse(fs.readFileSync(path.join(pagesDir, "manifest.webmanifest"), "utf8"));
-  assert.equal(pagesManifest.name, "#Mitmachen");
+  assert.equal(pagesManifest.name, "Versorgungs-Kompass");
+  assert.equal(pagesManifest.short_name, pagesManifest.name);
   for (const brand of ["Versorgungs-Kompass", "Stakeholder-Kompass", "Hospitations-Kompass", "Format-Kompass"]) {
     assert.match(pagesManifest.description, new RegExp(brand));
   }
@@ -250,10 +262,6 @@ try {
   }
   assert.equal(pagesManifest.start_url, "./#home");
   assert.equal(pagesManifest.scope, "./");
-  assert.equal(
-    pagesManifest.icons.every((icon) => icon.src.startsWith("./public/brand/mitmachen/icons/")),
-    true
-  );
   assertMissing(
     pagesDir,
     "mitmachen/index.html",
@@ -621,7 +629,6 @@ try {
   assert.match(`${auditResult.stderr}\n${auditResult.stdout}`, /Public Asset Audit FAILED/);
   fs.writeFileSync(pagesConfigPath, cleanPagesConfig);
 
-  const pagesShareImagePath = path.join(pagesDir, "public", "media", "social", "mitmachen-share-v3.png");
   const cleanPagesShareImage = fs.readFileSync(pagesShareImagePath);
   fs.writeFileSync(pagesShareImagePath, cleanPagesShareImage.subarray(0, 24));
   auditResult = spawnSync(process.execPath, [publicAudit, "--artifact-root", pagesDir], {
@@ -882,12 +889,12 @@ try {
   assert.equal(
     fs.existsSync(path.join(targetDir, "public", "media", "social", "mitmachen-share-v3.png")),
     true,
-    "Target muss das freigegebene Pages-Share-Bild fuer die oeffentliche Teams-Vorschau enthalten"
+    "Target muss das eigene #Mitmachen-Bild für die öffentliche Teams-Vorschau enthalten"
   );
   assert.deepEqual(
     fs.readFileSync(path.join(targetDir, "public", "media", "social", "mitmachen-share-v3.png")),
-    fs.readFileSync(path.join(pagesDir, "public", "media", "social", "mitmachen-share-v3.png")),
-    "Target und Pages muessen exakt dasselbe Share-Bild ausliefern"
+    fs.readFileSync(path.join(root, "public", "media", "social", "mitmachen-share-v3.png")),
+    "Target muss das ursprüngliche #Mitmachen-Bild unverändert ausliefern"
   );
   assertMissing(
     targetDir,
