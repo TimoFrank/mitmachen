@@ -10,6 +10,13 @@ await rm(outputDirectory, { recursive: true, force: true });
 await mkdir(path.join(outputDirectory, "assets"), { recursive: true });
 await cp(path.join(projectRoot, "public"), outputDirectory, { recursive: true });
 
+const brandDirectory = path.join(outputDirectory, "brand");
+await mkdir(brandDirectory, { recursive: true });
+await cp(
+  path.join(projectRoot, "../pages/brand/versorgungs-kompass/mark.svg"),
+  path.join(brandDirectory, "versorgungs-kompass.svg")
+);
+
 await build({
   absWorkingDir: projectRoot,
   entryPoints: {

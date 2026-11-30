@@ -2,8 +2,6 @@
   const auth = window.VKAuth;
   const runtimeConfig = window.VERSORGUNGS_COMPASS_CONFIG || {};
 
-  if (!auth) return;
-
   function isAllowedAppReturnPath(pathname) {
     if (window.VKAppRoutes?.isApplicationPath?.(pathname)) return true;
     return /\/(?:app\/versorgungs-kompass\.html|app\/hospitation\/index\.html|map\/versorgungs-kompass-map\.html|versorgungs-kompass\.html|hospitation\/index\.html|versorgungs-kompass-map\.html)$/.test(String(pathname || ""));
@@ -37,11 +35,23 @@
   }
 
   window.addEventListener("DOMContentLoaded", function () {
-    const copy = document.getElementById("login-copy");
     const externalLoginButton = document.getElementById("external-login-submit");
+
+    function showStatus(title, message) {
+      const heading = document.getElementById("login-status-title");
+      const copy = document.getElementById("login-copy");
+      if (heading) heading.textContent = title;
+      if (copy) copy.textContent = message;
+    }
+
+    if (!auth) {
+      showStatus("Anmeldung nicht verfügbar", "Die Anmeldung konnte nicht geladen werden. Bitte lade die Seite erneut.");
+      return;
+    }
     if (runtimeConfig.identityProvider === "google-hosting") {
       const finish = () => window.location.replace("/anmelden");
       if (isExplicitSignOutReturn()) {
+        showStatus("Abmeldung läuft", "Du wirst zur Anmeldeseite weitergeleitet, sobald die Abmeldung abgeschlossen ist.");
         fetch("/api/auth/logout", {
           method: "POST", credentials: "same-origin", cache: "no-store", redirect: "error",
           headers: { "content-type": "application/json" }, body: "{}"
@@ -49,23 +59,21 @@
           if (!response.ok) throw new Error("Abmeldung fehlgeschlagen.");
           finish();
         }).catch(() => {
-          if (copy) copy.textContent = "Die Abmeldung konnte nicht abgeschlossen werden. Bitte lade die Seite erneut.";
+          showStatus("Abmeldung fehlgeschlagen", "Bitte lade die Seite erneut, um die Abmeldung zu wiederholen.");
         });
       } else finish();
       return;
     }
 
     if (!usesExternalIdentityProvider()) {
-      if (copy) copy.textContent = "Die Anwendung ist fail-closed: Ohne konfigurierte OIDC- oder IAP-Anmeldung ist kein Zugriff möglich.";
+      showStatus("Anmeldung nicht verfügbar", "Die Anmeldung ist noch nicht eingerichtet. Der Zugriff ist gesperrt.");
       return;
     }
 
     if (isExplicitSignOutReturn()) {
-      if (copy) {
-        copy.textContent = usesIapExternalIdentities()
-          ? "Du bist aus dem Versorgungs-Kompass abgemeldet. Du kannst dich erneut mit Google oder deinem freigeschalteten E-Mail-Testkonto anmelden."
-          : "Du bist aus dem Versorgungs-Kompass abgemeldet. Das Konto des Identity Providers bleibt gegebenenfalls im Browser angemeldet.";
-      }
+      showStatus("Du hast den Kompass verlassen.", usesIapExternalIdentities()
+        ? "Du kannst dich mit Google oder deinem freigeschalteten E-Mail-Konto erneut anmelden."
+        : "Dein Organisationskonto kann im Browser weiterhin angemeldet sein.");
       if (externalLoginButton) {
         externalLoginButton.hidden = false;
         externalLoginButton.addEventListener("click", function () {
@@ -75,11 +83,9 @@
       return;
     }
 
-    if (copy) {
-      copy.textContent = usesIapExternalIdentities()
-        ? "Die geschützte Anmeldung bietet Google sowie freigeschaltete E-Mail-Testkonten. Eine Selbstregistrierung ist nicht möglich."
-        : "Die Anmeldung erfolgt über den organisationsweiten SSO-Zugang.";
-    }
+    showStatus("Anmeldung", usesIapExternalIdentities()
+      ? "Du kannst dich mit Google oder einem freigeschalteten E-Mail-Konto anmelden."
+      : "Du wirst über den Zugang deiner Organisation weitergeleitet.");
     window.location.replace(getReturnUrl());
   });
 })();

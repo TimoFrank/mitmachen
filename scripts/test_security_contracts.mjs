@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { runInNewContext } from "node:vm";
 import {
   assertSensitiveQueryPermission,
   policyForRequest,
@@ -374,7 +375,8 @@ for (const file of frontendHtmlFiles) {
 
 const appSource = read("frontend/app/versorgungs-kompass.js");
 const mapSource = read("frontend/map/versorgungs-kompass-map.js");
-const authSource = [read("frontend/login/auth-guard.js"), read("frontend/login/auth-login.js")].join("\n");
+const loginScript = read("frontend/login/auth-login.js");
+const authSource = [read("frontend/login/auth-guard.js"), loginScript].join("\n");
 const targetConfigSource = read("scripts/prepare_target_frontend_config.mjs");
 const targetPreflightSource = read("scripts/preflight_target_deployment.mjs");
 for (const source of [appSource, mapSource]) {
@@ -401,7 +403,26 @@ for (const contract of [
   assert.ok(appSource.includes(contract), `Parent-Frame-Nachrichtenvertrag fehlt: ${contract}`);
 }
 assert.doesNotMatch(authSource, /passwordHash|crypto\.subtle\.digest|login-with-alias/i, "Browser-Authentifizierung darf keine lokale Passwort-/Alias-Fallbacklogik enthalten.");
-assert.match(authSource, /fail-closed/i, "Der unkonfigurierte Browser-Login muss fail-closed beschrieben sein.");
+// Ohne konfigurierten Anbieter muss die Anmeldeseite gesperrt bleiben.
+{
+  const elements = {
+    "login-status-title": { textContent: "" },
+    "login-copy": { textContent: "" },
+    "external-login-submit": { hidden: true }
+  };
+  const events = new EventTarget();
+  runInNewContext(loginScript, {
+    document: { getElementById: (id) => elements[id] },
+    window: {
+      VKAuth: {},
+      addEventListener: events.addEventListener.bind(events),
+      location: { replace: () => assert.fail("Weiterleitung ohne konfigurierten Anbieter") }
+    }
+  });
+  events.dispatchEvent(new Event("DOMContentLoaded"));
+  assert.match(elements["login-copy"].textContent, /Zugriff ist gesperrt/i);
+  assert.equal(elements["external-login-submit"].hidden, true);
+}
 assert.match(targetConfigSource, /allowedAuthModes = new Set\(\["iap", "oidc"\]\)/, "Das Zielartefakt darf nur signierte Identity-Modi akzeptieren.");
 assert.doesNotMatch(targetConfigSource, /allowedAuthModes[^\n]*(?:trusted-header|sso)/, "Unsignierte oder unspezifische Identity-Modi sind im Zielartefakt unzulaessig.");
 assert.match(targetPreflightSource, /apiOrigin !== frontendOrigin/, "Frontend und API muessen durch den Ziel-Preflight same-origin erzwungen werden.");
