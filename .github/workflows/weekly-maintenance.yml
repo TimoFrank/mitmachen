@@ -1,0 +1,38 @@
+name: Wöchentliche Wartung
+
+on:
+  schedule:
+    - cron: "17 10 * * 2"
+      timezone: Europe/Berlin
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-maintenance
+  cancel-in-progress: false
+
+jobs:
+  maintenance:
+    name: Wartungsbedarf prüfen
+    if: github.repository == 'TimoFrank/mitmachen' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Wartungshinweis vorbereiten (manuell nur Vorschau)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/weekly_maintenance.mjs

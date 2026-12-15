@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { gotoAuthenticated } from "./helpers/app-test-session.js";
+import { gotoAuthenticated, installAppTestSession } from "./helpers/app-test-session.js";
 import { createProtectedBackendFixture } from "./helpers/protected-backend-fixture.js";
 
 async function installTargetLikeCleanUrlShell(page) {
@@ -5253,11 +5253,13 @@ test("Kontaktprofil: Termindetails und Planung öffnen am Kontakt, der Modulwech
   const recordLink = documented.getByRole("link", { name: /Im Modul Hospitation bearbeiten/ });
   await expect(recordLink).toHaveAttribute("target", "_blank");
   const recordUrl = await recordLink.evaluate(anchor => anchor.href);
+  // Beide neuen Tabs benötigen die Testsitzung schon für den ersten Seitenaufruf.
+  await installAppTestSession(page.context(), { role: "admin", backendFixtureScript: hospitationProfileBackendFixtureScript() });
   const popupOpened = page.waitForEvent("popup");
   await recordLink.click();
   const recordPage = await popupOpened;
   await expect(root.locator('[data-detail-tab="hospitations"]')).toHaveAttribute("aria-selected", "true");
-  await gotoAuthenticated(recordPage, recordUrl, { role: "admin", backendFixtureScript: hospitationProfileBackendFixtureScript() });
+  await expect(recordPage).toHaveURL(recordUrl);
   const editingRecord = recordPage.locator("#hospitation-editor-drawer");
   await expect(editingRecord).toHaveClass(/is-open/);
   await expect(editingRecord).toHaveAttribute("data-hospitation-editor-mode", "documentation");
@@ -5291,7 +5293,7 @@ test("Kontaktprofil: Termindetails und Planung öffnen am Kontakt, der Modulwech
   const modulePage = await popupReady;
   await expect(root).toHaveClass(/is-open/);
   await expect(root.locator('[data-detail-tab="hospitations"]')).toHaveAttribute("aria-selected", "true");
-  await gotoAuthenticated(modulePage, destination, { role: "admin", backendFixtureScript: hospitationProfileBackendFixtureScript() });
+  await expect(modulePage).toHaveURL(destination);
   await expect(modulePage.locator(".app-shell")).toHaveAttribute("data-active-view", "hospitations");
   const contextFilter = modulePage.locator("#hospitation-list [data-hospitation-context-filter]");
   await expect(contextFilter).toBeVisible();

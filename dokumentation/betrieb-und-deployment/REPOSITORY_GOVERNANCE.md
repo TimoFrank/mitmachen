@@ -1,6 +1,6 @@
 # Repository-Governance vor PoC und späterem Regelbetrieb
 
-Stand: 9. August 2026
+Stand: 15. Dezember 2026
 
 Ein Teil dieser Einstellungen liegt außerhalb des Git-Repositories. Der technische Basisschutz ist aktiv. Für den aktuellen Gematik-PoC werden ein sauberer, unveränderlicher RC und die vereinbarten Prüfungen benötigt. Weitere Organisationsregeln werden erst bei einem späteren Ausbau festgelegt.
 
@@ -194,6 +194,46 @@ beschrieben.
 - Dependabot für npm, GitHub Actions und den API-Docker-Build ist vorbereitet.
 - Die zulässigen Actions/Organisationen nach interner Supply-Chain-Richtlinie beschränken.
 - Selbst gehostete Runner als nicht isolierte Infrastruktur behandeln und Secretzugriff entsprechend begrenzen.
+
+### Wöchentliche Wartung
+
+Der Workflow [Wöchentliche Wartung](../../.github/workflows/weekly-maintenance.yml)
+läuft dienstags um 10:17 Uhr Berliner Zeit nach den Montagsprüfungen. GitHub
+kann den Start verzögern. Ein manueller Start auf `main` zeigt nur eine Vorschau.
+Die Wartung liest Ergebnisse und startet keine Tests, Wiederholungen oder
+Deployments. Die Pflichtprüfungen vor dem Merge gelten unverändert.
+
+- Der Abgleich erfasst den aktuellen Stand von `main` und alle offenen Pull
+  Requests gegen `main` einschließlich Entwürfen. GitHub-Actions-Workflows für
+  `push`, `pull_request`, `schedule` und `workflow_dispatch` werden automatisch
+  berücksichtigt. Die Wartung selbst ist ausgenommen. Neue Workflows brauchen
+  keinen Eintrag. Sie erscheinen unter dem neutralen Namen „GitHub-Prüfung“.
+- Pro Workflow und Stand zählt der neueste Lauf mit seinem aktuellen Versuch.
+  Die Überwachung beginnt am 15. Dezember 2026 um 08:06 Uhr Berliner Zeit.
+  Abgebrochene, übersprungene und laufende Prüfungen lösen keinen Hinweis aus.
+  Ein wiederholter Fehler desselben Stands löst erst nach einem zwischenzeitlichen
+  Erfolg wieder eine Meldung aus.
+- Ab acht Tagen Restlaufzeit erinnert der Workflow an die Aktualisierung der
+  Bundestagsdaten. So bleibt bei wöchentlicher Prüfung ein Tag Puffer.
+- Bei Handlungsbedarf erstellt der Bot ein öffentliches Sammel-Issue für
+  `TimoFrank`. Neue Punkte meldet er per kurzem Kommentar im offenen Issue.
+  Sind alle Punkte erledigt oder überholt, schließt er es. Die Zuweisung
+  erscheint bei [GitHub Notifications](https://github.com/notifications).
+  E-Mail und Push hängen von den persönlichen GitHub-Einstellungen ab.
+- Öffentlich stehen nur kurze Hinweise, Links und der Lösungsplan. Der Bot
+  liest keine Protokolle und führt keinen Code aus Pull Requests aus.
+  Sicherheitsbefunde ausschließlich gemäß [SECURITY.md](../../SECURITY.md) melden.
+- Bei unvollständigem Abruf bleibt das Issue offen. Beim zweiten Ausfall in
+  Folge versucht der Bot einmal, auf die Lücke hinzuweisen. Ohne Zugriff auf
+  Actions oder Issues ist das unter Umständen unmöglich. In diesem Fall unter
+  **Actions** den Workflow und seine Berechtigungen prüfen.
+
+Nach [60 Tagen ohne Aktivität](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
+deaktiviert GitHub Zeitpläne in öffentlichen Repositories. Dann unter
+**Actions → Wöchentliche Wartung → Enable workflow** wieder einschalten.
+Bei einem Umzug in eine andere Organisation die Repository-Bedingung im Workflow
+sowie Repository und Zuweisung in [der Auswertung](../../scripts/weekly_maintenance.mjs)
+anpassen.
 
 ## 7. Roadmap- und Backlog-Pflege
 
