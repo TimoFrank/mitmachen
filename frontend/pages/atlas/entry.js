@@ -68,8 +68,9 @@ if (hero) {
       .catch(showFallback);
   }
 
-  const viewport = new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting;
+  const viewport = new IntersectionObserver((entries) => {
+    // Activation can queue both hidden and visible states for the same hero.
+    visible = entries[entries.length - 1].isIntersecting;
     synchronize();
   });
   viewport.observe(hero);
